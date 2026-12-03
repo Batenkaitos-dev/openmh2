@@ -85,6 +85,11 @@ typedef struct mh2gs_config {
      * stream) when it is not there, and the give-up to that way when too many steps are late. 0: not used (a development build reads its
      * switches instead). Appended without a new ABI version, as vram_mb was: a host and its library come together. */
     uint32_t pass;
+    /* The file of the pipeline cache (mh2gs_pcache.hpp; a UTF-8 path in the player's data folder): the graphics card's compiled
+     * shaders of the last session are read from it before the renderer starts, and it is written 60 seconds after the start,
+     * every 5 minutes while the cache grows and at mh2gs_shutdown. NULL or empty: no file (the driver's own cache only).
+     * Appended without a new ABI version, as pass was. */
+    const char *pipeline_cache_path;
 } mh2gs_config;
 
 enum { MH2GS_PASS_OFF = 0, MH2GS_PASS_ON = 1 };

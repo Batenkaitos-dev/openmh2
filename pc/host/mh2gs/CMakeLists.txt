@@ -64,6 +64,14 @@ set_target_properties(host_mh2gs_warm_test PROPERTIES CXX_STANDARD 14)
 host_add_exe_test(host_mh2gs_warm host_mh2gs_warm_test)
 host_add_exe_test(host_mh2gs_warm_control host_mh2gs_warm_test control)
 
+# The pipeline cache's file (pc/gs/mh2gs_pcache.hpp), without a GPU; the control leaves the second write out, whose
+# checks must then fail.
+add_executable(host_mh2gs_pcache_test "${MH2_ROOT}/pc/gs/tests/mh2gs_pcache_test.cpp")
+target_include_directories(host_mh2gs_pcache_test PRIVATE "${MH2_ROOT}/pc/gs")
+set_target_properties(host_mh2gs_pcache_test PROPERTIES CXX_STANDARD 14)
+host_add_exe_test(host_mh2gs_pcache host_mh2gs_pcache_test)
+host_add_exe_test(host_mh2gs_pcache_control host_mh2gs_pcache_test control)
+
 # The room of the moments' records (pc/gs/mh2gs_pool.hpp), without a GPU; the control runs a case with the pool
 # off, whose checks must then fail.
 add_executable(host_mh2gs_pool_test "${MH2_ROOT}/pc/gs/tests/mh2gs_pool_test.cpp")

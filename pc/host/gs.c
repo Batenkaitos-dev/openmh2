@@ -240,6 +240,13 @@ static void gs_make_renderer(void)
     if (gs.rate > 30)
         cfg.log = on_gs_log;   /* its summary at the end */
     cfg.on_event = on_event;
+    /* the shaders compiled for the graphics card, kept in the user data folder for the next start (pc/gs/mh2gs_pcache.hpp):
+     * a start after the first draws without waiting for them. A run with no data folder (automated) keeps none. */
+    static char pcache_path[1100];
+    if (play_data_dir()) {
+        snprintf(pcache_path, sizeof(pcache_path), "%sshader_cache.bin", play_data_dir());
+        cfg.pipeline_cache_path = pcache_path;
+    }
     /* the textures (off unless asked; the folders are the textures folder's dump and packs) */
     char tex_dump[1100] = "";
     enum { MAX_PACKS = 64 };

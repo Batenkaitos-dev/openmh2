@@ -33,6 +33,7 @@
 #include "mh2gs.h"
 #include "mh2gs_warm.hpp"
 #include "mh2gs_pool.hpp"
+#include "mh2gs_pcache.hpp"
 #include "mh2interp.hpp"
 #include "mh2tex.hpp"
 
@@ -359,6 +360,15 @@ struct Backend
     uint64_t n_vsyncs = 0;
     double ms_x[6] = {};   /* (costs) the real-first pass: real feed+scan, plan wait, rewinds, picture waits, scans, the committed pass */
     double ms_spec_begin = 0, ms_spec_draw = 0, ms_spec_end = 0;   /* the one renderer's in-between pass: CPU time in begin_speculation and the saves, in the chains, in end_speculation and the restores */
+    /* The pipeline cache on disk (mh2gs_pcache.hpp): its file (empty: none), the size last written, and the thread that writes it
+     * 60 seconds after the start and every 5 minutes after that while it grows (the shaders compiled in the background are kept
+     * even if the session does not end normally); mh2gs_shutdown stops it and writes the file a last time. */
+    std::string pcache_path;
+    size_t pcache_written = 0;
+    std::mutex pcache_mu;
+    std::condition_variable pcache_cv;
+    bool pcache_stop = false;
+    std::thread pcache_thread;
 };
 
 double now_ms()
@@ -384,6 +394,39 @@ SuperSampling to_ss(uint32_t n)
 }
 }
 
+/* Writes the pipeline cache's file when the cache has grown since the last write (a line in the log each time). */
+static void pcache_write(Backend &b)
+{
+    if (b.pcache_path.empty())
+        return;
+    const size_t size = b.device.get_pipeline_cache_size();
+    if (!size || size <= b.pcache_written)
+        return;
+    std::vector<uint8_t> data(size);
+    const bool ok = b.device.get_pipeline_cache_data(data.data(), data.size()) &&
+                    Mh2PipelineCache::write_file(b.pcache_path, data.data(), data.size());
+    if (ok)
+        b.pcache_written = size;
+    if (b.log)
+    {
+        char line[160];
+        snprintf(line, sizeof(line), ok ? "shader cache: %zu bytes written" : "shader cache: %zu bytes could not be written", size);
+        b.log(line, b.log_user);
+    }
+}
+
+/* The writer's thread: 60 seconds after the start, then every 5 minutes, until mh2gs_shutdown */
+static void pcache_main(Backend *b)
+{
+    std::unique_lock<std::mutex> lk(b->pcache_mu);
+    for (int wait_s = 60; !b->pcache_cv.wait_for(lk, std::chrono::seconds(wait_s), [b] { return b->pcache_stop; }); wait_s = 300)
+    {
+        lk.unlock();
+        pcache_write(*b);
+        lk.lock();
+    }
+}
+
 extern "C" MH2GS_API int mh2gs_init(const mh2gs_config *cfg)
 {
     if (!cfg || cfg->abi_version != MH2GS_ABI_VERSION)
@@ -405,6 +448,22 @@ extern "C" MH2GS_API int mh2gs_init(const mh2gs_config *cfg)
     if (b->ctx.get_gpu_props().deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU && !getenv("MH2GS_ALLOW_CPU_DEVICE"))
         return -5;
     b->device.set_context(b->ctx);
+    /* The pipeline cache of the last session, before the renderer starts compiling its shaders in the background (iface.init) */
+    if (cfg->pipeline_cache_path && *cfg->pipeline_cache_path)
+    {
+        b->pcache_path = cfg->pipeline_cache_path;
+        const std::vector<uint8_t> data = Mh2PipelineCache::read_file(b->pcache_path);
+        const bool ok = b->device.init_pipeline_cache(data.empty() ? nullptr : data.data(), data.size());
+        b->pcache_written = ok ? data.size() : 0;
+        if (cfg->log)
+        {
+            char line[200];
+            snprintf(line, sizeof(line), "shader cache: %s (%zu bytes)", !ok ? "could not be made" : data.empty() ? "none yet, made in this session" : "read", data.size());
+            cfg->log(line, cfg->user);
+        }
+        if (!ok)
+            b->pcache_path.clear();
+    }
     /* paraLLEl-GS starts a frame context in every flush_submit: in flush()
      * and vsync() each VBlank, and on pressure flushes. Starting one waits
      * for the GPU work of its previous use: with 4, vsync() waited for the
@@ -613,6 +672,8 @@ extern "C" MH2GS_API int mh2gs_init(const mh2gs_config *cfg)
                 b->interp_state = 4;
         }
     }
+    if (!b->pcache_path.empty())
+        b->pcache_thread = std::thread(pcache_main, b.get());
     g = std::move(b);
     return 0;
 }
@@ -2991,6 +3052,16 @@ extern "C" MH2GS_API void mh2gs_shutdown(void)
     if (g) {
         g->iface.flush();
         g->device.wait_idle();
+        if (g->pcache_thread.joinable())
+        {
+            {
+                std::lock_guard<std::mutex> lk(g->pcache_mu);
+                g->pcache_stop = true;
+            }
+            g->pcache_cv.notify_all();
+            g->pcache_thread.join();
+        }
+        pcache_write(*g);   /* the shaders of the whole session, for the next start */
         mid_test_summary();
         if (g->mid && g->mid->mode == MH2GS_INTERP_ON)
             mid_log("in-between frames: %llu steps drawn, %llu without an in-between frame (a cut or no step before), %llu in-between frames shown, %llu of them not ready in time (the earlier frame was shown)%s",
