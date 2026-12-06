@@ -79,3 +79,31 @@ target_include_directories(host_mh2gs_pool_test PRIVATE "${MH2_ROOT}/pc/gs")
 set_target_properties(host_mh2gs_pool_test PROPERTIES CXX_STANDARD 14)
 host_add_exe_test(host_mh2gs_pool host_mh2gs_pool_test)
 host_add_exe_test(host_mh2gs_pool_control host_mh2gs_pool_test control)
+
+# The choice of an in-between picture's stream (pc/gs/mh2gs_feed.hpp), without a GPU, built as a development build
+# and with MH2_RELEASE: the same choice in both; the control runs the release form against the older choice, whose checks must
+# then fail.
+add_executable(host_mh2gs_feed_test "${MH2_ROOT}/pc/gs/tests/mh2gs_feed_test.cpp")
+target_include_directories(host_mh2gs_feed_test PRIVATE "${MH2_ROOT}/pc/gs")
+set_target_properties(host_mh2gs_feed_test PROPERTIES CXX_STANDARD 14)
+host_add_exe_test(host_mh2gs_feed host_mh2gs_feed_test)
+add_executable(host_mh2gs_feed_rel_test "${MH2_ROOT}/pc/gs/tests/mh2gs_feed_test.cpp")
+target_include_directories(host_mh2gs_feed_rel_test PRIVATE "${MH2_ROOT}/pc/gs")
+target_compile_definitions(host_mh2gs_feed_rel_test PRIVATE MH2_RELEASE=1)
+set_target_properties(host_mh2gs_feed_rel_test PROPERTIES CXX_STANDARD 14)
+host_add_exe_test(host_mh2gs_feed_rel host_mh2gs_feed_rel_test)
+host_add_exe_test(host_mh2gs_feed_rel_control host_mh2gs_feed_rel_test control)
+
+# The vertex worker's buffers read only through mh2gs_pic (pc/gs/mh2gs_pic.hpp), without a GPU, in both forms: a step the
+# worker was not started for, or another step's buffer, is refused, and a buffer is handed out after its wait; the control runs the
+# cases against the direct read as it was, whose checks must then fail.
+add_executable(host_mh2gs_pic_test "${MH2_ROOT}/pc/gs/tests/mh2gs_pic_test.cpp")
+target_include_directories(host_mh2gs_pic_test PRIVATE "${MH2_ROOT}/pc/gs")
+set_target_properties(host_mh2gs_pic_test PROPERTIES CXX_STANDARD 14)
+host_add_exe_test(host_mh2gs_pic host_mh2gs_pic_test)
+add_executable(host_mh2gs_pic_rel_test "${MH2_ROOT}/pc/gs/tests/mh2gs_pic_test.cpp")
+target_include_directories(host_mh2gs_pic_rel_test PRIVATE "${MH2_ROOT}/pc/gs")
+target_compile_definitions(host_mh2gs_pic_rel_test PRIVATE MH2_RELEASE=1)
+set_target_properties(host_mh2gs_pic_rel_test PROPERTIES CXX_STANDARD 14)
+host_add_exe_test(host_mh2gs_pic_rel host_mh2gs_pic_rel_test)
+host_add_exe_test(host_mh2gs_pic_rel_control host_mh2gs_pic_rel_test control)

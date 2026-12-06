@@ -1,0 +1,305 @@
+Precompile the shader variants drawn with, and a first set before the first picture
+
+GSRenderer::kick_compilation_tasks() primes shader variants on background
+threads so that drawing does not wait for a compile. Several variants that
+rendering uses were not among them and were compiled on the rendering
+thread at their first use, holding that picture back:
+
+- the texture uploads set specialization constant 3 (an indirection buffer
+  is bound) as well, so none of the primed upload pipelines was the one
+  used; both values are primed now;
+- the uber shader with a 32-bit or a 16-bit Z buffer (only 24-bit and
+  16-bit swizzled were primed);
+- host-to-local copies from 32-bit words into another format (a texture
+  sent as 32-bit words);
+- the triangle setup at single sampling and at the configured rate, the
+  CLUT write and the clear.
+
+On a first start the driver has no compiled shaders yet, and the whole list
+takes far longer than the first screens: their variants were still
+compiled on the rendering thread when they were first drawn with.
+GSOptions::precompile_first names the pipeline hashes of a first set (the
+port passes it only when it has no pipeline cache from an earlier start):
+those variants of the list are compiled first, on every logical processor,
+and GSInterface::precompile_first_left() counts them down so that the
+caller can wait for them before its first picture; the rest follow on half
+of the processors, as before. Every task is compiled (the threads take
+every n-th one), none is left over by the division.
+
+GSOptions::test_image_flush_bytes (tests): the image memory that makes a
+flush, in place of a twentieth of the memory budget, so that a test can
+make the flushes of a card with less memory.
+
+Anything not primed still compiles on first use, as before. The pictures
+are unchanged: only when a pipeline is compiled changes.
+
+Applied by tools/setup.sh and tools/setup.ps1 (and tools/pc/pgs_patches.py)
+to the pinned paraLLEl-GS commit (tools/versions.txt). paraLLEl-GS is
+LGPL-3.0-or-later; this patch is published with the port under the same
+license.
+
+diff --git a/gs/gs_interface.hpp b/gs/gs_interface.hpp
+--- a/gs/gs_interface.hpp
++++ b/gs/gs_interface.hpp
+@@ -199,6 +199,14 @@
+ 
+ struct GSOptions
+ {
++	// The port's first start: the variants of the precompile list whose pipeline hashes are named here are compiled
++	// first, on every logical processor (precompile_first_left counts them down); the rest follow as before.
++	const uint64_t *precompile_first = nullptr;
++	uint32_t precompile_first_count = 0;
++	// (tests) the whole list as the first set.
++	bool precompile_all_first = false;
++	// (tests) the image memory a flush allows, in bytes, in place of a twentieth of the memory budget (0: the budget's).
++	uint64_t test_image_flush_bytes = 0;
+ 	SuperSampling super_sampling = SuperSampling::X1;
+ 	uint32_t vram_size = 4 * 1024 * 1024; // This should generally not be touched.
+ 	bool dynamic_super_sampling = false; // If super sampling rate can be toggled in-flight.
+@@ -277,6 +285,11 @@
+ public:
+ 	GSInterface();
+ 	bool init(Vulkan::Device *device, const GSOptions &options);
++	// The variants of GSOptions::precompile_first not compiled yet.
++	uint32_t precompile_first_left() const
++	{
++		return renderer.precompile_first_left();
++	}
+ 	void reset_context_state();
+ 
+ 	void set_super_sampling_rate(SuperSampling super_sampling, bool ordered_grid, bool super_sampled_textures);
+diff --git a/gs/gs_renderer.hpp b/gs/gs_renderer.hpp
+--- a/gs/gs_renderer.hpp
++++ b/gs/gs_renderer.hpp
+@@ -249,6 +249,14 @@
+ public:
+ 	explicit GSRenderer(PageTracker &tracker);
+ 	bool init(Vulkan::Device *device, const GSOptions &options);
++	// The variants of GSOptions::precompile_first not compiled yet (0 when they are all compiled, or none was named).
++	uint32_t precompile_first_left() const
++	{
++		return first_left.load();
++	}
++	std::vector<uint64_t> first_hashes;
++	bool first_all = false;
++	std::atomic_uint first_left{0};
+ 	~GSRenderer();
+ 
+ 	void reserve_primitive_buffers(uint32_t num_primitives);
+diff --git a/gs/gs_renderer.cpp b/gs/gs_renderer.cpp
+--- a/gs/gs_renderer.cpp
++++ b/gs/gs_renderer.cpp
+@@ -501,6 +501,12 @@
+ 			{ PSMCT24, PSMZ16S },
+ 			{ PSMCT32, PSMZ16S },
+ 			{ PSMCT16S, PSMZ16S },
++			{ PSMCT24, PSMZ32 },
++			{ PSMCT32, PSMZ32 },
++			{ PSMCT16S, PSMZ32 },
++			{ PSMCT24, PSMZ16 },
++			{ PSMCT32, PSMZ16 },
++			{ PSMCT16S, PSMZ16 },
+ 			{ PSMCT24, UINT32_MAX },
+ 			{ PSMCT32, UINT32_MAX },
+ 			{ PSMCT16S, UINT32_MAX },
+@@ -658,7 +664,8 @@
+ 	{
+ 		Vulkan::DeferredPipelineCompile deferred = {};
+ 		auto cmd = device->request_command_buffer();
+-		cmd->set_specialization_constant_mask(0x7);
++		// The upload sets constant 3 (whether an indirection buffer is bound) too: without it none of these is the one drawn with.
++		cmd->set_specialization_constant_mask(0xf);
+ 
+ 		static const struct { uint32_t psm; uint32_t cpsm; } formats[] = {
+ 			{ PSMCT32, 0 },
+@@ -692,8 +699,12 @@
+ 				for (auto *prog : shaders.upload)
+ 				{
+ 					cmd->set_program(prog);
+-					cmd->extract_pipeline_state(deferred);
+-					tasks.push_back(deferred);
++					for (uint32_t indirection = 0; indirection < 2; indirection++)
++					{
++						cmd->set_specialization_constant(3, indirection);
++						cmd->extract_pipeline_state(deferred);
++						tasks.push_back(deferred);
++					}
+ 				}
+ 			}
+ 		}
+@@ -735,33 +746,136 @@
+ 		device->submit_discard(cmd);
+ 	}
+ 
+-	size_t num_tasks = tasks.size();
+-	size_t target_threads = (std::thread::hardware_concurrency() + 1) / 2;
+-	size_t tasks_per_thread = num_tasks / target_threads;
++	{
++		// Host-to-local copies whose source format is 32-bit and whose destination is another format (a texture sent as
++		// 32-bit words). A destination of PSMT4 may be written two values a thread (a workgroup of 32).
++		Vulkan::DeferredPipelineCompile deferred = {};
++		auto cmd = device->request_command_buffer();
++		cmd->set_program(shaders.vram_copy);
++		static const uint32_t destinations[] = { PSMCT24, PSMCT16, PSMCT16S, PSMT8, PSMT8H, PSMT4HH, PSMT4HL, PSMT4 };
++		cmd->set_specialization_constant_mask(0x7f);
++		cmd->set_specialization_constant(1, PSMCT32);
++		cmd->set_specialization_constant(3, vram_size - 1);
++		cmd->set_specialization_constant(4, HOST_TO_LOCAL);
++		cmd->set_specialization_constant(5, uint32_t(can_potentially_super_sample()));
++		for (auto dpsm : destinations)
++		{
++			for (uint32_t wg_size = 32; wg_size <= 64; wg_size *= 2)
++			{
++				if (wg_size == 32 && dpsm != PSMT4)
++					continue;
++				cmd->set_specialization_constant(0, wg_size);
++				cmd->set_specialization_constant(2, dpsm);
++				for (unsigned prepare_only = 0; prepare_only < 2; prepare_only++)
++				{
++					cmd->set_specialization_constant(6, prepare_only);
++					cmd->extract_pipeline_state(deferred);
++					tasks.push_back(deferred);
++				}
++			}
++		}
++		device->submit_discard(cmd);
++	}
++	{
++		// The triangle setup at single sampling and at the configured rate, with and without a texture array (and field
++		// rendering with one); the CLUT write; the clear.
++		Vulkan::DeferredPipelineCompile deferred = {};
++		auto cmd = device->request_command_buffer();
++		cmd->set_program(shaders.triangle_setup);
++		cmd->set_specialization_constant_mask(0xf);
++		static const struct { uint32_t sample_x, sample_y; } setup_rates[] = {
++			{ 0, 0 }, { 0, 1 }, { 1, 1 }, { 0, 2 }, { 1, 2 }, { 2, 2 }, { 1, 3 },
++		};
++		for (auto &rates : setup_rates)
++		{
++			uint32_t samples = 1u << (rates.sample_x + rates.sample_y);
++			if (precompile_samples && samples != 1 && samples != precompile_samples)
++				continue;
++			if (precompile_samples && (samples == 4 || samples == 16) &&
++			    (rates.sample_x == rates.sample_y) != precompile_ordered_grid)
++				continue;
++			cmd->set_specialization_constant(0, rates.sample_x);
++			cmd->set_specialization_constant(1, rates.sample_y);
++			for (uint32_t array_field = 0; array_field < 3; array_field++)
++			{
++				cmd->set_specialization_constant(2, uint32_t(array_field != 0));
++				cmd->set_specialization_constant(3, uint32_t(array_field == 2));
++				cmd->extract_pipeline_state(deferred);
++				tasks.push_back(deferred);
++			}
++		}
++		cmd->set_program(shaders.clut_write);
++		cmd->set_specialization_constant_mask(1);
++		cmd->set_specialization_constant(0, vram_size - 1);
++		cmd->extract_pipeline_state(deferred);
++		tasks.push_back(deferred);
++		cmd->set_program(shaders.qword_clear);
++		cmd->set_specialization_constant_mask(0);
++		cmd->extract_pipeline_state(deferred);
++		tasks.push_back(deferred);
++		device->submit_discard(cmd);
++	}
+ 
+-	for (size_t thread_index = 0; thread_index < target_threads; thread_index++)
++	// The port's first start (GSOptions::precompile_first): the variants named there are compiled first, on every logical
++	// processor, and counted down in first_left; then the rest, on half of them as before. Every task is compiled (the
++	// threads take every n-th one), none is left over by the division.
++	std::vector<Vulkan::DeferredPipelineCompile> first;
++	if (first_all)
++	{
++		first = std::move(tasks);
++		tasks.clear();
++		LOGI("Precompiling all %zu shader variants first.\n", first.size());
++	}
++	else if (!first_hashes.empty())
+ 	{
+-		std::vector<Vulkan::DeferredPipelineCompile> deferred(
+-			tasks.data() + thread_index * tasks_per_thread,
+-			tasks.data() + std::min<size_t>((thread_index + 1) * tasks_per_thread, tasks.size())
+-		);
++		std::vector<Vulkan::DeferredPipelineCompile> rest;
++		std::sort(first_hashes.begin(), first_hashes.end());
++		for (auto &t : tasks)
++			(std::binary_search(first_hashes.begin(), first_hashes.end(), uint64_t(t.hash)) ? first : rest).push_back(t);
++		tasks = std::move(rest);
++		LOGI("Precompiling %zu shader variants first, then %zu in the background.\n", first.size(), tasks.size());
++	}
++	first_left = uint32_t(first.size());
++	const size_t all_threads = std::max<size_t>(1, std::thread::hardware_concurrency());
++	const size_t target_threads = std::max<size_t>(1, (std::thread::hardware_concurrency() + 1) / 2);
++	auto first_list = std::make_shared<std::vector<Vulkan::DeferredPipelineCompile>>(std::move(first));
++	auto rest_list = std::make_shared<std::vector<Vulkan::DeferredPipelineCompile>>(std::move(tasks));
+ 
+-		auto async_task = std::async(std::launch::async, [this, moved_tasks = std::move(deferred)]()
++	auto async_task = std::async(std::launch::async, [this, first_list, rest_list, all_threads, target_threads]()
++	{
++		// Just shuts up warnings.
++		Util::register_thread_index(0);
++		auto run = [this](const std::vector<Vulkan::DeferredPipelineCompile> &list, size_t threads, bool count)
+ 		{
+-			// Just shuts up warnings.
+-			Util::register_thread_index(0);
+-			for (auto &task: moved_tasks)
++			const size_t n = list.size();
++			threads = std::max<size_t>(1, std::min(threads, n));
++			std::vector<std::future<void>> workers;
++			for (size_t ti = 0; ti < threads && n; ti++)
+ 			{
+-				// If we destroy the device before threads are done spinning.
+-				if (!compilation_tasks_active)
+-					break;
+-				Vulkan::CommandBuffer::build_compute_pipeline(
+-						device, task, Vulkan::CommandBuffer::CompileMode::AsyncThread);
++				workers.push_back(std::async(std::launch::async, [this, &list, ti, threads, n, count]()
++				{
++					Util::register_thread_index(0);
++					for (size_t i = ti; i < n; i += threads)
++					{
++						// If we destroy the device before threads are done spinning.
++						if (!compilation_tasks_active)
++							break;
++						Vulkan::CommandBuffer::build_compute_pipeline(
++								device, list[i], Vulkan::CommandBuffer::CompileMode::AsyncThread);
++						if (count)
++							first_left--;
++					}
++				}));
+ 			}
+-		});
++			for (auto &w : workers)
++				w.get();
++		};
++		run(*first_list, all_threads, true);
++		first_left = 0;
++		run(*rest_list, target_threads, false);
++	});
+ 
+-		compilation_tasks.push_back(std::move(async_task));
+-	}
++	compilation_tasks.push_back(std::move(async_task));
+ }
+ 
+ GSRenderer::GSRenderer(PageTracker &tracker_)
+@@ -864,6 +978,8 @@
+ 	descriptor_timeline = device->request_semaphore(VK_SEMAPHORE_TYPE_TIMELINE);
+ 	init_luts();
+ 
++	first_hashes.assign(options.precompile_first, options.precompile_first + options.precompile_first_count);
++	first_all = options.precompile_all_first;
+ 	kick_compilation_tasks();
+ 
+ 	// Reserve 1/3 of our budget to slab-allocate image handles.
+@@ -880,6 +996,9 @@
+ 		}
+ 	}
+ 
++	if (options.test_image_flush_bytes)
++		max_allocated_image_memory_per_flush = options.test_image_flush_bytes;
++
+ 	LOGI("Using image slab size of %llu MiB.\n",
+ 	     static_cast<unsigned long long>(max_image_slab_size / (1024 * 1024)));
+ 	LOGI("Using max allocated image memory per flush of %llu MiB.\n",

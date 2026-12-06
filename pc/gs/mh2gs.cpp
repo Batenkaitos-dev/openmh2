@@ -34,6 +34,9 @@
 #include "mh2gs_warm.hpp"
 #include "mh2gs_pool.hpp"
 #include "mh2gs_pcache.hpp"
+#include "mh2gs_first.hpp"
+#include "mh2gs_feed.hpp"
+#include "mh2gs_pic.hpp"
 #include "mh2interp.hpp"
 #include "mh2tex.hpp"
 
@@ -112,6 +115,7 @@ struct VertexWorker
         std::vector<uint32_t> alphas;   /* in 1/256, one for each picture */
         size_t first = 0;               /* the first picture the worker makes (the GS thread made the plan and the pictures before) */
         bool make_plan = false;         /* the worker makes the plan too (and makes no picture when it is a cut) */
+        uint64_t step = 0;              /* the step (Mid::nvs) the batch is for: the buffers are read for that step only (mh2gs_pic.hpp) */
     };
 
     ~VertexWorker()
@@ -155,6 +159,13 @@ struct VertexWorker
     {
         std::unique_lock<std::mutex> lk(mu);
         wait_looking(lk, [&] { return done > k; });
+    }
+
+    /* Is the batch the one started for STEP (mh2gs_pic.hpp)? */
+    bool made_for(uint64_t step)
+    {
+        std::lock_guard<std::mutex> lk(mu);
+        return batch.step == step;
     }
 
 private:
@@ -448,12 +459,14 @@ extern "C" MH2GS_API int mh2gs_init(const mh2gs_config *cfg)
     if (b->ctx.get_gpu_props().deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU && !getenv("MH2GS_ALLOW_CPU_DEVICE"))
         return -5;
     b->device.set_context(b->ctx);
+    bool first_start = false;
     /* The pipeline cache of the last session, before the renderer starts compiling its shaders in the background (iface.init) */
     if (cfg->pipeline_cache_path && *cfg->pipeline_cache_path)
     {
         b->pcache_path = cfg->pipeline_cache_path;
         const std::vector<uint8_t> data = Mh2PipelineCache::read_file(b->pcache_path);
         const bool ok = b->device.init_pipeline_cache(data.empty() ? nullptr : data.data(), data.size());
+        first_start = data.empty();   /* no cache from an earlier start: the first screens' shaders are compiled before the first picture */
         b->pcache_written = ok ? data.size() : 0;
         if (cfg->log)
         {
@@ -489,6 +502,12 @@ extern "C" MH2GS_API int mh2gs_init(const mh2gs_config *cfg)
     /* paraLLEl-GS option super_sampled_textures: a sprite that reads back a region drawn with samples keeps the samples (MH2GS_SSAA_TEXTURES=1;
      * a study, off by default, development builds only; the notes of port2-n7-pic say what it changes in MH2: nothing seen) */
     opts.super_sampled_textures = DEV_ENV("MH2GS_SSAA_TEXTURES") != nullptr;
+    if (first_start)
+    {
+        /* the first screens' variants (mh2gs_first.hpp) first, on every logical processor; the host waits for them (mh2gs_precompile_first_left) */
+        opts.precompile_first = mh2gs_first_set;
+        opts.precompile_first_count = uint32_t(sizeof(mh2gs_first_set) / sizeof(mh2gs_first_set[0]));
+    }
     if (!b->iface.init(&b->device, opts))
         return -4;
     b->iface.set_clut_bank_reload(bank_reload);
@@ -1187,6 +1206,7 @@ static int th_moment_try(Mid &m, uint32_t al, Mh2Interp::Step &out, bool &skip);
 static void piclog(Mid &m, size_t n, const int *st);
 static void th_finish(Mid &m);
 
+
 uint64_t vsync_rf(Mid &m, uint32_t field, int readback)
 {
     Mh2Interp::Step &seg = m.seg;
@@ -1250,6 +1270,7 @@ uint64_t vsync_rf(Mid &m, uint32_t field, int readback)
         b.out = &m.pic_data;
         b.first = 0;
         b.make_plan = true;
+        b.step = m.nvs;
         b.params = m.params;
         for (double a : m.alphas)
             b.alphas.push_back(alpha_256(a));
@@ -1457,15 +1478,30 @@ uint64_t vsync_rf(Mid &m, uint32_t field, int readback)
                 continue;
             }
             double t1 = g->costs ? now_ms() : 0;
-            if (!usepass
-                && !pwC
-            )
-                m.vw->wait(k);
+            /* the worker's buffer of this picture, once the worker has made it (mh2gs_pic.hpp); none if the worker has no batch of this step */
+            const std::vector<uint8_t> *pic = !usepass && !pwC ? mh2gs_pic(*m.vw, m.pic_data, m.nvs, k) : nullptr;
             double t2 = g->costs ? now_ms() : 0;
-            if (pmo[k] >= 0)
+            /* the picture's stream, chosen alike in both builds (mh2gs_feed.hpp): the moment the wait took, else the moment decided before, else
+             * the plan's vertices (MH2GS_SPECSKIP=2, a development bisection: the real chain drawn again, with no interpolation) */
+            const int feed_skip = 0;
+            switch (mh2gs_feed(feed_skip, pwC, pmo[k]))
+            {
+            case Mh2Feed::REAL:
+                mid_feed(m, seg);
+                break;
+            case Mh2Feed::WAITED:
+                mid_feed(m, pwstep);
+                break;
+            case Mh2Feed::MOMENT:
                 mid_feed(m, pmo[k] == 0 ? m.alt_done : m.alt_done_x[size_t(pmo[k] - 1)]);
-            else
-                mid_feed(m, seg, m.pic_data[k].data());
+                break;
+            case Mh2Feed::PLAN:
+                if (pic)
+                    mid_feed(m, seg, pic->data());
+                else
+                    mid_feed(m, seg);   /* no buffer of this step: the step's own data, never another step's */
+                break;
+            }
             notify(0, -2);
             double t3 = g->costs ? now_ms() : 0;
             mids.push_back(mid_scan(m, field, true, m.draw_ctx));
@@ -1687,6 +1723,7 @@ uint64_t vsync_single(Mid &m, uint32_t field, int readback)
                 b.src = &seg.data;
                 b.out = &m.pic_data;
                 b.first = 1;
+                b.step = m.nvs;
                 b.params = m.params;
                 for (double a : m.alphas)
                     b.alphas.push_back(alpha_256(a));
@@ -1713,21 +1750,24 @@ uint64_t vsync_single(Mid &m, uint32_t field, int readback)
                         tex_spec(g, true);
                     }
                     regs_restore(I, saved);
-                    m.vw->wait(k);
+                    const std::vector<uint8_t> *pic = mh2gs_pic(*m.vw, m.pic_data, m.nvs, k);   /* waits for the worker (mh2gs_pic.hpp) */
                     static const bool vw_verify = DEV_ENV("MH2GS_VERIFY_VW") != nullptr;
-                    if (vw_verify)
+                    if (vw_verify && pic)
                     {
                         /* (tests) the worker's data against the serial path's, byte for byte */
                         std::vector<uint8_t> ref = seg.data;
                         Mh2Interp::apply_interp(c, ref.data(), m.prev, c, m.plan, m.params, alpha_256(m.alphas[k]));
                         static uint64_t n_checked = 0, n_bad = 0;
                         n_checked++;
-                        if (ref != m.pic_data[k])
+                        if (ref != *pic)
                             n_bad++;
-                        if (n_checked % 500 == 1 || ref != m.pic_data[k])
+                        if (n_checked % 500 == 1 || ref != *pic)
                             mid_log("vertex worker verify: %llu pictures checked, %llu differ", (unsigned long long)n_checked, (unsigned long long)n_bad);
                     }
-                    mid_feed(m, c, m.pic_data[k].data());
+                    if (pic)
+                        mid_feed(m, c, pic->data());
+                    else
+                        mid_feed(m, c);   /* no buffer of this step: the step's own data, never another step's */
                 }
                 else
                     mid_feed(m, c);
@@ -2802,6 +2842,11 @@ extern "C" MH2GS_API void mh2gs_set_notify(mh2gs_notify_fn fn, void *user)
     s_notify_user = user;
 }
 
+extern "C" MH2GS_API uint32_t mh2gs_precompile_first_left(void)
+{
+    return g ? g->iface.precompile_first_left() : 0;
+}
+
 extern "C" MH2GS_API int mh2gs_frame_poll(uint64_t id, mh2gs_frame *out)
 {
     if (!g || !out || !id)
@@ -3067,6 +3112,17 @@ extern "C" MH2GS_API void mh2gs_shutdown(void)
             mid_log("in-between frames: %llu steps drawn, %llu without an in-between frame (a cut or no step before), %llu in-between frames shown, %llu of them not ready in time (the earlier frame was shown)%s",
                     (unsigned long long)g->mid->st.chains, (unsigned long long)g->mid->st.cuts, (unsigned long long)g->mid->st.mids,
                     (unsigned long long)g->mid->st.late, g->mid->active ? "" : "; given up, 30 frames per second from there");
+        if (g->mid && g->mid->mode == MH2GS_INTERP_ON)
+        {   /* the frame rate's line (both builds): the in-between pictures by source, the pass's share, the give-ups */
+            uint64_t tot[5] = {};
+            for (int k = 0; k < 6; k++)
+                for (int j = 0; j < 5; j++)
+                    tot[j] += g->mid->src_n[k][j];
+            const uint64_t all = tot[0] + tot[1] + tot[2] + tot[3] + tot[4];
+            mid_log("frame rate: in-between pictures by source: %llu from the pass (%.1f %%), %llu B's for a late moment, %llu B's for no moment, %llu not made, %llu B's by choice; give-ups %u, steps in B's phase %llu",
+                    (unsigned long long)tot[0], all ? 100.0 * double(tot[0]) / double(all) : 0.0, (unsigned long long)tot[1], (unsigned long long)tot[2], (unsigned long long)tot[3],
+                    (unsigned long long)tot[4], g->mid->pw_giveups, (unsigned long long)g->mid->pw_b_total);
+        }
         if (g->mid && g->mid->th_on)
             mid_log("pass thread's streams: %llu steps with windows, %llu made from the pass, %llu B's for a late window, %llu B's for a window not whole (guard %llu), records of over steps dropped %llu; waited at the VSync %llu times, %.2f ms on average, %.1f at worst",
                     (unsigned long long)g->mid->th_steps, (unsigned long long)g->mid->th_used, (unsigned long long)g->mid->th_late, (unsigned long long)g->mid->th_bad_steps,

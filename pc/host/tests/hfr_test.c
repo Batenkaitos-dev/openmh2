@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "../hfr.h"
 
@@ -103,6 +104,35 @@ int main(int argc, char **argv)
     CHECK(hfr_step_down(144, 144.0) == 60 && hfr_step_down(144, 180.0) == 120);
     CHECK(hfr_step_down(120, 144.0) == 60 && hfr_step_down(60, 60.0) == 30);
 
+    /* the step back up (hfr_back_down, hfr_back_window): at 60 after a step down from 144, HFR_UP_WINDOWS windows in a row with fewer than 4
+     * late take the rate back to 144; a window of 4 or more starts the count again; each step down that comes again doubles the windows asked,
+     * up to HFR_UP_DOUBLINGS times; below 60, at the rate asked or before any step down, nothing. Built with HFR_BACK_OLD (the rule before: a step
+     * down is for the rest of the run) the first two fail. */
+    {
+        HfrBack bk;
+        int w, up;
+        memset(&bk, 0, sizeof(bk));
+        CHECK(hfr_back_window(&bk, 60, 144, 0) == 0);   /* no step down yet */
+        hfr_back_down(&bk);
+        for (w = 1, up = 0; w < HFR_UP_WINDOWS; w++)
+            up |= hfr_back_window(&bk, 60, 144, 3);
+        CHECK(up == 0 && hfr_back_window(&bk, 60, 144, 0) == 144);   /* the 20th window, not before */
+        hfr_back_down(&bk);   /* the second step down: 40 windows */
+        for (w = 1, up = 0; w < 2 * HFR_UP_WINDOWS; w++)
+            up |= hfr_back_window(&bk, 60, 144, 0);
+        up |= hfr_back_window(&bk, 60, 144, 4);   /* a window of 4 late: the count starts again */
+        for (w = 1; w < 2 * HFR_UP_WINDOWS; w++)
+            up |= hfr_back_window(&bk, 60, 144, 1);
+        CHECK(up == 0 && hfr_back_window(&bk, 60, 144, 2) == 144);
+        CHECK(bk.need == 2u * HFR_UP_WINDOWS);
+        for (w = 3; w <= 8; w++)
+            hfr_back_down(&bk);
+        CHECK(bk.downs == 8 && bk.need == (uint32_t)HFR_UP_WINDOWS << HFR_UP_DOUBLINGS);   /* the wait stops doubling */
+        for (w = 0, up = 0; w < 2000; w++)
+            up |= hfr_back_window(&bk, 30, 60, 0) | hfr_back_window(&bk, 144, 144, 0) | hfr_back_window(&bk, 120, 120, 0);
+        CHECK(up == 0);   /* below 60, or at the rate asked: never */
+    }
+
 
     /* the live alphas: the plan predicted at an anchor against the plan of the next one (hfr_predict, hfr_match) */
     {
@@ -169,6 +199,41 @@ int main(int argc, char **argv)
         ac.n = hfr_plan_half(ac.b, ac.alpha, ac.tau);
         hfr_match(&pr, &ac, HFR_VBLANK_NS * 2, HFR_LIVE_STEP_NS, &mt);
         CHECK(mt.stale && mt.bs == 1);
+    }
+
+    {   /* the presenter's choice (hfr_pick, hfr_queue_take): a picture is never shown after a later one. At 60: the real picture of a step at
+         * b, its in-between picture at b + 1 VBlank, the next real picture at b + 2 VBlanks. Built with HFR_PICK_OLD (the rule before) these
+         * checks fail: host_hfr_pick_control. */
+        const uint64_t b = 1000000000ull, vb = (uint64_t)HFR_VBLANK_NS;
+        uint64_t qt[4] = {0};
+        int qu[4] = {0}, older = -1;
+        uint32_t drop = 99;
+        /* in order: the in-between picture is chosen at its refresh, the real one before it dropped as older than the chosen */
+        qt[0] = b; qu[0] = 1; qt[1] = b + vb; qu[1] = 1;
+        int c = hfr_pick(qt, qu, 4, (double)(b + vb) + vb / 2.0, b - 2 * vb, &drop, &older);
+        CHECK(c == 1 && drop == 1u && older == 0);
+        /* the next real picture was shown (b + 2 VBlanks); then the in-between picture's copy finishes late: the queue refuses it */
+        CHECK(hfr_queue_take(b + vb, b + 2 * vb) == -1);
+        CHECK(hfr_queue_take(b + 2 * vb, b + 2 * vb) == 0 && hfr_queue_take(b + 3 * vb, b + 2 * vb) == 1);
+        /* and the choice, had it reached the queue: not shown, dropped, counted; the shown picture stays (-1) */
+        memset(qu, 0, sizeof(qu));
+        qt[2] = b + vb; qu[2] = 1;
+        c = hfr_pick(qt, qu, 4, (double)(b + 3 * vb), b + 2 * vb, &drop, &older);
+        CHECK(c == -1 && drop == 4u && older == 1);
+        /* beside a later in-between picture of the next step: that one is chosen, the late one dropped as older than the shown */
+        qt[3] = b + 3 * vb; qu[3] = 1;
+        c = hfr_pick(qt, qu, 4, (double)(b + 3 * vb) + vb / 2.0, b + 2 * vb, &drop, &older);
+        CHECK(c == 3 && drop == 4u && older == 1);
+        /* the picture shown queued again (the same time): nothing new, dropped, not counted as older */
+        memset(qu, 0, sizeof(qu));
+        qt[0] = b + 2 * vb; qu[0] = 1;
+        c = hfr_pick(qt, qu, 4, (double)(b + 3 * vb), b + 2 * vb, &drop, &older);
+        CHECK(c == -1 && drop == 1u && older == 0);
+        /* a picture whose time is not yet: kept for a later refresh */
+        memset(qu, 0, sizeof(qu));
+        qt[1] = b + 4 * vb; qu[1] = 1;
+        c = hfr_pick(qt, qu, 4, (double)(b + 3 * vb), b + 2 * vb, &drop, &older);
+        CHECK(c == -1 && drop == 0u && older == 0);
     }
 
     printf(failures ? "hfr_test: %d FAILED\n" : "hfr_test: all passed\n", failures);

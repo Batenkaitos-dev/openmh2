@@ -3,7 +3,9 @@
  * with MH2_IPC naming the block (on Linux the block's descriptor is
  * inherited) and MH2_DISC the disc archive (settings.c's launcher); its
  * standard streams are the host's. Only this child is
- * ever stopped, by its own handle or PID.
+ * ever stopped, by its own handle or PID. On Windows the core is in a job of
+ * the host's own that ends it when the host ends, however the host ends (on
+ * Linux the core asks for that itself: host_ipc.c, Ipc_Init).
  */
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -34,6 +36,7 @@ static struct {
     int started, ended, code;
 #ifdef _WIN32
     HANDLE proc;
+    HANDLE job;   /* the core's job: kept open while the host runs; its close at the host's end ends the core */
 #else
     pid_t pid;
 #endif
@@ -145,6 +148,7 @@ int process_start(const char *path, char **args, int nargs)
     }
     if (!GetConsoleWindow())   /* mh2 has no console (play.c, play_console_detach): nor does the core */
         flags |= CREATE_NO_WINDOW;
+    flags |= CREATE_SUSPENDED;   /* put in its job before it runs */
     BOOL created = wpath && wcmd &&
                    CreateProcessW(wpath, wcmd, NULL, NULL, inherit, flags, NULL, NULL, &si.StartupInfo, &pi);
     free(wpath);
@@ -157,6 +161,20 @@ int process_start(const char *path, char **args, int nargs)
     }
     if (si.lpAttributeList)
         DeleteProcThreadAttributeList(si.lpAttributeList);
+    /* The core ends with the host: a job that kills its processes when its last handle closes, which the host's end does,
+     * whether the host returns, crashes or is stopped. The handle is not inherited. Without the job the core runs as before. */
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION lim;
+    memset(&lim, 0, sizeof(lim));
+    lim.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    core.job = CreateJobObjectW(NULL, NULL);
+    if (!core.job || !SetInformationJobObject(core.job, JobObjectExtendedLimitInformation, &lim, sizeof(lim)) ||
+        !AssignProcessToJobObject(core.job, pi.hProcess)) {
+        host_log("mh2-core: not tied to the host's end (job: error %lu)", (unsigned long)GetLastError());
+        if (core.job)
+            CloseHandle(core.job);
+        core.job = NULL;
+    }
+    ResumeThread(pi.hThread);
     CloseHandle(pi.hThread);
     core.proc = pi.hProcess;
     core.started = 1;

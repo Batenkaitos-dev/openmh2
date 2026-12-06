@@ -244,6 +244,22 @@ host_add_exe_test(host_hfr host_hfr_test)
 # its control: the ring asked of 30 must fail
 host_add_exe_test(host_hfr_control host_hfr_test control)
 set_tests_properties(host_hfr_control PROPERTIES WILL_FAIL TRUE)
+# the presenter's choice's control: the same test built against the rule before (a picture older than the one shown is shown) must fail
+add_executable(host_hfr_pick_old_test tests/hfr_test.c hfr.c)
+target_include_directories(host_hfr_pick_old_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
+target_compile_options(host_hfr_pick_old_test PRIVATE -Wall -Wextra -Werror)
+target_compile_definitions(host_hfr_pick_old_test PRIVATE HFR_PICK_OLD)
+target_link_libraries(host_hfr_pick_old_test PRIVATE m)
+host_add_exe_test(host_hfr_pick_control host_hfr_pick_old_test)
+set_tests_properties(host_hfr_pick_control PROPERTIES WILL_FAIL TRUE)
+# the step back up's control: the same test built against the rule before (a step down is for the rest of the run) must fail
+add_executable(host_hfr_back_old_test tests/hfr_test.c hfr.c)
+target_include_directories(host_hfr_back_old_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
+target_compile_options(host_hfr_back_old_test PRIVATE -Wall -Wextra -Werror)
+target_compile_definitions(host_hfr_back_old_test PRIVATE HFR_BACK_OLD)
+target_link_libraries(host_hfr_back_old_test PRIVATE m)
+host_add_exe_test(host_hfr_back_control host_hfr_back_old_test)
+set_tests_properties(host_hfr_back_control PROPERTIES WILL_FAIL TRUE)
 
 # The picture's scaling (scale.c): the sharp mode's filter and the whole-numbers size; scale_tool (png, bench) is a tool, not a test.
 add_executable(host_scale_test tests/scale_test.c scale.c)
@@ -261,6 +277,13 @@ target_include_directories(host_keyboard_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}
 target_compile_options(host_keyboard_test PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(host_keyboard_test PRIVATE SDL3::SDL3)
 host_add_exe_test(host_keyboard host_keyboard_test)
+
+# The plain game's pause keys (pace.c): the pause on Pause, the step on Period, both off while the keyboard types.
+add_executable(host_pace_test tests/pace_test.c pace.c)
+target_include_directories(host_pace_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${MH2_ROOT}/pc")
+target_compile_options(host_pace_test PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(host_pace_test PRIVATE SDL3::SDL3)
+host_add_exe_test(host_pace host_pace_test)
 
 # The camera on the right stick (camstick.c): the mapping of the stick to the D-pad.
 add_executable(host_camstick_test tests/camstick_test.c camstick.c)

@@ -141,10 +141,10 @@ void Pal_GsCamera(const f32 *view, const f32 *proj)
 
 extern f32 gViewportMtx[];   /* the clip-test matrix's third factor (the second pass: gfx_pass.c) */
 /* The label of a Model_Draw (PC_GS_MODEL in include/pal.h): kept by the chain's first tag until the DMA reads it. */
-void Pal_GsModel(u32 handle, const void *top, const void *end, s32 flags, s32 prog, const f32 *world, const void *site)
+void Pal_GsModel(u32 handle, const void *top, const void *end, s32 flags, s32 prog, const f32 *world, s32 mask, const void *site)
 {
     Ipc_GsModelSet((unsigned int)((u32)(uintptr_t)top & 0x0FFFFFFF), (unsigned int)((u32)(uintptr_t)end & 0x0FFFFFFF), handle, (unsigned int)flags, (unsigned int)prog, world, sModelCam,
-                   (unsigned int)(uintptr_t)site, gViewportMtx);
+                   (unsigned int)(uintptr_t)site, gViewportMtx, (unsigned int)mask);
 }
 
 /* The label of a 2D element placed from a 3D point (PC_GS_ANCHOR in include/pal.h): the 2D packets queued until Pal_GsAnchorEnd are its (Pal_GsAnchorPacket, called by

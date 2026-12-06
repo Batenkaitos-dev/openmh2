@@ -83,6 +83,36 @@ int hfr_step_down(int rate, double refresh_hz)
     return rate > 60 ? 60 : 30;
 }
 
+void hfr_back_down(HfrBack *b)
+{
+    int d = b->downs < HFR_UP_DOUBLINGS ? b->downs : HFR_UP_DOUBLINGS;
+    b->downs++;
+    b->clean = 0;
+    b->need = (uint32_t)HFR_UP_WINDOWS << d;
+}
+
+int hfr_back_window(HfrBack *b, int rate, int asked, int nl)
+{
+#ifdef HFR_BACK_OLD
+    (void)b;   /* the rule before: a step down is for the rest of the run */
+    (void)rate;
+    (void)asked;
+    (void)nl;
+    return 0;
+#else
+    if (!b->need || rate < 60 || rate >= asked)
+        return 0;
+    if (nl >= 4) {
+        b->clean = 0;
+        return 0;
+    }
+    if (++b->clean < b->need)
+        return 0;
+    b->clean = 0;
+    return asked;
+#endif
+}
+
 int hfr_rate_rule(int fps, int cpus)
 {
     if (fps < 60)
@@ -129,3 +159,53 @@ void hfr_match(const HfrPlan *pred, const HfrPlan *act, double period_ns, double
             m->bs++;
     }
 }
+
+#ifndef HFR_PICK_OLD
+int hfr_pick(const uint64_t *tau, const int *used, int n, double limit_ns, uint64_t shown_tau, uint32_t *drop, int *older)
+{
+    int chosen = -1;
+    *drop = 0;
+    *older = 0;
+    for (int i = 0; i < n && i < 32; i++)
+        if (used[i] && tau[i] > shown_tau && (double)tau[i] <= limit_ns && (chosen < 0 || tau[i] > tau[chosen]))
+            chosen = i;
+    for (int i = 0; i < n && i < 32; i++) {
+        if (!used[i] || i == chosen)
+            continue;
+        if (tau[i] <= shown_tau) {
+            *drop |= 1u << i;
+            *older += tau[i] < shown_tau;
+        } else if (chosen >= 0 && tau[i] < tau[chosen])
+            *drop |= 1u << i;
+    }
+    return chosen;
+}
+
+int hfr_queue_take(uint64_t tau, uint64_t shown_tau)
+{
+    return tau > shown_tau ? 1 : tau == shown_tau ? 0 : -1;
+}
+#else
+/* (the unit test's control) the rule before: the latest picture not after the limit, whatever was shown */
+int hfr_pick(const uint64_t *tau, const int *used, int n, double limit_ns, uint64_t shown_tau, uint32_t *drop, int *older)
+{
+    int chosen = -1;
+    (void)shown_tau;
+    *drop = 0;
+    *older = 0;
+    for (int i = 0; i < n && i < 32; i++)
+        if (used[i] && (double)tau[i] <= limit_ns && (chosen < 0 || tau[i] > tau[chosen]))
+            chosen = i;
+    for (int i = 0; i < n && i < 32 && chosen >= 0; i++)
+        if (used[i] && tau[i] < tau[chosen])
+            *drop |= 1u << i;
+    return chosen;
+}
+
+int hfr_queue_take(uint64_t tau, uint64_t shown_tau)
+{
+    (void)tau;
+    (void)shown_tau;
+    return 1;
+}
+#endif

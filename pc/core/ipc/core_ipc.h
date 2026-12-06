@@ -59,7 +59,8 @@ IPC_CALL void Ipc_GsCamera(const float m[32]);
 /* The label of a Model_Draw (MH2IPC_REC_MODEL; PC_GS_MODEL in include/pal.h): Ipc_GsModelSet keeps it by the guest address of the chain's first
  * tag; Ipc_GsModelTag, called for each tag the DMA channel 1 reads, puts the record into the ring (before the data the chain makes) when the tag
  * is one that was set, once. Not part of the picture's stream; development builds only (nothing is kept in a release). */
-IPC_CALL void Ipc_GsModelSet(unsigned int top, unsigned int last, unsigned int handle, unsigned int flags, unsigned int prog, const float *world, const float *cam, unsigned int site, const float *vp);
+IPC_CALL void Ipc_GsModelSet(unsigned int top, unsigned int last, unsigned int handle, unsigned int flags, unsigned int prog, const float *world, const float *cam, unsigned int site, const float *vp,
+                             unsigned int mask);
 /* The label of a 2D packet an anchored element queued (PC_GS_ANCHOR): its guest address and size in qwords, the element's id, its world point and the camera.
  * The DMA emulation (gfx_dma.c) asks Ipc_GsAnchorNext for the lowest-addressed label whose packet lies in the data a tag moves (a packet whose first quadword is the
  * tag just before the data counts: its data is the rest), gets where its data starts and how long it is, cuts the transfer there, and brackets the packet's data
@@ -71,6 +72,7 @@ IPC_CALL void Ipc_GsAnchorEnd(void);
 /* What Ipc_GsModelTag found: the label as the game set it. */
 typedef struct IpcLabel {
     unsigned int top, last, handle, flags, prog, site;
+    unsigned int mask;                  /* the model's bone mask: a bit for each slot the draw's skinned data holds */
     float world[16], cam[32], vp[16];   /* vp: gViewportMtx at the draw */
     float slots[32 * 16];               /* the matrix table gMtxSlots at the draw (the second pass only: the bones' matrices; world is slot 0) */
 } IpcLabel;

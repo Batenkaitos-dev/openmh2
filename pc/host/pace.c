@@ -13,7 +13,7 @@
  * Pacing is only the wait: no value the game computes, no VBlank's number and no line of a recorded session depends on it, so all
  * three work in a session that is being recorded or played back.
  *
- * Keys (settings pace_key_pause, pace_key_step, pace_key_fast): Space pauses and resumes and Period lets one VBlank through
+ * Keys (settings pace_key_pause, pace_key_step, pace_key_fast): Pause (Pause/Break) pauses and resumes and Period lets one VBlank through
  * (the camera's keys while the free camera is on: freecam.c takes them first); the fast-forward key is held. They are off
  * while the keyboard types (kbd_typing). Fast-forward is off in the pause, in the free camera's pause and while a movie is open
  * (the core's rule).
@@ -43,7 +43,7 @@ static struct {
     uint32_t cap;               /* the cap, hundredths; 0 none */
     char line[60];
     int started;
-} pc = {.key = {SDL_SCANCODE_SPACE, SDL_SCANCODE_PERIOD, SDL_SCANCODE_GRAVE}};
+} pc = {.key = {SDL_SCANCODE_PAUSE, SDL_SCANCODE_PERIOD, SDL_SCANCODE_GRAVE}};   /* (the pause on Pause, a key not hit by accident) */
 
 /* ---- the settings ---- */
 

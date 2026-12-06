@@ -61,12 +61,14 @@ static int label_kept(void)
         world[i] = vp[i] = (float)i;
     for (int i = 0; i < 32; i++)
         cam[i] = (float)(100 + i);
-    Ipc_GsModelSet(0x1230, 0x1270, 77, 1, 2, world, cam, 0x4000, vp);
+    Ipc_GsModelSet(0x1230, 0x1270, 77, 1, 2, world, cam, 0x4000, vp, 0x3fdu);
     memset(&lab, 0, sizeof(lab));
     if (!Ipc_GsModelTag(0x1230, &lab))
         return 0;
     if (lab.top != 0x1230 || lab.last != 0x1270 || lab.handle != 77 || lab.prog != 2 || lab.world[5] != 5.0f || lab.cam[31] != 131.0f)
         FAIL("the label came back changed");
+    if (lab.mask != 0x3fdu)
+        FAIL("the label's bone mask came back changed");
     if (Ipc_GsModelTag(0x1230, &lab))
         FAIL("a label was found twice");
     return 1;

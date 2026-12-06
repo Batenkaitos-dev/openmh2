@@ -74,7 +74,7 @@
 #define PC_TEXT(s) ((void)0)
 #define PC_LOADING_SCREEN(on) ((void)0)
 #define PC_GS_CAMERA(view, proj) ((void)0)
-#define PC_GS_MODEL(handle, top, end, flags, prog, world) ((void)0)
+#define PC_GS_MODEL(handle, top, end, flags, prog, world, mask) ((void)0)
 #define PC_GS_ANCHOR(id, point) ((void)0)
 #define PC_GS_ANCHOR_END() ((void)0)
 #define PC_GS_RUN_NEW(run) ((void)0)
@@ -128,7 +128,7 @@
 /* A release build keeps the labels only when the host made the pass's ring (the higher frame rates): Pal_GsLabels is set once, as the core
  * attaches, and is 0 otherwise, so that at 30 no label is made or stored and the game's path is the flag's test. */
 extern int Pal_GsLabels;
-#define PC_GS_MODEL(handle, top, end, flags, prog, world) (Pal_GsLabels ? Pal_GsModel((handle), (top), (end), (flags), (prog), (world), __builtin_return_address(0)) : (void)0)
+#define PC_GS_MODEL(handle, top, end, flags, prog, world, mask) (Pal_GsLabels ? Pal_GsModel((handle), (top), (end), (flags), (prog), (world), (mask), __builtin_return_address(0)) : (void)0)
 #define PC_GS_ANCHOR(id, point) (Pal_GsLabels ? Pal_GsAnchor((id), (point)) : (void)0)
 #define PC_GS_ANCHOR_END() (Pal_GsLabels ? Pal_GsAnchorEnd() : (void)0)
 #define PC_GS_RUN_NEW(run) (Pal_GsLabels ? Pal_GsRunNew(run) : (void)0)
@@ -527,11 +527,13 @@ void Pal_GsCamera(const f32 *view, const f32 *proj);
  * into the ring when the DMA reads that tag, before the data the chain makes. It changes nothing the game sees. Nothing on the PS2, and nothing
  * in a release build of the port (which has no higher frame rates).
  */
-void Pal_GsModel(u32 handle, const void *top, const void *end, s32 flags, s32 prog, const f32 *world, const void *site);
+void Pal_GsModel(u32 handle, const void *top, const void *end, s32 flags, s32 prog, const f32 *world, s32 mask, const void *site);
 
 /*
- * PC_GS_MODEL's last argument is the return address of Model_Draw: where in the game the draw was called from (a diagnostic: the renderer's logs name the
- * function that made a draw, and `nm` on the core resolves it).
+ * PC_GS_MODEL's last argument, mask, is the model's bone mask (ModelEntry.boneMask): a bit for each slot of gMtxSlots its skinned strips use, the slots
+ * the packet builders copy into the draw's data; the rest of a skinned packet's data is not written for the draw. Pal_GsModel's last parameter is the
+ * return address of Model_Draw: where in the game the draw was called from (a diagnostic: the renderer's logs name the function that made a draw, and
+ * `nm` on the core resolves it).
  *
  * The label of a 2D element that follows a 3D point (PC_GS_ANCHOR(id, point) ... PC_GS_ANCHOR_END(), around the drawing of the target marker, a name tag, a
  * monster's bar: what the game places from Camera_ProjectPoint): id names the element (the call site's number in the high half, the thing it belongs to

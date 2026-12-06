@@ -65,6 +65,8 @@ static struct {
         } slot[HFR_QUEUE];
         double refresh_ns;           /* the display's refresh period */
         int divider;                 /* one picture every divider-th refresh */
+        int display_index, hz_given;   /* the window's display (its place in SDL's list; -1 none); the rate given (MH2_DISPLAY_HZ), not read */
+        double hz_read;              /* the rate the window's display reports */
         double grid_ref;             /* the time of a refresh (the return of a present that waited), ns of SDL_GetTicksNS; 0: none yet */
         double next;                 /* the refresh the next present is for */
         double pick_at;              /* when to choose and draw it */
@@ -75,6 +77,10 @@ static struct {
         int blocking;                /* the last present waited for a refresh */
         int vs_dirty;                /* apply_vsync again (the rate changed) */
         uint64_t n_present, n_blocked;
+        uint64_t n_old_q, n_old_pick;   /* pictures older than the one shown, dropped at the queue and at the choice (hfr_queue_take, hfr_pick) */
+#if defined(MH2_RELEASE) && defined(MH2_RELTEST)
+        FILE *log;                   /* the release test host's MH2_PRESENT_LOG */
+#endif
     } hf;
 } pr;
 
@@ -106,12 +112,26 @@ void present_leave_fullscreen(void)
         set_fullscreen(false);
 }
 
+#if !defined(MH2_RELEASE) || defined(MH2_RELTEST)
+/* --window-mode (the hosted test): hidden windows show nothing, unfocused ones never take the keyboard from the owner. */
+unsigned long long host_window_flags(void)
+{
+    if (!g_cfg.window_mode)
+        return 0;
+    if (!strcmp(g_cfg.window_mode, "hidden"))
+        return SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE;
+    return SDL_WINDOW_NOT_FOCUSABLE;
+}
+#endif
 
 int present_init(void)
 {
     g_present_event = SDL_RegisterEvents(1);
     pr.mu = SDL_CreateMutex();
     SDL_WindowFlags wflags = SDL_WINDOW_RESIZABLE;
+#if !defined(MH2_RELEASE) || defined(MH2_RELTEST)
+    wflags |= host_window_flags();
+#endif
 #if defined(MH2_RELEASE) && defined(MH2_FREECAM_TEST)
     {   /* the release test build (set by hand, never shipped): MH2_WINDOW_MODE=hidden|unfocused keeps its window off the keyboard's focus */
         const char *m = hfs_getenv("MH2_WINDOW_MODE");
@@ -308,9 +328,25 @@ static void hf_refresh_update(void)
         const SDL_DisplayMode *m = d ? SDL_GetCurrentDisplayMode(d) : NULL;
         if (m && m->refresh_rate > 20.0f)
             hz = (double)m->refresh_rate;
+        int nd = 0, idx = -1;
+        SDL_DisplayID *ids = SDL_GetDisplays(&nd);
+        for (int i = 0; ids && i < nd; i++)
+            if (ids[i] == d)
+                idx = i;
+        SDL_free(ids);
+        pr.hf.display_index = idx;
     }
     if (hz <= 0)
         hz = 60.0;
+    pr.hf.hz_read = hz;
+#if !defined(MH2_RELEASE) || defined(MH2_RELTEST)
+    {   /* MH2_DISPLAY_HZ=N (tests and the release test host): the display's rate is taken as N, whatever the window's display says */
+        const char *e = hfs_getenv("MH2_DISPLAY_HZ");
+        if (e && atof(e) > 20.0)
+            hz = atof(e);
+    }
+#endif
+    pr.hf.hz_given = hz != pr.hf.hz_read;
     SDL_LockMutex(pr.mu);
     pr.hf.refresh_ns = 1e9 / hz;
     pr.hf.divider = pr.hf.rate > 0 && pr.hf.rate <= 60 ? 1 : hfr_divider(hz, pr.hf.rate > 0 ? pr.hf.rate : 120);   /* 60: every refresh looks for the picture of its time */
@@ -332,6 +368,10 @@ void present_hfr(int rate)
     pr.hf.pick_at = 0;
     pr.hf.t_check = 0;
     pr.hf.vs_dirty = 1;   /* the main thread applies VSync again */
+#if !defined(MH2_RELEASE) || defined(MH2_RELTEST)
+    if (pr.hf.on && !pr.hf.log && hfs_getenv("MH2_PRESENT_LOG"))
+        pr.hf.log = hfs_fopen(hfs_getenv("MH2_PRESENT_LOG"), "w");
+#endif
     SDL_UnlockMutex(pr.mu);
 }
 
@@ -355,6 +395,23 @@ double present_refresh_hz(void)
     return pr.hf.refresh_ns > 0 ? 1e9 / pr.hf.refresh_ns : 60.0;
 }
 
+/* The frame rate's lines (gs.c): the window's display (its place in SDL's list, -1 none), the rate in use and the rate read there, whether
+ * it was given (not read), and the divider; and the pictures older than the one shown that were dropped, at the queue and at the choice. */
+void present_display(int *index, double *hz, double *hz_read, int *given, int *divider)
+{
+    *index = pr.hf.display_index;
+    *hz = present_refresh_hz();
+    *hz_read = pr.hf.hz_read;
+    *given = pr.hf.hz_given;
+    *divider = pr.hf.divider > 0 ? pr.hf.divider : 1;
+}
+
+void present_drops(uint64_t *at_queue, uint64_t *at_choice)
+{
+    *at_queue = pr.hf.n_old_q;
+    *at_choice = pr.hf.n_old_pick;
+}
+
 /* A picture for the time TAU_NS (SDL_GetTicksNS): the real one of a game frame, or an in-between one. A real picture takes away the in-between ones of times after it. */
 void present_queue(const void *pixels, uint32_t width, uint32_t height, uint32_t stride, uint64_t tau_ns, int real)
 {
@@ -364,6 +421,14 @@ void present_queue(const void *pixels, uint32_t width, uint32_t height, uint32_t
     if (!pr.hf.on) {
         SDL_UnlockMutex(pr.mu);
         return;
+    }
+    {   /* a picture not later than the one shown would take the window back in time: dropped, and the picture shown stays */
+        int take = hfr_queue_take(tau_ns, pr.hf.shown_tau);
+        if (take <= 0) {
+            pr.hf.n_old_q += take < 0;
+            SDL_UnlockMutex(pr.mu);
+            return;
+        }
     }
     if (real)
         for (int i = 0; i < HFR_QUEUE; i++)
@@ -433,20 +498,23 @@ static int hf_pick(void)
         }
     }
     SDL_LockMutex(pr.mu);
-    int chosen = -1;
-    const double limit = pr.hf.next + R / 2.0;
+    uint64_t qt[HFR_QUEUE];
+    int qu[HFR_QUEUE];
     for (int i = 0; i < HFR_QUEUE; i++) {
-        struct Slot *sl = &pr.hf.slot[i];
-        if (sl->used && (double)sl->tau <= limit && (chosen < 0 || sl->tau > pr.hf.slot[chosen].tau))
-            chosen = i;
+        qt[i] = pr.hf.slot[i].tau;
+        qu[i] = pr.hf.slot[i].used;
     }
+    uint32_t drop = 0;
+    int older = 0;
+    const int chosen = hfr_pick(qt, qu, HFR_QUEUE, pr.hf.next + R / 2.0, pr.hf.shown_tau, &drop, &older);   /* never one older than the picture shown */
+    pr.hf.n_old_pick += (uint64_t)older;
+    for (int i = 0; i < HFR_QUEUE; i++)
+        if (drop >> i & 1u) {
+            pr.hf.slot[i].used = 0;
+        }
     int draw = 0;
     if (chosen >= 0) {
         struct Slot *sl = &pr.hf.slot[chosen];
-        for (int i = 0; i < HFR_QUEUE; i++)
-            if (pr.hf.slot[i].used && pr.hf.slot[i].tau < sl->tau) {
-                pr.hf.slot[i].used = 0;
-            }
         if (sl->tau != pr.hf.shown_tau) {
             unsigned char *tp = pr.pixels;
             size_t tc = pr.cap;
@@ -490,6 +558,10 @@ static void hf_presented(double t0, double t1)
     SDL_UnlockMutex(pr.mu);
     pr.hf.n_present++;
     pr.hf.n_blocked += blocked;
+#if defined(MH2_RELEASE) && defined(MH2_RELTEST)
+    if (pr.hf.log)
+        fprintf(pr.hf.log, "%.0f %.0f %llu %d\n", t0, t1, (unsigned long long)pr.hf.shown_tau, blocked);
+#endif
     pr.hf.blocking = blocked;
     pr.hf.last_ret = t1;
 }
@@ -693,6 +765,10 @@ void present_draw(void)
 
 void present_shutdown(void)
 {
+#if defined(MH2_RELEASE) && defined(MH2_RELTEST)
+    if (pr.hf.log)
+        fclose(pr.hf.log);
+#endif
     for (int i = 0; i < HFR_QUEUE; i++)
         free(pr.hf.slot[i].px);
     if (pr.texture)

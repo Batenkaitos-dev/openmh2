@@ -361,9 +361,10 @@ Japanese keyboard keys page shows all six.
 - Hold the **fast-forward key** (`pace_key_fast`, the grave accent `` ` ``) and the game runs without waiting for the
   clock, up to `fast_forward_cap` times normal speed (2, 3, 4, 6, 8 or `none`; 4 by default). The sound is off while
   you hold it. It does nothing during a pause, while the keyboard is typing, or in a movie.
-- **`Space`** (`pace_key_pause`) pauses the whole game and keeps the screen as it is (a line says PAUSED). While
-  paused, `Period` (`pace_key_step`, the frame advance key) runs one frame for each press, and repeats while you hold
-  it. `Space` resumes. The three keys and the cap are on the Game page's Save state, pause and speed keys page.
+- **`Pause`** (the Pause/Break key, `pace_key_pause`) pauses the whole game and keeps the screen as it is (a line says
+  PAUSED). While paused, `Period` (`pace_key_step`, the frame advance key) runs one frame for each press, and repeats
+  while you hold it. `Pause` resumes. On a laptop with no Pause key, set another
+  key with `pace_key_pause` in `mh2.ini`. The three keys and the cap are on the Game page's Save state, pause and speed keys page.
 
 **The camera on the right stick.** The game turns its camera with the D-pad: left and right turn it, up and down move
 it between four heights, and L1 swings it behind the hunter. With `camera_stick`, a gamepad's stick does the same.
@@ -389,11 +390,14 @@ camera (the Modern camera is on too, and its speed and inversion stay on the Cam
 | Circle | the weapon's second attack when the weapon is drawn; with the weapon away, as in the original (gather, talk, carve) |
 | Triangle and Circle together | the weapon's third attack |
 | Select | the move the original has on R3, for the types that have one |
-| R1 | the run when the weapon is away (the original's R2); with the weapon drawn, the weapon's own R1 move, as in the original |
+| Square | puts the weapon away, for every weapon type; with the weapon away, uses the selected item, as in the original |
+| R1 | the run when the weapon is away (the original's R2); with the weapon drawn, the weapon's own R1 move, as in the original (the sword and shield guards) |
+| Square while guarding | the sword and shield: uses the selected item; the guard comes back if you are still holding R1 |
+| R2 | as in the original: runs when the weapon is away, and puts the weapon away while you move with it drawn |
 | L2 | the chat (the original's Triangle) |
 | L1 held for a moment | the item bar (the original's L2) |
 | R3 | the map's zoom (the original's Select) |
-| Cross, Square, the D-pad, the left stick | as in the original |
+| Cross, the D-pad, the left stick | as in the original |
 
 The great sword's overhead slash comes when you let go of Triangle, and holding Triangle for a moment charges it. The hunting
 horn's notes in a play stance are Triangle, Circle, both together and Square. In the village, in menus and while you talk, the

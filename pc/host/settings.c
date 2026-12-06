@@ -261,7 +261,7 @@ static const Setting g_rows[] = {
     {.key = "fast_loading", .opt = "--fast-loading", .type = SET_FLAG, .how = AP_ON, .page = PAGE_GAME, .effect = FX_START,
      .ckind = C_FLAG, .onval = 1, CFG(fast_loading), .dflt = "off", .label = T_FASTLOAD, .help = T_FASTLOAD_H,
      INTST(fast_loading)},
-    {.key = "pace_key_pause", .type = SET_KEY, .page = PAGE_GAME, .effect = FX_START, .dflt = "Space", .label = T_PZ_PAUSE,
+    {.key = "pace_key_pause", .type = SET_KEY, .page = PAGE_GAME, .effect = FX_START, .dflt = "Pause", .label = T_PZ_PAUSE,
      .help = T_PZ_PAUSE_H},
     {.key = "pace_key_step", .type = SET_KEY, .page = PAGE_GAME, .effect = FX_START, .dflt = "Period", .label = T_PZ_STEP,
      .help = T_PZ_STEP_H},

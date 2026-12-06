@@ -58,6 +58,8 @@ typedef struct PalCtlPad {
 #define PAL_CTL_CHORD_WAIT 2     /* a lone press of Triangle or Circle waits this many VBlanks for the other (one game frame) */
 #define PAL_CTL_L1_HOLD 10       /* L1 held this many VBlanks gives Dos's L2 (the item bar) */
 #define PAL_CTL_CHARGE_HOLD 8    /* Triangle held this many VBlanks is the great sword's charge (a guess: the owner's play tunes it) */
+#define PAL_CTL_IDLE_DRAWN 0x0000   /* the context's state (group << 8 | state) of the idle, and below of the walk with the weapon drawn: the states */
+#define PAL_CTL_WALK_DRAWN 0x0003   /* that run Player_IdleActions, where Dos's sword and shield takes a new Square press as the item use */
 
 /* What a button of the second layout does, in Dos's inputs. */
 enum {

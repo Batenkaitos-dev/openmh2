@@ -52,8 +52,12 @@ static struct {
 /* NULL in an automated run (the guard, main.c): SDL_GetPrefPath would make the folder. */
 const char *play_data_dir(void)
 {
-#if !defined(MH2_RELEASE) || defined(MH2_FREECAM_TEST)
+#if !defined(MH2_RELEASE) || defined(MH2_FREECAM_TEST) || defined(MH2_RELTEST)
+#if !defined(MH2_RELEASE) || defined(MH2_RELTEST)
+    const char *dd = g_cfg.data_dir;   /* --data-dir: a test's own folder, whatever else the run is */
+#else
     const char *dd = hfs_getenv("MH2_DATA_DIR");   /* the release test build (set by hand, never shipped): a start with no option, in a folder of its own */
+#endif
     if (dd && dd[0]) {
         if (!pl.have_data) {
             snprintf(pl.data, sizeof(pl.data), "%s", dd);

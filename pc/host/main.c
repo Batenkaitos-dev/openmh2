@@ -140,6 +140,14 @@ static void parse(int argc, char **argv)
             g_cfg.launcher = 1;
         } else if (!strcmp(a, "--no-launcher")) {
             g_cfg.launcher = -1;
+#if defined(MH2_RELEASE) && defined(MH2_RELTEST)   /* the release test host (built for the checks, never shipped): its listed interface, no other option */
+        } else if (!strcmp(a, "--data-dir") && i + 1 < argc) {
+            g_cfg.data_dir = argv[++i];
+        } else if (!strcmp(a, "--window-mode") && i + 1 < argc) {
+            g_cfg.window_mode = argv[++i];
+        } else if (!strcmp(a, "--pad-script") && i + 1 < argc) {
+            g_cfg.pad_script = argv[++i];
+#endif
         } else if (!strcmp(a, "--set") && i + 1 < argc) {
             settings_set(argv[++i]);
         } else if (!strcmp(a, "--config") && i + 1 < argc) {
@@ -356,6 +364,12 @@ int main(int argc, char **argv)
     g_ipc->quit_vblank_lo = (uint32_t)g_cfg.quit_after;
     g_ipc->quit_vblank_hi = (uint32_t)(g_cfg.quit_after >> 32);
     input_init();
+#if defined(MH2_RELEASE) && defined(MH2_RELTEST)
+    if (g_cfg.pad_script && input_pad_script(g_cfg.pad_script) != 0) {
+        host_log("--pad-script %s: cannot read it", g_cfg.pad_script);
+        return 2;
+    }
+#endif
 
     char lockmsg[1600];
     if (cards_lock(lockmsg, sizeof(lockmsg)) != 0) {

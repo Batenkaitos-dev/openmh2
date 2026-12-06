@@ -49,15 +49,30 @@ static u32 sDropCls;             /* MH2_PASS_DROPCLS=mask (development): the pas
 static u8 sCls[MAX_DRAWS];
 static u32 sDropUnl, sDropE0, sDropE1, sEvIdx;   /* MH2_PASS_DROPUNL=mask (development): the pass sends no piece of the draws that have no label, of the paths in the mask (1, 2, 4: path 1, 2, 3);
                                                     MH2_PASS_DROPE=a,b: no piece of the unlabelled events of the window numbered a up to b (counted from 1 in the window's list) */
+static int sOneV = 1;            /* one verdict for one model's skinned draws (RunEnd; MH2_PASS_ONEV=0 in development builds turns it off) */
 static double sHoldPx = 64.0;    /* MH2_PASS_HOLD=px (development; 0 turns it off): a model or a bone whose place moved more than this many pixels between the steps is not blended: the step's own, as the renderer's gate does a kick */
 static int sHold2 = 1;           /* MH2_PASS_HOLD2=0 (development; plan 2's step 2): below one half (alpha under 128/256) a model, a bone, a header row or a 2D packet that is cut or jumps is held as the step before
                                   * had it (from one half on it is the step's own, as before); a camera cut gives no pass picture below one half */
 static int sSkipMom;             /* Models: the moment is below one half and the camera cut: its in-between picture is not made from the pass */
 static int sHeldNow;             /* the draw in hand has its matrices held (HdrBlend holds its jumping rows with them) */
-static int sP2 = 1;              /* MH2_PASS_P2=0 (development): the 2D packets that slide (a message's banner) are not blended (Direct2D) */
-static int sFade = 1;            /* MH2_PASS_FADE=0 (development): the colours of the 2D packets (a fade's sprite) are not blended */
+/* The 2D packets that carry no label (the HUD, text, menus, gauges, fades, banners) are the step's own in every in-between picture, at every alpha: placed, coloured and
+ * present as the step drew them, as B draws them, so that the UI steps at the game's own 30 a second. The old 2D rule (Direct2D: each packet paired with one of the step
+ * before by a key that leaves out its place and its colour, then drawn between them) paired the glyphs, cursors and row frames of different items in a list that moves, and
+ * drew ghosts; it is a development control now, each part turned back on by its switch, and Direct2D runs only when one of them is on. A release names none: all three off. */
+static int sP2;                  /* MH2_PASS_P2=1 (development control): the 2D packets that slide (a message's banner) are placed between the steps, and one that jumps is held
+                                  * where the step before had it below one half; unset or 0: off */
+static int sFade;                /* MH2_PASS_FADE=1 (development control): the colours of the 2D packets (a fade's sprite) are blended between the steps; unset or 0: off */
 static int sFlipMode = 1;       /* MH2_PASS_FLIP=0 (development): a flipbook's offset is not crossfaded; 2 the control: the draw is sent twice, the first copy dropped at the output */
-static int sBD = 2;              /* a 2D packet that is born in the span: 2 (the default) it is not drawn in an in-between picture, it appears at its own step as in the original; MH2_PASS_BD=1 (development control) it fades in; MH2_PASS_BD=0 it is drawn whole */
+static int sBD;                  /* a 2D packet that is born in the span, by the old 2D rule (development control): MH2_PASS_BD=2 it is not drawn in an in-between picture (the old rule's
+                                  * default), MH2_PASS_BD=1 it fades in; unset or 0: it is drawn whole, as every 2D packet is */
+/* The 2D packets the old 2D rule changed (placed, coloured, held, left out), summed over every copy of the pass that walks the 2D (the game's thread's, the pass thread's and each
+ * helper's): the one count at the core's end (Chg2DReport), 0 unless a control switch above is on. Process data (hostsec.h), added to atomically by the copies. */
+#ifndef MH2_PASS_COPY
+u32 Gfx_Pass2DChanged[4];
+#else
+extern u32 Gfx_Pass2DChanged[4];
+#endif
+#define D2_COUNT(k) __atomic_fetch_add(&Gfx_Pass2DChanged[k], 1u, __ATOMIC_RELAXED)
 /* The pass's own cost (development): the time of each part of a step's windows, from Ipc_TimeNs, read for the log at the end (Gfx_PassFinish). MH2_PASS_REPEAT=N runs the second half of
  * a window's work (the copy put back, Resend) N - 1 more times with its stream thrown away; MH2_PASS_SPIN=ms is the control: a busy wait of that many ms once a step, before the pass runs. */
 /* T_HDR and T_2D (the time of HdrBlend and of Direct2D) are inside the first moment's Models (T_MODELS), T_LHDR and T_L2D inside a later moment's (T_LMODELS); T_LMODELS, T_LLOAD and T_LRESEND
@@ -149,7 +164,10 @@ static u64 sLv[8];                               /* counts: steps decided at a p
 #endif
 static u32 (*sTV)[TM_MAX];       /* microseconds a step: Host_Alloc'ed with the pass, T_N rows and one for TReport's sort */
 static int sNoHdr;               /* MH2_PASS_NOHDR=1 (development): the parameters of a draw's header that move from step to step (a texture scroll) are not blended */
-static int sDataMats = 1;       /* MH2_PASS_DATAMATS=0 (development): do not move the matrices of a skinned draw's data that are not copies of the label's slots */
+#define PROG_BASES 64u
+static int sProgBase[PROG_BASES];  /* each VU1 program's base qword in a skinned draw's data (slot 0's first row) plus one; 0: not known yet (FindBones) */
+enum { MC_DRAWS, MC_MISS, MC_NOBASE, MC_TIES, MC_BASEMISS, MC_SLOT0LEFT, MC_PROGOVER, MC_NOMASK, MC_N };
+#define MC(i) ((void)0)
 static u32 sDropH[16], sNDropH, sOnlyH[16], sNOnlyH;   /* MH2_PASS_DROPH / MH2_PASS_ONLYH=h,h,...: the pass sends no piece of a labelled draw of these handles / of any other handle (development) */
 static int sLerp;                /* MH2_PASS_LERP=1 (development): a matrix is blended entry by entry, as a vertex is (the renderer's own rule for the vertices), not by the quaternions */
 static double sGate = 1.0;       /* MH2_PASS_GATE=2 (development): the gates of a cut for a span of two steps: twice the distance, any rotation */
@@ -219,7 +237,7 @@ static struct {
     u64 kicks_lab, kicks_unl;
     u64 out_q[4][2];   /* the pass's stream in qwords: by path (1 to 3), and from a labelled draw's data (1) or not (0) */
     u64 hold_px, p2_packets, p2_blended, p2_faded, hdr_draws, hdr_qwords, vanim, vanim_draws_seen, unl_found, unl_rewritten;
-    u64 data_mats, mod_rigid, mod_still, mod_cut, mod_birth, skin_blended, skin_still, skin_cut, skin_birth, skin_nobones, bones_blended, bone_nopartner, deaths, set_full, bones_over;
+    u64 mod_rigid, mod_still, mod_cut, mod_birth, skin_blended, skin_still, skin_cut, skin_birth, skin_nobones, bones_blended, bone_nopartner, deaths, set_full, bones_over;
     u64 held_mod, held_skin, held_hdr, held_p2, skip_mom;
     u64 bd_born, bd_changed, mark_seen, mark_leak, bd_dead, bd_dead_changed;
     u64 flip_draws, flip_held[12], flip_p3, flip_cand;
@@ -449,6 +467,9 @@ static void Str(char *line, u32 *n, const char *s)
         line[(*n)++] = *s++;
 }
 
+/* MH2_PASS_CFG=1 (development): the release's form, in the core as in the host (pc/host/gs.c): the live plans and the pass thread on, as PASS_FIXED turns them on in a release */
+#define PASS_CFG (PASS_ENV("MH2_PASS_CFG") && PASS_ENV("MH2_PASS_CFG")[0] == '1')
+
 static void Init(void)
 {
     const char *m = PASS_ENV("MH2_PASS");
@@ -460,7 +481,7 @@ static void Init(void)
     sDrop = PASS_ENV("MH2_PASS_DROP") ? PASS_ENV("MH2_PASS_DROP")[0] - '0' : 0;
     sLog = PASS_ENV("MH2_PASS_LOG") ? (PASS_ENV("MH2_PASS_LOG")[0] == '6' ? 6 : PASS_ENV("MH2_PASS_LOG")[0] == '4' ? 4 : PASS_ENV("MH2_PASS_LOG")[0] == '5' ? 5 : PASS_ENV("MH2_PASS_LOG")[0] == '3' ? 3 : PASS_ENV("MH2_PASS_LOG")[0] == '2' ? 2 : 1) : 0;
     sCtl = c && c[0] == '1';
-    sBD = PASS_ENV("MH2_PASS_BD") && PASS_ENV("MH2_PASS_BD")[0] == '0' ? 0 : PASS_ENV("MH2_PASS_BD") && PASS_ENV("MH2_PASS_BD")[0] == '1' ? 1 : 2;
+    sBD = PASS_ENV("MH2_PASS_BD") && PASS_ENV("MH2_PASS_BD")[0] == '2' ? 2 : PASS_ENV("MH2_PASS_BD") && PASS_ENV("MH2_PASS_BD")[0] == '1' ? 1 : 0;
     if (PASS_ENV("MH2_PASS_REPEAT")) {
         u32 v = 0;
         for (const char *q = PASS_ENV("MH2_PASS_REPEAT"); *q >= '0' && *q <= '9'; q++)
@@ -471,7 +492,6 @@ static void Init(void)
         for (const char *q = PASS_ENV("MH2_PASS_SPIN"); *q >= '0' && *q <= '9'; q++)
             sSpinMs = sSpinMs * 10 + (*q - '0');
     sFlipMode = PASS_ENV("MH2_PASS_FLIP") && PASS_ENV("MH2_PASS_FLIP")[0] >= '0' && PASS_ENV("MH2_PASS_FLIP")[0] <= '2' ? PASS_ENV("MH2_PASS_FLIP")[0] - '0' : 1;
-    sDataMats = !(PASS_ENV("MH2_PASS_DATAMATS") && PASS_ENV("MH2_PASS_DATAMATS")[0] == '0');
     sLerp = PASS_ENV("MH2_PASS_LERP") && PASS_ENV("MH2_PASS_LERP")[0] == '1';
     if (PASS_ENV("MH2_PASS_GATE") && PASS_ENV("MH2_PASS_GATE")[0] == '2')
         sGate = 2.0;
@@ -494,6 +514,7 @@ static void Init(void)
         }
     }
     sNoHdr = PASS_ENV("MH2_PASS_NOHDR") != 0;
+    sOneV = !(PASS_ENV("MH2_PASS_ONEV") && PASS_ENV("MH2_PASS_ONEV")[0] == '0');
     sHoldSafe = PASS_ENV("MH2_PASS_HOLDRAW") == 0;
     sDefer = PASS_ENV("MH2_PASS_DEFER") ? PASS_ENV("MH2_PASS_DEFER")[0] - '0' : 0;
     if (sDefer < 0 || sDefer > 3)
@@ -510,12 +531,10 @@ static void Init(void)
     if (PASS_ENV("MH2_PASS_DROPCLS"))
         for (const char *q = PASS_ENV("MH2_PASS_DROPCLS"); *q >= '0' && *q <= '9'; q++)
             sDropCls = sDropCls * 10 + (u32)(*q - '0');
-    if (PASS_ENV("MH2_PASS_P2") && PASS_ENV("MH2_PASS_P2")[0] == '0')
-        sP2 = 0;
+    sP2 = PASS_ENV("MH2_PASS_P2") && PASS_ENV("MH2_PASS_P2")[0] == '1';
     if (PASS_ENV("MH2_PASS_HOLD2") && PASS_ENV("MH2_PASS_HOLD2")[0] == '0')
         sHold2 = 0;
-    if (PASS_ENV("MH2_PASS_FADE") && PASS_ENV("MH2_PASS_FADE")[0] == '0')
-        sFade = 0;
+    sFade = PASS_ENV("MH2_PASS_FADE") && PASS_ENV("MH2_PASS_FADE")[0] == '1';
     if (PASS_ENV("MH2_PASS_DROPUNL"))
         for (const char *q = PASS_ENV("MH2_PASS_DROPUNL"); *q >= '0' && *q <= '9'; q++)
             sDropUnl = sDropUnl * 10 + (u32)(*q - '0');
@@ -564,7 +583,7 @@ static void Init(void)
         if (!sNMom)
             sNMom = 1, sMomA[0] = 128;
     }
-    if (sMode >= 3 && (PASS_FIXED || (PASS_ENV("MH2_PASS_LIVE") && PASS_ENV("MH2_PASS_LIVE")[0] == '1'))) {
+    if (sMode >= 3 && (PASS_FIXED || PASS_CFG || (PASS_ENV("MH2_PASS_LIVE") && PASS_ENV("MH2_PASS_LIVE")[0] == '1'))) {
         sLive = 1;   /* the moments of each step are the host's plan's (LiveDecide); the room for MOM_MAX of them, as the sweep's */
         sSweep = 0;
         sNMom = MOM_MAX;
@@ -579,7 +598,7 @@ static void Init(void)
             v += (*q - '0') * d;
         sAlpha = v;
     }
-    sThread = !PASS_COPY && sMode && (PASS_FIXED || (PASS_ENV("MH2_PASS_THREAD") && PASS_ENV("MH2_PASS_THREAD")[0] == '1'));
+    sThread = !PASS_COPY && sMode && (PASS_FIXED || PASS_CFG || (PASS_ENV("MH2_PASS_THREAD") && PASS_ENV("MH2_PASS_THREAD")[0] == '1'));
     if (sMode && (vif_state(0, 0) > sizeof(sVif0) || vu1_state(0, 0) > sizeof(sVus0))) {
         Host_Log("mh2-core: pass: a unit's state is larger than the pass's buffer: the pass is off");
         sMode = 0;
@@ -885,12 +904,36 @@ static void CzReport(void)
 static void WtReport(void);
 static void DxReport(void);
 
+/* The 2D packets the old 2D rule changed, every copy's (Gfx_Pass2DChanged), in both builds when the pass was on: 0 unless a development control switch turned the rule on */
+static void Chg2DReport(void)
+{
+#ifndef MH2_PASS_COPY
+    char line[200];
+    u32 n = 0, k, tot = 0, c[4];
+    static const char *const nm[4] = {" (placed ", " coloured ", " held ", " left out "};
+    if (sMode <= 0)
+        return;
+    for (k = 0; k < 4; k++)
+        tot += c[k] = __atomic_load_n(&Gfx_Pass2DChanged[k], __ATOMIC_RELAXED);
+    Str(line, &n, PASS_DEVTEXT("mh2-core: pass 2D packets changed (MH2_PASS_P2, MH2_PASS_FADE, MH2_PASS_BD): ", "mh2-core: pass 2D packets changed: "));
+    Num(line, &n, tot);
+    for (k = 0; k < 4; k++) {
+        Str(line, &n, nm[k]);
+        Num(line, &n, c[k]);
+    }
+    Str(line, &n, ")");
+    line[n] = 0;
+    Host_Log(line);
+#endif
+}
+
 void Gfx_PassFinish(void)
 {
     char line[1300];
     u32 n = 0;
-    if (sThread)   /* a release: the pass thread's queue drained; the counts are a development log */
+    if (sThread)   /* a release: the pass thread's queue drained; the counts are a development log, but for the 2D packets changed */
         PassJob_Finish();
+    Chg2DReport();
     (void)line;
     (void)n;
     return;
@@ -916,6 +959,7 @@ void Gfx_PassFinish(void)
 #endif
     if (sThread) {   /* the queue is drained and the pass thread's counts are logged by it */
         PassJob_Finish();
+        Chg2DReport();
         return;
     }
     if (sHashOn) {
@@ -977,6 +1021,7 @@ void Gfx_PassFinish(void)
     }
     TReport();
     MReport();
+    Chg2DReport();   /* (the game's thread's copy, the pass inline; nothing in a copy) */
     if (sMode <= 0)
         return;
     Str(line, &n, "mh2-core: pass: windows ");
@@ -1037,8 +1082,6 @@ void Gfx_PassFinish(void)
     Num(line, &n, sN.p2_faded);
     Str(line, &n, " skin-nobones ");
     Num(line, &n, sN.skin_nobones);
-    Str(line, &n, " data-matrices ");
-    Num(line, &n, sN.data_mats);
     Str(line, &n, " bones-blended ");
     Num(line, &n, sN.bones_blended);
     Str(line, &n, " bone-nopartner ");
@@ -1970,12 +2013,17 @@ static void ToD(const float *f, double *d)
 
 /* A draw's two matrices from its label and a view: the model-to-screen matrix (model x view x projection; form 2, a skinned model's world-to-screen: view x
  * projection) and the clip-test matrix (the same with the viewport matrix for the projection), in the game's row-vector layout (Vu1_MtxMulChain). */
-static void DrawMatrices(const IpcLabel *l, const double *m, const double *view, int form, double *n, double *c)
+static void DrawMatricesPV(const IpcLabel *l, const double *m, const double *view, int form, double *n, double *c, const double *pm, const double *vpm)
 {
     double p[16], vp[16], mv[16];
     int i;
-    ToD(l->cam + 16, p);
-    ToD(l->vp, vp);
+    if (pm)   /* the moment's projection and viewport matrix (the step's main view in a zoom), else the label's own */
+        for (i = 0; i < 16; i++)
+            p[i] = pm[i], vp[i] = vpm[i];
+    else {
+        ToD(l->cam + 16, p);
+        ToD(l->vp, vp);
+    }
     if (form == 1)
         Mul4(m, view, mv);
     else
@@ -1983,6 +2031,11 @@ static void DrawMatrices(const IpcLabel *l, const double *m, const double *view,
             mv[i] = view[i];
     Mul4(mv, p, n);
     Mul4(mv, vp, c);
+}
+
+static void DrawMatrices(const IpcLabel *l, const double *m, const double *view, int form, double *n, double *c)
+{
+    DrawMatricesPV(l, m, view, form, n, c, 0, 0);
 }
 
 /* A place (the translation row of a model's or a bone's matrix, a world point) that moved between two steps by more than sHoldPx pixels on the screen of the
@@ -2317,6 +2370,9 @@ typedef struct MatP {
     int site;                    /* the call it was made for: 1 a model's matrix, 2 a bone, 3 a matrix of the data that is not a slot's */
     double a[16], b[16], sa[3], sb[3], qa[4], qb[4];
     float fa[16], fb[16];        /* the two ends, as the game made them */
+    int why;                     /* (the census) what made a cut: 1 the place moved too far, 2 a row of zero length, 3 not square, 4 left-handed, 5 the w column differs,
+                                  * 6 the entries' mean asked for, 7 the rotation too large (8 is the pixel hold's, set by Jump) */
+    double wv, wbig;             /* (the census) its measure (the move, the largest dot of two rows, the smaller handedness, the angle in degrees), and the largest entry's change */
 } MatP;
 
 static int MatPrep(const float *fa, const float *fb, MatP *p)
@@ -2326,6 +2382,8 @@ static int MatPrep(const float *fa, const float *fb, MatP *p)
     memcpy(p->fa, fa, 64);
     memcpy(p->fb, fb, 64);
     p->kind = 2;
+    p->why = 0;
+    p->wv = p->wbig = 0;
     if (!memcmp(fa, fb, 64))
         return 2;
     ToD(fa, a);
@@ -2333,13 +2391,16 @@ static int MatPrep(const float *fa, const float *fb, MatP *p)
     p->kind = 1;
     for (i = 0; i < 3; i++)
         dist += (a[12 + i] - b[12 + i]) * (a[12 + i] - b[12 + i]);
-    if (dist > MOVE_MAX * MOVE_MAX * sGate * sGate)
+    if (dist > MOVE_MAX * MOVE_MAX * sGate * sGate) {
+        p->why = 1;
+        p->wv = Sqrt(dist);
         return 1;
+    }
     for (i = 0; i < 3; i++) {
         sa[i] = Sqrt(a[i * 4] * a[i * 4] + a[i * 4 + 1] * a[i * 4 + 1] + a[i * 4 + 2] * a[i * 4 + 2]);
         sb[i] = Sqrt(b[i * 4] * b[i * 4] + b[i * 4 + 1] * b[i * 4 + 1] + b[i * 4 + 2] * b[i * 4 + 2]);
         if (!(sa[i] > 1e-6) || !(sb[i] > 1e-6))
-            rigid = 0;
+            rigid = 0, p->why = 2;
     }
     if (rigid) {
         for (i = 0; i < 3; i++)
@@ -2351,23 +2412,29 @@ static int MatPrep(const float *fa, const float *fb, MatP *p)
             for (j = i + 1; j < 3; j++) {
                 double da = ra[i * 3] * ra[j * 3] + ra[i * 3 + 1] * ra[j * 3 + 1] + ra[i * 3 + 2] * ra[j * 3 + 2];
                 double db = rb[i * 3] * rb[j * 3] + rb[i * 3 + 1] * rb[j * 3 + 1] + rb[i * 3 + 2] * rb[j * 3 + 2];
-                if (da > 1e-3 || da < -1e-3 || db > 1e-3 || db < -1e-3)
-                    rigid = 0;
+                if (da > 1e-3 || da < -1e-3 || db > 1e-3 || db < -1e-3) {
+                    rigid = 0, p->why = 3;
+                    da = da < 0 ? -da : da;
+                    db = db < 0 ? -db : db;
+                    p->wv = da > db ? da : db;
+                }
             }
         if (rigid) {   /* right-handed */
             double ha = (ra[0] * (ra[4] * ra[8] - ra[5] * ra[7]) - ra[1] * (ra[3] * ra[8] - ra[5] * ra[6]) + ra[2] * (ra[3] * ra[7] - ra[4] * ra[6]));
             double hb = (rb[0] * (rb[4] * rb[8] - rb[5] * rb[7]) - rb[1] * (rb[3] * rb[8] - rb[5] * rb[6]) + rb[2] * (rb[3] * rb[7] - rb[4] * rb[6]));
             if (!(ha > 0) || !(hb > 0))
-                rigid = 0;
+                rigid = 0, p->why = 4, p->wv = ha < hb ? ha : hb;
         }
     }
     for (i = 3; i < 16; i += 4)
         if (a[i] != b[i]) {
+            if (rigid)
+                p->why = 5;
             rigid = 0;
             break;
         }
     if (sLerp)
-        rigid = 0;
+        rigid = 0, p->why = 6;
     if (!rigid) {   /* not a scale, a rotation and a place: the entries' mean, when they are close */
         double big = 0;
         for (i = 0; i < 12; i++) {
@@ -2375,6 +2442,7 @@ static int MatPrep(const float *fa, const float *fb, MatP *p)
             x = x < 0 ? -x : x;
             big = x > big ? x : big;
         }
+        p->wbig = big;
         if (big > 0.5 * sGate && !sLerp)
             return 1;
         p->kind = 4;
@@ -2388,8 +2456,11 @@ static int MatPrep(const float *fa, const float *fb, MatP *p)
             qb[i] = -qb[i];
         d = -d;
     }
-    if (d < (sGate > 1.0 ? 0.0 : 0.5))
+    if (d < (sGate > 1.0 ? 0.0 : 0.5)) {
+        p->why = 7;
+        p->wv = d;   /* the quaternions' dot: the cosine of half the angle */
         return 1;
+    }
     p->kind = 3;
     return 3;
 }
@@ -2503,58 +2574,97 @@ static int MatBlendT(const float *fa, const float *fb, double t, float *o, int s
     return MatBlend(fa, fb, t, o);
 }
 
-/* The bones of a draw in the copy: the matrix slots of the model (the label's table, slots 1 to 31) found by value among the first VQW qwords of the draw's
- * data, which the builders copy whole (Vu1_CopyMatrixSlots: slot k at a fixed qword plus 4 k). The draw's own base is the one most slots agree on. Fills pos
- * (the qword of slot k's first row, or -1) and returns how many were found; qp holds the qwords' addresses (a piece of the DMA ends where it ends: a matrix
- * can straddle two). */
-static int sNm, sNq;
-static int FindBones(u32 draw, const IpcLabel *l, int *pos, float **qp)
+/* The bones of a skinned draw in the copy: the slots of the model's bone mask (the label's mask), slot 0 among them, found by value among the first VQW qwords of the
+ * draw's data. The builders copy those slots and no others (Vu1_CopyMatrixSlots: slot k at the draw's base qword plus 4 k) and write nothing after them, and the
+ * packet memory is not cleared, so the rest of a skinned draw's data holds what an older packet there held: no other matrix of it is a bone of the draw. The base is
+ * the program's (one builder each): kept from a draw of the program whose vote had one winner and every slot of the mask at its place, and checked at each draw; a
+ * program with no base yet, or a draw its base does not fit, takes the base most of the mask's slots agree on. Fills pos (the qword of slot k's first row, or -1) and
+ * returns how many were found; qp holds the qwords' addresses (a piece of the DMA ends where it ends: a matrix can straddle two). */
+static int sNm;
+static int SlotZero(const float *s)
 {
-    u32 nq, k, q;
+    int i;
+    for (i = 0; i < 16; i++)
+        if (s[i] != 0.0f)
+            return 0;
+    return 1;
+}
+
+static int SlotAt(float **qp, u32 nq, u32 p, const float *s)
+{
+    return p + 4 <= nq && !memcmp(qp[p], s, 16) && !memcmp(qp[p + 1], s + 4, 16) && !memcmp(qp[p + 2], s + 8, 16) && !memcmp(qp[p + 3], s + 12, 16);
+}
+
+/* 1 when every slot of the mask that is not zero is at base plus 4 k */
+static int BaseFits(const IpcLabel *l, float **qp, u32 nq, u32 base)
+{
+    u32 k;
+    for (k = 0; k < 32; k++)
+        if ((l->mask >> k & 1) && !SlotZero(l->slots + k * 16) && !SlotAt(qp, nq, base + 4 * k, l->slots + k * 16))
+            return 0;
+    return 1;
+}
+
+static int FindBonesQ(const IpcLabel *l, int *pos, float **qp, u32 nq)
+{
+    u32 k, q, nt = 0, mask = l->mask;
     u8 votes[VQW + 140];
-    int base = -1, best = 0, found = 0;
-    nq = Gather(draw, qp, VQW);
-    sNq = (int)nq;
+    int base = -1, best = 0, found = 0, kept;
     for (k = 0; k < 32; k++)
         pos[k] = -1;
     if (nq < 20)
         return 0;
-    memset(votes, 0, sizeof(votes));
-    for (k = 1; k < 32; k++) {
-        const float *s = l->slots + k * 16;
-        int zero = 1, i;
-        for (i = 0; i < 16; i++)
-            if (s[i] != 0.0f)
-                zero = 0;
-        if (zero)
-            continue;
-        for (q = 8; q + 4 <= nq; q++)
-            if (q >= 4 * k && !memcmp(qp[q], s, 16) && !memcmp(qp[q + 1], s + 4, 16) && !memcmp(qp[q + 2], s + 8, 16) && !memcmp(qp[q + 3], s + 12, 16)) {
-                u32 b = q - 4 * k;
-                if (b < VQW && votes[b] < 255) {
-                    votes[b]++;
-                    if (votes[b] > best) {
-                        best = votes[b];
-                        base = (int)b;
+    if (!mask) {
+        MC(MC_NOMASK);
+        return 0;
+    }
+    MC(MC_DRAWS);
+    kept = l->prog < PROG_BASES ? sProgBase[l->prog] - 1 : -1;
+    if (l->prog >= PROG_BASES)
+        MC(MC_PROGOVER);
+    if (kept >= 0 && BaseFits(l, qp, nq, (u32)kept))
+        base = kept;
+    else {
+        if (kept >= 0 && sRecord)
+            MC(MC_BASEMISS);
+        memset(votes, 0, sizeof(votes));
+        for (k = 0; k < 32; k++) {
+            const float *s = l->slots + k * 16;
+            if (!(mask >> k & 1) || SlotZero(s))
+                continue;
+            for (q = 8; q + 4 <= nq; q++)
+                if (q >= 4 * k && SlotAt(qp, nq, q, s)) {
+                    u32 b = q - 4 * k;
+                    if (b < VQW && votes[b] < 255) {
+                        votes[b]++;
+                        if (votes[b] > best) {
+                            best = votes[b];
+                            base = (int)b;
+                        }
                     }
                 }
-            }
+        }
+        if (base < 0) {
+            MC(MC_NOBASE);
+            return 0;
+        }
+        for (q = 0; q < VQW; q++)
+            nt += votes[q] == best;
+        if (nt > 1 && sRecord)
+            MC(MC_TIES);
+        if (kept < 0 && nt == 1 && l->prog < PROG_BASES && BaseFits(l, qp, nq, (u32)base))
+            sProgBase[l->prog] = base + 1;
     }
-    if (base < 0)
-        return 0;
-    for (k = 1; k < 32; k++) {
+    for (k = 0; k < 32; k++) {
         const float *s = l->slots + k * 16;
         u32 p = (u32)base + 4 * k;
-        if (p + 4 <= nq && !memcmp(qp[p], s, 16) && !memcmp(qp[p + 1], s + 4, 16) && !memcmp(qp[p + 2], s + 8, 16) && !memcmp(qp[p + 3], s + 12, 16)) {
-            int zero = 1, i;
-            for (i = 0; i < 16; i++)
-                if (s[i] != 0.0f)
-                    zero = 0;
-            if (!zero) {
-                pos[k] = (int)p;
-                found++;
-            }
-        }
+        if (!(mask >> k & 1) || SlotZero(s))
+            continue;
+        if (SlotAt(qp, nq, p, s)) {
+            pos[k] = (int)p;
+            found++;
+        } else
+            MC(MC_MISS);
     }
     sNm = 0;
     if (sLog == 3)   /* the matrices in the slot region of the data that look like a bone (the w column 0 0 0 1) against the ones found equal to a slot */
@@ -2569,6 +2679,35 @@ static int FindBones(u32 draw, const IpcLabel *l, int *pos, float **qp)
         }
     return found;
 }
+
+static int FindBones(u32 draw, const IpcLabel *l, int *pos, float **qp)
+{
+    return FindBonesQ(l, pos, qp, Gather(draw, qp, VQW));
+}
+
+#ifdef MH2_PASS_UNIT_TEST
+/* (the gfx unit tests only, pc/core/gfx/tests: the core is built without it) the bones of a skinned draw whose data is nq qwords at data, its label's slot table
+ * (32 matrices), mask and program (reset: forget the programs' bases first): fills pos and returns how many bones were found, as FindBones; *other is how many
+ * other matrices of the data the draw takes (none: nothing of a skinned draw's data but its bones is read). */
+int Gfx_PassTestBones(float *data, unsigned nq, const float *slots, unsigned mask, unsigned prog, int reset, int *pos, int *other)
+{
+    static IpcLabel l;
+    static float *qp[VQW];
+    unsigned i;
+    if (reset)
+        memset(sProgBase, 0, sizeof(sProgBase));
+    if (nq > VQW)
+        nq = VQW;
+    for (i = 0; i < nq; i++)
+        qp[i] = data + 4 * i;
+    memset(&l, 0, sizeof(l));
+    memcpy(l.slots, slots, sizeof(l.slots));
+    l.mask = mask;
+    l.prog = prog;
+    *other = 0;
+    return FindBonesQ(&l, pos, qp, nq);
+}
+#endif
 
 /* (diagnostics, MH2_PASS_LOG=3) a skinned draw whose bones the search did not find: where each non-zero slot of the label's table is in the draw's data (the qword, or -1),
  * the first three draws of each handle. */
@@ -2664,49 +2803,6 @@ static void DiagSkin(u32 d, const IpcLabel *l)
     }
     big[bl] = 0;
     Host_Log(big);
-}
-
-/* The matrices in the first qwords of a skinned draw's data that are not copies of the label's slots but look like a bone's (the rows of a rotation and a scale with w 0, a place
- * with w 1 and not near the origin): a builder that packs the bones of a part as the game moved them (the weapon's parts) puts matrices here that the label's table does not hold.
- * They are paired with the same draw's of the step before by their qword, as the slots are by their number. Returns how many; gpos has their qwords. */
-#define GMAX 48
-static int FindDataMats(const int *pos, float **qp, int *gpos)
-{
-    int n = 0, p, k, nq = sNq;
-    for (p = 3; p + 4 <= nq && n < GMAX; p++) {
-        const float *r[4];
-        int i, skip = 0;
-        double nr[3];
-        for (k = 1; k < 32; k++)
-            if (pos[k] >= 0 && p > pos[k] - 4 && p < pos[k] + 4)
-                skip = 1;
-        if (skip)
-            continue;
-        for (i = 0; i < 4; i++)
-            r[i] = qp[p + i];
-        if (!(r[0][3] == 0.0f && r[1][3] == 0.0f && r[2][3] == 0.0f && r[3][3] == 1.0f))
-            continue;
-        for (i = 0; i < 3; i++) {
-            nr[i] = (double)r[i][0] * r[i][0] + (double)r[i][1] * r[i][1] + (double)r[i][2] * r[i][2];
-            if (!(nr[i] > 0.09 && nr[i] < 9.0))
-                skip = 1;
-        }
-        if (skip)
-            continue;
-        for (i = 0; i < 3; i++) {
-            int j = (i + 1) % 3;
-            double d = (double)r[i][0] * r[j][0] + (double)r[i][1] * r[j][1] + (double)r[i][2] * r[j][2];
-            if (d > 0.05 * Sqrt(nr[i] * nr[j]) || d < -0.05 * Sqrt(nr[i] * nr[j]))
-                skip = 1;
-        }
-        if (skip)
-            continue;
-        if (!((double)r[3][0] * r[3][0] + (double)r[3][1] * r[3][1] + (double)r[3][2] * r[3][2] > 100.0 * 100.0))
-            continue;
-        gpos[n++] = p;
-        p += 3;
-    }
-    return n;
 }
 
 static void PutMat(float **qp, int p, const float *m)
@@ -3003,8 +3099,9 @@ static int Inv4(const double *a, double *o)
 /* The VU1 draws that no label names (the pass's copy holds them under draw -1): their model-to-screen matrix N and clip-test matrix C are found by the relation
  * that holds for every draw of the main camera, C = N * P^-1 * VP (N = M V P, C = M V VP), with no label and no model matrix: a pair of matrices four qwords apart in
  * the first qwords of a piece that has it. Each is made again for the in-between camera, N' = N * (P^-1 V^-1 V' P) and C' = C * (VP^-1 V^-1 V' VP): the camera only (the
- * draw has no partner). Returns how many were rewritten. */
-static void Unlabelled(const double *vb)
+ * draw has no partner). Returns how many were rewritten. With pm and vpm (a zoom: the moment's projection and viewport matrix, the entries' blend of the step before's and
+ * the step's) P' and VP' take their place on the right: N' = N * (P^-1 V^-1 V' P') and C' = C * (VP^-1 V^-1 V' VP'). */
+static void Unlabelled(const double *vb, const double *pm, const double *vpm)
 {
     PSet *cur = Cur();
     double view[16], vinv[16], proj[16], pinv[16], vp[16], vpinv[16], t1[16], kn[16], kc[16], rel[16], absrel[16], tmp[16];
@@ -3030,9 +3127,9 @@ static void Unlabelled(const double *vb)
     }
     Mul4(vinv, vb, t1);
     Mul4(pinv, t1, tmp);
-    Mul4(tmp, proj, kn);
+    Mul4(tmp, pm ? pm : proj, kn);
     Mul4(vpinv, t1, tmp);
-    Mul4(tmp, vp, kc);
+    Mul4(tmp, pm ? vpm : vp, kc);
     Mul4(pinv, vp, rel);
     AbsOf(rel, absrel);
     for (off = 0; off < sEvLen;) {
@@ -3442,6 +3539,7 @@ static u32 GifPackets(u32 *w, u32 qwc, PSet *cur, const PSet *past)
                     if (!near && sBD && nv && sHoldPx > 0.0) {
                         t[0] |= 1u << 16;
                         sN.bd_born++;
+                        D2_COUNT(3);
                     } else
                         sN.bd_changed++;
                     if (sLog == 6) {
@@ -3498,8 +3596,10 @@ static u32 GifPackets(u32 *w, u32 qwc, PSet *cur, const PSet *past)
                                 cw[k][0] = r;
                             any = 1;
                         }
-                        if (any)
+                        if (any) {
                             sN.p2_faded++;
+                            D2_COUNT(1);
+                        }
                     }
                     if (!ok && sHold2 && sAlpha < 0.5 && sP2) {   /* a packet that jumps: where the step before had it */
                         for (k = 0; k < nv; k++) {
@@ -3511,6 +3611,7 @@ static u32 GifPackets(u32 *w, u32 qwc, PSet *cur, const PSet *past)
                                 xw[k][0] = a;
                         }
                         sN.held_p2++;
+                        D2_COUNT(2);
                     }
                     if (ok && moved && sP2) {
                         for (k = 0; k < nv; k++) {
@@ -3521,6 +3622,7 @@ static u32 GifPackets(u32 *w, u32 qwc, PSet *cur, const PSet *past)
                                 xw[k][0] = ((u32)nx[k] & 0xFFFFu) | (((u32)ny[k] & 0xFFFFu) << 16);
                         }
                         sN.p2_blended++;
+                        D2_COUNT(0);
                     }
                 }
             }
@@ -3836,17 +3938,140 @@ static void Direct2D(void)
     DeadCensus(cur, past && past->have ? past : 0);
 }
 
+
+/* One verdict for one model's skinned draws in a step. A model is drawn by one call of its draw function (a monster's mesh sets, a person's parts), each part a
+ * draw with a handle of its own, and the call's bones put the model's root in slot 0 of the matrix table: so the consecutive labelled draws from one call site
+ * whose slot 0 is the same matrix, bit for bit, are one model (two monsters of one kind share their parts' handles, never their root). When a bone cuts one of a
+ * model's draws, its blended draws are made the step's own too, as a cut draw is (from one half on the step's own matrices, below it as the step before had
+ * them): no part of a model stands apart from the rest in an in-between picture. MH2_PASS_ONEV=0 (development) leaves each draw its own verdict. */
+#define RUN_DRAWS 64
+#define RUN_BONES 1024
+static struct {
+    const IpcLabel *last;                              /* the label of the run's last draw */
+    u32 n, nb, full;                                   /* the run's draws, its bones kept, and whether a bone did not fit */
+    u32 draw[RUN_DRAWS], b0[RUN_DRAWS], bn[RUN_DRAWS]; /* each draw's number in the window and its bones' place in b */
+    unsigned char cut[RUN_DRAWS], bl[RUN_DRAWS];       /* a bone cut the draw; its bones were blended */
+    struct {
+        float *q[4];                                   /* the bone's four qwords in the draw's data */
+        const float *pm, *own;                         /* the step before's matrix and the step's own */
+    } b[RUN_BONES];
+} sRun;
+
+static int RunSame(const IpcLabel *a, const IpcLabel *b)
+{
+    return a->handle && b->handle && a->site == b->site && !memcmp(a->world, b->world, sizeof(a->world));
+}
+
+static void RunEnd(void)
+{
+    u32 i, x, j, cut = 0, bl = 0;
+    int hold = sHold2 && sAlpha < 0.5;
+    for (i = 0; i < sRun.n; i++)
+        cut |= sRun.cut[i], bl |= sRun.bl[i];
+    if (cut && bl && !sRun.full) {
+        for (i = 0; i < sRun.n; i++) {
+            if (!sRun.bl[i])
+                continue;
+            for (x = sRun.b0[i]; x < sRun.b0[i] + sRun.bn[i]; x++)
+                for (j = 0; j < 4; j++)
+                    memcpy(sRun.b[x].q[j], (hold ? sRun.b[x].pm : sRun.b[x].own) + 4 * j, 16);
+            sCls[sRun.draw[i]] = 32;
+            sN.skin_cut++;
+            sN.skin_blended--;
+        }
+    }
+    sRun.n = sRun.nb = sRun.full = 0;
+    sRun.last = 0;
+}
+
+static u32 RunAdd(u32 d, const IpcLabel *l)   /* the draw d joins the model before it, or that model ends and d begins one */
+{
+    u32 i;
+    if (sRun.n && (sRun.n == RUN_DRAWS || !RunSame(sRun.last, l)))
+        RunEnd();
+    i = sRun.n++;
+    sRun.last = l;
+    sRun.draw[i] = d;
+    sRun.cut[i] = sRun.bl[i] = 0;
+    sRun.b0[i] = sRun.nb;
+    sRun.bn[i] = 0;
+    return i;
+}
+
+static void RunBone(u32 i, float **q, const float *pm, const float *own)
+{
+    u32 j;
+    if (sRun.nb == RUN_BONES) {
+        sRun.full = 1;
+        return;
+    }
+    for (j = 0; j < 4; j++)
+        sRun.b[sRun.nb].q[j] = q[j];
+    sRun.b[sRun.nb].pm = pm;
+    sRun.b[sRun.nb].own = own;
+    sRun.nb++;
+    sRun.bn[i]++;
+}
+
+#ifdef MH2_PASS_UNIT_TEST
+/* (the gfx unit tests only) one verdict for one model's draws: n labelled draws (up to 8) with their call sites and slot-0 matrices (16 floats each), each cut (1),
+ * blended (2) or neither (0); a blended draw has one bone, its four qwords at data + 16 i, the step before's matrix at prev + 16 i and the step's own at own + 16 i.
+ * The draws are taken as Models takes them at the moment alpha; cls gets each draw's class after the verdict (32 cut, 1 blended, 0 neither). */
+int Gfx_PassTestVerdict(int n, const unsigned *site, const float *slot0, const int *verdict, float *data, const float *prev, const float *own, double alpha,
+                        int *cls)
+{
+    static IpcLabel lab[8];
+    double a0 = sAlpha;
+    int i;
+    if (n < 0 || n > 8)
+        return -1;
+    sAlpha = alpha;
+    for (i = 0; i < n; i++) {
+        float *q[4];
+        u32 r, j;
+        memset(&lab[i], 0, sizeof(lab[i]));
+        lab[i].handle = (unsigned)i + 1;
+        lab[i].site = site[i];
+        memcpy(lab[i].world, slot0 + 16 * i, sizeof(lab[i].world));
+        sCls[i] = verdict[i] == 1 ? 32 : verdict[i] == 2 ? 1 : 0;
+        r = RunAdd((u32)i, &lab[i]);
+        if (verdict[i] == 1)
+            sRun.cut[r] = 1;
+        if (verdict[i] == 2) {
+            for (j = 0; j < 4; j++)
+                q[j] = data + 16 * i + 4 * j;
+            RunBone(r, q, prev + 16 * i, own + 16 * i);
+            sRun.bl[r] = 1;
+        }
+    }
+    RunEnd();
+    for (i = 0; i < n; i++)
+        cls[i] = sCls[i];
+    sAlpha = a0;
+    return 0;
+}
+#endif
+
 static void Models(void)
 {
-    double vb[16];
+    double vb[16], pbl[16], vpbl[16];
     PSet *cur = Cur(), *past = Past(sBack);
-    int viewok = 0, vexact = 0;
+    int viewok = 0, vexact = 0, pvb = 0;
     u32 d, i;
     sSkipMom = 0;
     sHeldNow = 0;
     if (cur->have && past->have && past->d) {
         viewok = ViewBlend(past->view, cur->view, sAlpha >= 1.0 ? 0.0 : sAlpha, vb);
         vexact = viewok && (sAlpha >= 1.0 || !memcmp(past->view, cur->view, sizeof(cur->view)));   /* the camera does not move: the step's own */
+        if (viewok && sAlpha < 1.0 && (memcmp(past->proj, cur->proj, sizeof(cur->proj)) || memcmp(past->vp, cur->vp, sizeof(cur->vp)))) {
+            /* the main view's projection or viewport matrix changed (a zoom: the field of view): the moment's are the entries' blend of the step before's and the step's,
+             * as its view is blended, for every draw of the step's main view and the unlabelled draws */
+            for (i = 0; i < 16; i++) {
+                pbl[i] = (double)past->proj[i] * (1 - sAlpha) + (double)cur->proj[i] * sAlpha;
+                vpbl[i] = (double)past->vp[i] * (1 - sAlpha) + (double)cur->vp[i] * sAlpha;
+            }
+            pvb = 1;
+        }
         if (!viewok) {
             sN.cam_cut += sNDraws;
             if (sHold2 && sAlpha < 0.5) {
@@ -3886,16 +4111,17 @@ static void Models(void)
     HashNow();
     for (d = 0; d < sNDraws; d++) {
         const IpcLabel *l = &sDraws[d];
-        double n[16], c[16], world[16], *view = 0;
+        double n[16], c[16], world[16], vown[16], *view = 0;
+        int usep = 0;
         float newm[16];
         int form = sForm[d], own_view, changed = 0, r, pos[32], k;
         float *qp[VQW];
         PDraw *pd = 0, *me = sDIdx[d] >= 0 ? &cur->d[sDIdx[d]] : 0, *p1 = 0;
         memset(&sPh, 0, sizeof(sPh));
-        int found = 0, vanim = 0, cut = 0, nob = 0, ng = 0, held = 0, gpos[GMAX];
-        float gcur[GMAX][16], gbl[GMAX][16];
+        int found = 0, vanim = 0, cut = 0, nob = 0, held = 0;
         sCls[d] = l->handle ? 4 : 128;
         sFlipQ[d] = -1;
+        u32 ri = sOneV ? RunAdd(d, l) : 0;
         if (!sF[d]) {
             sCls[d] = 8;
             sN.cam_nomatrix++;
@@ -3979,14 +4205,7 @@ static void Models(void)
                 ln[n2] = 0;
                 Host_Log(ln);
             }
-            ng = sDataMats ? FindDataMats(pos, qp, gpos) : 0;
-            for (k = 0; k < ng; k++) {
-                memcpy(gcur[k], qp[gpos[k]], 16);
-                memcpy(gcur[k] + 4, qp[gpos[k] + 1], 16);
-                memcpy(gcur[k] + 8, qp[gpos[k] + 2], 16);
-                memcpy(gcur[k] + 12, qp[gpos[k] + 3], 16);
-            }
-            if (!found && !ng) {
+            if (!found) {
                 sN.skin_nobones++;
                 nob = 1;
                 if (sLog == 3)
@@ -3994,10 +4213,9 @@ static void Models(void)
             }
             else if (pd) {
                 float blended[32][16];
-                int did[32], gdid[GMAX], nbones = 0, ok = 1, ngb = 0;
+                int did[32], nbones = 0, ok = 1;
                 memset(did, 0, sizeof(did));
-                memset(gdid, 0, sizeof(gdid));
-                for (k = 1; k < 32 && ok; k++) {
+                for (k = 0; k < 32 && ok; k++) {
                     const PBone *pb = 0;
                     u32 j;
                     if (pos[k] < 0)
@@ -4012,7 +4230,7 @@ static void Models(void)
                         if (sLog == 6) {   /* (census, MH2_PASS_LOG=6) a bone found in this draw's data that the draw of the step before did not have: which, and what the step before had */
                             char ln[300];
                             u32 n2 = 0, nf = 0, i2;
-                            for (i2 = 1; i2 < 32; i2++)
+                            for (i2 = 0; i2 < 32; i2++)
                                 nf += pos[i2] >= 0;
                             Str(ln, &n2, "mh2-core: pass bone nopartner step ");
                             Num(ln, &n2, sStepNo);
@@ -4038,12 +4256,17 @@ static void Models(void)
                         }
                         continue;
                     }
+                    if (sOneV)
+                        RunBone(ri, qp + pos[k], pb->m, l->slots + k * 16);
                     r = MatBlendT(pb->m, l->slots + k * 16, sAlpha, blended[k], 2);
-                    if (r == 0 && Jump(l, pb->m, l->slots + k * 16))
+                    if (r == 0 && Jump(l, pb->m, l->slots + k * 16)) {
                         r = 1;
-                    if (r == 1)
+                    }
+                    if (r == 1 && k == 0 && found > 1)   /* slot 0 refused in a draw with other bones: it stays the step's own (an unused influence sets bit 0) */
+                        MC(MC_SLOT0LEFT);
+                    else if (r == 1) {
                         ok = 0;
-                    else if (r == 0) {
+                    } else if (r == 0) {
                         if (p1) {
                             PSet *s1 = Past(1);
                             u32 j1;
@@ -4057,31 +4280,14 @@ static void Models(void)
                         nbones++;
                     }
                 }
-                for (k = 0; k < ng && ok; k++) {   /* the matrices that are not slots: by their qword */
-                    const PBone *pb = 0;
-                    u32 j;
-                    for (j = 0; j < pd->nb; j++)
-                        if (past->b[pd->bfirst + j].slot == 1000u + (u32)gpos[k]) {
-                            pb = &past->b[pd->bfirst + j];
-                            break;
-                        }
-                    if (!pb)
-                        continue;
-                    r = MatBlendT(pb->m, gcur[k], sAlpha, gbl[k], 3);
-                    if (r == 1)
-                        ok = 0;
-                    else if (r == 0) {
-                        gdid[k] = 1;
-                        ngb++;
-                    }
-                }
                 if (p1 && sPh.n)
                     PhaseLog("skin", l->handle, me->occ);
                 if (!ok) {
                     cut = 1, sN.skin_cut++;
+                    sRun.cut[ri] = sOneV;
                     if (sHold2 && sAlpha < 0.5) {   /* every bone of the draw as the step before had it */
                         int nh = 0;
-                        for (k = 1; k < 32; k++) {
+                        for (k = 0; k < 32; k++) {
                             u32 j;
                             if (pos[k] < 0)
                                 continue;
@@ -4092,29 +4298,17 @@ static void Models(void)
                                     break;
                                 }
                         }
-                        for (k = 0; k < ng; k++) {
-                            u32 j;
-                            for (j = 0; j < pd->nb; j++)
-                                if (past->b[pd->bfirst + j].slot == 1000u + (u32)gpos[k]) {
-                                    PutMat(qp, gpos[k], past->b[pd->bfirst + j].m);
-                                    nh++;
-                                    break;
-                                }
-                        }
                         if (nh) {
                             changed = 1;
                             held = 1;
                             sN.held_skin++;
                         }
                     }
-                } else if (nbones || ngb) {
-                    for (k = 1; k < 32; k++)
+                } else if (nbones) {
+                    sRun.bl[ri] = sOneV;
+                    for (k = 0; k < 32; k++)
                         if (did[k])
                             PutMat(qp, pos[k], blended[k]);
-                    for (k = 0; k < ng; k++)
-                        if (gdid[k])
-                            PutMat(qp, gpos[k], gbl[k]);
-                    sN.data_mats += (u64)ngb;
                     sN.skin_blended++;
                     sN.bones_blended += (u64)nbones;
                     changed = 1;
@@ -4122,9 +4316,9 @@ static void Models(void)
                     sN.skin_still++;
             } else if (l->handle)
                 sN.skin_birth++;
-            if (me && (found || ng) && sRecord) {   /* what the next step pairs with (the first moment's) */
+            if (me && found && sRecord) {   /* what the next step pairs with (the first moment's) */
                 me->bfirst = cur->nb;
-                for (k = 1; k < 32; k++)
+                for (k = 0; k < 32; k++)
                     if (pos[k] >= 0) {
                         if (cur->nb >= SET_BONES) {
                             sN.bones_over++;
@@ -4135,12 +4329,6 @@ static void Models(void)
                         cur->nb++;
                         me->nb++;
                     }
-                for (k = 0; k < ng && cur->nb < SET_BONES; k++) {
-                    cur->b[cur->nb].slot = 1000u + (u32)gpos[k];
-                    memcpy(cur->b[cur->nb].m, gcur[k], 64);
-                    cur->nb++;
-                    me->nb++;
-                }
             }
         }
         if (form == 1 && me) {
@@ -4165,6 +4353,14 @@ static void Models(void)
         sCls[d] = l->handle ? (changed & 1 && !held ? 1 : (!pd ? 16 : (nob ? 64 : (cut ? 32 : (vanim ? 2 : 4))))) : 128;
         if (view && !vexact)
             changed |= 2;
+        usep = pvb && own_view && !memcmp(l->cam + 16, cur->proj, sizeof(cur->proj)) && !memcmp(l->vp, cur->vp, sizeof(cur->vp));
+        if (usep) {   /* the step's main view in a zoom: the moment's projection and viewport matrix */
+            changed |= 2;
+            if (vexact) {   /* the view itself is the step's own bits */
+                ToD(l->cam, vown);
+                view = vown;
+            }
+        }
         if (!changed) {
             if (sLog == 1)
                 LogDraw(d, me, form, own_view, 1, pd != 0, vanim ? 4 : 0, 0);
@@ -4178,7 +4374,7 @@ static void Models(void)
             ToD(l->world, w0);
             ToD(l->cam, v0);
             DrawMatrices(l, w0, v0, form, n0, c0);
-            DrawMatrices(l, world, view, form, n, c);
+            DrawMatricesPV(l, world, view, form, n, c, usep ? pbl : 0, vpbl);
             for (i = 0; i < 16; i++) {
                 sF[d][i] = (float)((double)sF[d][i] + (n[i] - n0[i]));
                 sF[d][16 + i] = (float)((double)sF[d][16 + i] + (c[i] - c0[i]));
@@ -4208,6 +4404,8 @@ static void Models(void)
             }
         }
     }
+    if (sOneV)
+        RunEnd();
     if (sLog == 4 && sHdrH)
         for (d = 0; d < sNDraws; d++) {
             u32 off, nq = 0;
@@ -4255,17 +4453,23 @@ static void Models(void)
             Num(ln, &n2, (u64)sForm[d]);
             Str(ln, &n2, " cls ");
             Num(ln, &n2, sCls[d]);
+            Str(ln, &n2, " site ");
+            Num(ln, &n2, sDraws[d].site);
             ln[n2] = 0;
             Host_Log(ln);
         }
-    if (sP2 || sFade) {
+    if (sP2 || sFade || sBD) {   /* the old 2D rule, a development control (off: every unlabelled 2D packet is the step's own) */
         u64 t2 = sTime ? Ipc_TimeNs() : 0;
         Direct2D();
         if (sTime)
             sTAcc[sLaterMo ? T_L2D : T_2D] += Ipc_TimeNs() - t2;
     }
-    if (viewok && !vexact)
-        Unlabelled(vb);
+    if (viewok && (!vexact || pvb)) {
+        double vc[16];
+        if (vexact)   /* a zoom with a still camera: the view is the step's own */
+            ToD(cur->view, vc);
+        Unlabelled(vexact ? vc : vb, pvb ? pbl : 0, vpbl);
+    }
 }
 
 static void TFlush(void)

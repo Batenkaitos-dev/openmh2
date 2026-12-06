@@ -96,6 +96,10 @@ typedef struct HostConfig {
      * no network. It changes the game's state, so a save state made with it loads only with it. */
     int offline_hub;
     int camera_smooth;
+#if defined(MH2_RELEASE) && defined(MH2_RELTEST)   /* the release test host (built for the checks, never shipped): its listed interface (main.c), last, so that
+                                                     * every other member keeps its place */
+    const char *pad_script, *data_dir, *window_mode;
+#endif
 } HostConfig;
 
 extern HostConfig g_cfg;
@@ -131,6 +135,9 @@ void launcher_widescreen(void);   /* the core's --widescreen when it is on (sett
 void launcher_frontier_controls(void);   /* the core's --frontier-controls when the setting is on, the camera the right stick's (settings.c) */
 void launcher_smooth_camera(void);  /* the core's --smooth-camera when the setting is on and the camera stick is (settings.c) */
 void launcher_offline_hub(void);  /* the core's --offline-hub when the setting is on (settings.c) */
+#if !defined(MH2_RELEASE) || defined(MH2_RELTEST)
+unsigned long long host_window_flags(void);   /* SDL_WindowFlags of --window-mode: for every window mh2 opens */
+#endif
 /* The windows' title: the project's own name, with the game named as what it runs (Capcom's name is its trademark). */
 #define MH2_WINDOW_TITLE "OpenMH2 for Monster Hunter 2 (Dos)"
 int launcher_disc(void);
@@ -187,6 +194,8 @@ void present_hfr(int rate);                                      /* on at RATE (
 void present_queue(const void *pixels, uint32_t width, uint32_t height, uint32_t stride, uint64_t tau_ns, int real);   /* a picture for a time (SDL_GetTicksNS) */
 int present_grid(double *ref_ns, double *refresh_ns, int *divider);   /* a refresh time, the display period, the divider; 0: none yet */
 double present_refresh_hz(void);
+void present_display(int *index, double *hz, double *hz_read, int *given, int *divider);   /* the frame rate's lines (gs.c) */
+void present_drops(uint64_t *at_queue, uint64_t *at_choice);
 int present_wait_ms(void);                                        /* the main loop's wait for events, ms */
 void present_toggle_fullscreen(void);
 void present_shutdown(void);
@@ -206,6 +215,9 @@ void camstick_reset(void);
 void camstick_apply(Mh2IpcPad *pad);   /* the camera on the right stick: the stick as the D-pad the game reads (camstick.c) */
 void input_shutdown(void);
 SDL_Gamepad *input_gamepad(void);   /* the open gamepad, or NULL */
+#if defined(MH2_RELEASE) && defined(MH2_RELTEST)
+int input_pad_script(const char *path);   /* the release test host's --pad-script: the buttons of a route's script (input.c) */
+#endif
 
 /* keyboard.c: the PC keyboard as the game's USB keyboard (the keys, the typing toggle, the Japanese keys' bindings) */
 int kbd_setting(const char *key, const char *value);   /* usb_keyboard_toggle, usb_key_NAME: 0, -1 (no such setting), -2 (no such key) */

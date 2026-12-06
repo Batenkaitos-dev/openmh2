@@ -1259,7 +1259,7 @@ s32 Model_Draw(u32 handle, s32 flags)
         *(u128 *)&progCall[4] = 0;
         DmaQueue_AddChain(0, (u32)progCall & 0x0FFFFFFF, last, &gDmaQueue);
     }
-    PC_GS_MODEL(handle, top, end, flags, entry->prog, gMtxSlots);
+    PC_GS_MODEL(handle, top, end, flags, entry->prog, gMtxSlots, entry->boneMask);
     DmaQueue_AddChain(0, ((u32)top & 0x0FFFFFFF) | 0x50000000, (u32 *)end, &gDmaQueue);
     return 1;
 }

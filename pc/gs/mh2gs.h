@@ -128,6 +128,7 @@ typedef void (*mh2gs_interp_set_alphas_fn)(const double *alphas, uint32_t n);
 typedef uint32_t (*mh2gs_interp_mids_fn)(uint64_t *ids, uint32_t cap);
 typedef void (*mh2gs_interp_stop_fn)(void);
 typedef int (*mh2gs_frame_poll_fn)(uint64_t id, mh2gs_frame *out);
+typedef uint32_t (*mh2gs_precompile_first_left_fn)(void);
 typedef void (*mh2gs_notify_fn)(void *user, uint64_t id, int index);
 typedef void (*mh2gs_set_notify_fn)(mh2gs_notify_fn fn, void *user);
 typedef void (*mh2gs_camera_fn)(const float *m);
@@ -189,6 +190,9 @@ MH2GS_API uint32_t mh2gs_interp_mids(uint64_t *ids, uint32_t cap);
  * mh2gs_interp_status says 3). */
 MH2GS_API void mh2gs_interp_stop(void);
 MH2GS_API int mh2gs_frame_poll(uint64_t id, mh2gs_frame *out);
+/* The first start (no pipeline cache file yet): the shader variants of the first screens (mh2gs_first.hpp) not compiled yet; the host
+ * waits for 0 before its first picture. 0 at once on a start with the cache file. */
+MH2GS_API uint32_t mh2gs_precompile_first_left(void);
 /* For the same host: mh2gs_set_notify(fn, user) names a function the library calls, on the thread inside mh2gs_vsync, while that call is
  * making a step's pictures (the call can take 10 ms and more with six in-between pictures; the host would otherwise learn of a finished
  * picture only when it returns). fn(user, id, index): the readback of a picture has been started (id; index -1 is the VSync's real picture,

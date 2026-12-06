@@ -123,6 +123,89 @@ static struct {
 } in;
 
 
+#if defined(MH2_RELEASE) && defined(MH2_RELTEST)
+/* The release test host (built for the checks, never shipped): --pad-script's button presses only (BUTTON@VBLANK[+N], 6 VBlanks by
+ * default; LSUP ... RSRIGHT push a stick fully), by the VBlank the host has seen last, as the development reader applies them. */
+typedef struct RtPress {
+    uint32_t bits;
+    uint64_t start, frames;
+} RtPress;
+static RtPress rt_press[1024];
+static int rt_npress;
+
+int input_pad_script(const char *path)
+{
+    static const struct { const char *name; uint32_t bit; } names[] = {
+        {"SELECT", PAD_SELECT}, {"L3", PAD_L3}, {"R3", PAD_R3}, {"START", PAD_START}, {"UP", PAD_UP},
+        {"RIGHT", PAD_RIGHT}, {"DOWN", PAD_DOWN}, {"LEFT", PAD_LEFT}, {"L2", PAD_L2}, {"R2", PAD_R2},
+        {"L1", PAD_L1}, {"R1", PAD_R1}, {"TRIANGLE", PAD_TRIANGLE}, {"CIRCLE", PAD_CIRCLE},
+        {"CROSS", PAD_CROSS}, {"SQUARE", PAD_SQUARE},
+        {"LSUP", 1u << 16}, {"LSDOWN", 1u << 17}, {"LSLEFT", 1u << 18}, {"LSRIGHT", 1u << 19},
+        {"RSUP", 1u << 20}, {"RSDOWN", 1u << 21}, {"RSLEFT", 1u << 22}, {"RSRIGHT", 1u << 23},
+    };
+    static char buf[65536];
+    FILE *f = hfs_fopen(path, "rb");
+    if (!f)
+        return -1;
+    size_t n = fread(buf, 1, sizeof(buf) - 1, f);
+    fclose(f);
+    buf[n] = 0;
+    for (char *p = buf; *p; p++) {   /* comments out; newlines separate */
+        if (*p == '#')
+            while (*p && *p != '\n')
+                *p++ = ' ';
+        if (!*p)
+            break;
+        if (*p == '\n' || *p == '\r')
+            *p = ',';
+    }
+    char *save = NULL;
+    for (char *tok = SDL_strtok_r(buf, ", \t", &save); tok; tok = SDL_strtok_r(NULL, ", \t", &save)) {
+        char *at = strchr(tok, '@');
+        if (!at || rt_npress == (int)(sizeof(rt_press) / sizeof(rt_press[0])))
+            return -1;
+        *at = 0;
+        RtPress pr = {0, strtoull(at + 1, NULL, 10), 6};
+        for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+            if (!SDL_strcasecmp(tok, names[i].name))
+                pr.bits = names[i].bit;
+        if (!pr.bits) {
+            host_log("--pad-script: \"%s\" is not a button", tok);
+            return -1;
+        }
+        char *plus = strchr(at + 1, '+');
+        if (plus)
+            pr.frames = strtoull(plus + 1, NULL, 10);
+        rt_press[rt_npress++] = pr;
+    }
+    host_log("--pad-script %s: %d presses", path, rt_npress);
+    return 0;
+}
+
+static void rt_pad_script(Mh2IpcPad *out)
+{
+    uint64_t v = gs_last_vblank() + 1;
+    uint32_t b = 0;
+    for (int i = 0; i < rt_npress; i++)
+        if (v >= rt_press[i].start && v < rt_press[i].start + rt_press[i].frames)
+            b |= rt_press[i].bits;
+    out->buttons |= (uint16_t)b;
+    if (b & (3u << 18))
+        out->lx = (b & (1u << 18)) ? 0x00 : 0xFF;
+    if (b & (3u << 16))
+        out->ly = (b & (1u << 16)) ? 0x00 : 0xFF;
+    if (b & (3u << 22))
+        out->rx = (b & (1u << 22)) ? 0x00 : 0xFF;
+    if (b & (3u << 20))
+        out->ry = (b & (1u << 20)) ? 0x00 : 0xFF;
+    static const uint16_t order[12] = {PAD_RIGHT, PAD_LEFT, PAD_UP, PAD_DOWN, PAD_TRIANGLE, PAD_CIRCLE,
+                                       PAD_CROSS, PAD_SQUARE, PAD_L1, PAD_R1, PAD_L2, PAD_R2};
+    for (int i = 0; i < 12; i++)
+        if (out->buttons & order[i])
+            out->pressure[i] = 0xFF;
+}
+#endif
+
 
 static void open_first_gamepad(void)
 {
@@ -245,6 +328,10 @@ void input_update(void)
      * its own (freecam.c) */
     read_pad(&pads[0], kbd_typing() || freecam_controls() ? NULL : k);
     freecam_pad_filter(&pads[0].buttons);   /* L3 and R3 together are the freecam's, not the game's */
+#if defined(MH2_RELEASE) && defined(MH2_RELTEST)
+    if (rt_npress)
+        rt_pad_script(&pads[0]);
+#endif
     camstick_apply(&pads[0]);
     if (freecam_controls() && !freecam_game_pad()) {   /* the freecam has control and the game's input is neutral */
         memset(&pads[0], 0, sizeof(pads[0]));

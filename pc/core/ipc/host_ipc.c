@@ -6,6 +6,11 @@
  */
 #include <stdlib.h>
 #include <string.h>
+#ifdef __linux__
+#include <signal.h>
+#include <sys/prctl.h>
+#include <unistd.h>
+#endif
 
 #include "host.h"
 #include "ipc/core_ipc.h"
@@ -68,6 +73,16 @@ int Ipc_Init(void)
         g.h->total_bytes > g.map.bytes || g.h->header_bytes < sizeof(Mh2IpcHeader))
         Host_Fatal("the host (mh2) speaks another version of the IPC: rebuild both");
     g.h->core_pid = mh2ipc_pid();
+#ifdef __linux__
+    /* The core ends with the host that started it, however the host ends (closed, crashed or stopped): the kernel sends
+     * SIGKILL when the host's thread that started the core ends, its main thread (pc/host/process.c, from main). A host
+     * that ended before the request is seen at once; a core whose parent is not its host asks nothing. */
+    if (g.h->host_pid == (unsigned int)getppid()) {
+        prctl(PR_SET_PDEATHSIG, SIGKILL);
+        if (g.h->host_pid != (unsigned int)getppid())
+            host_gone();
+    }
+#endif
 
 
 
@@ -418,7 +433,7 @@ void Ipc_GsCamera(const float m[32])
 #define MODEL_PROBE 32u
 #define MODEL_LIFE 8u
 typedef struct {
-    unsigned int top, last, handle, flags, prog, gen, used, site;
+    unsigned int top, last, handle, flags, prog, gen, used, site, mask;
     float world[16];
     float cam[32];
     float vp[16];
@@ -492,7 +507,8 @@ void Ipc_GsPlanUsed(unsigned int vblank)
     sPlanUsed = vblank;
 }
 
-void Ipc_GsModelSet(unsigned int top, unsigned int last, unsigned int handle, unsigned int flags, unsigned int prog, const float *world, const float *cam, unsigned int site, const float *vp)
+void Ipc_GsModelSet(unsigned int top, unsigned int last, unsigned int handle, unsigned int flags, unsigned int prog, const float *world, const float *cam, unsigned int site, const float *vp,
+                    unsigned int mask)
 {
     if (!Pal_GsLabels)
         return;
@@ -505,6 +521,7 @@ void Ipc_GsModelSet(unsigned int top, unsigned int last, unsigned int handle, un
     use->flags = flags;
     use->prog = prog;
     use->site = site;
+    use->mask = mask;
     use->gen = sGen;
     use->used = 0;
     memcpy(use->world, world, sizeof(use->world));
@@ -744,6 +761,7 @@ int Ipc_GsModelTag(unsigned int taddr, IpcLabel *out)
                 out->flags = e->flags;
                 out->prog = e->prog;
                 out->site = e->site;
+                out->mask = e->mask;
                 memcpy(out->world, e->world, sizeof(out->world));
                 memcpy(out->cam, e->cam, sizeof(out->cam));
                 memcpy(out->vp, e->vp, sizeof(out->vp));
