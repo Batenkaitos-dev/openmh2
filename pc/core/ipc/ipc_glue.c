@@ -45,6 +45,7 @@
 #include "pal_freecam.h"
 #include "pal_modcam.h"
 #include "pal_ctl.h"
+#include "pal_menustick.h"
 #include "ipc/mh2ipc.h"
 
 static void Rumble(int port, u8 small, u8 large)
@@ -73,7 +74,7 @@ static void PadFromHost(void)
         for (i = 0; i < 12; i++)
             st.pressure[i] = 0;
     }
-    {   /* the Frontier controls preset: Dos's pad for the face buttons of the second layout (off: the pad as it is) */
+    {   /* the Frontier controls preset: Dos's pad for the face buttons of the second layout (off: the pad as it is), then the menu stick */
         PalCtlPad cp;
         cp.buttons = st.buttons;
         cp.rx = st.rx;
@@ -83,6 +84,7 @@ static void PadFromHost(void)
         for (i = 0; i < 12; i++)
             cp.pressure[i] = st.pressure[i];
         PalCtl_Run(&gPalCtlCtx, Kern_VblankCount(), &cp);
+        PalMenuStick_Run(&gPalCtlCtx, Kern_VblankCount(), &cp);   /* the option menu_stick (off: the pad as it is) */
         st.buttons = cp.buttons;
         st.rx = cp.rx;
         st.ry = cp.ry;

@@ -9,6 +9,7 @@
  *                 is used, the same on every run.
  *   --widescreen  the camera's aspect 16:9 (pal_camera.c)
  *   --offline-hub the village's gate leads to the online town, offline (pal_hub.c)
+ *   --menu-stick  the left stick also moves the menus, as the D-pad does (pal_menustick.c)
  *   --smooth-camera the modern camera: the right stick turns and tilts the follow camera (pal_modcam.c)
  *
  *   snd's (Libsd_Option: --audio cse)
@@ -23,6 +24,7 @@
 #include "pal_hub.h"
 #include "pal_modcam.h"
 #include "pal_ctl.h"
+#include "pal_menustick.h"
 #include "pal_freecam.h"
 #include "host.h"
 #include "kernel/kern_int.h"
@@ -98,6 +100,9 @@ int main(int argc, char **argv)
             continue;
         }
         if (PalCtl_Option(argc, argv, i)) {   /* the Frontier controls preset (pal_ctl.c) */
+            continue;
+        }
+        if (PalMenuStick_Option(argc, argv, i)) {   /* the left stick moves the menus (pal_menustick.c) */
             continue;
         }
         {   /* the modern camera (--smooth-camera; --smooth-camera-test in the development builds) */

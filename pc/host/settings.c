@@ -78,6 +78,7 @@ static struct {
     char cards[1024], card[2][256];
     int fullscreen, mute, vsync;
     int frontier_controls;
+    int menu_stick;
     int ssaa, hires, widescreen, fast_loading, offline_hub, camera_smooth;
     char scaling[12], sharpness[12];
     int fps;   /* the frame rate: 30, or 60, 120 and 144 with the in-between pictures */
@@ -88,6 +89,7 @@ static struct {
     char states[1024];
     char pictures[1024];
     char freecam_input[16], freecam_speed[16], freecam_pad[16], fast_forward_cap[16];
+    char gamepad[64];
     char camera_stick[8], camera_stick_button[12], camera_stick_which[8], camera_stick_invert[8], camera_stick_speed[8];
     int launcher;   /* launcher = off: the launcher's window is not shown at the start (launcher.c) */
 } st = {.fullscreen = -1, .mute = -1, .vsync = -2, .frontier_controls = -2, .launcher = 1};
@@ -280,12 +282,18 @@ static const Setting g_rows[] = {
     {.key = "camera_stick", .type = SET_TEXT, .how = AP_TEXT_SET, .page = PAGE_GAME, .effect = FX_START, .ckind = C_STR,
      CFG(camera_stick), .dflt = "off", .choices = "off|hold|on", .label = T_CAMSTICK, .help = T_CAMSTICK_H, TXTST(camera_stick)},
     {.key = "camera_modern", .opt = "--smooth-camera", .type = SET_FLAG, .how = AP_ON, .page = PAGE_GAME, .effect = FX_COMPUTED,
-     .restart = 1, .ckind = C_FLAG, .onval = 1, CFG(camera_smooth), .dflt = "off", .label = T_CAMSMOOTH, .help = T_NONE,
+     .restart = 1, .ckind = C_FLAG, .onval = 1, CFG(camera_smooth), .dflt = "off", .label = T_CAMSMOOTH, .help = T_CAMSMOOTH_H,
      INTST(camera_smooth)},
     /* the Frontier controls: the attacks on the face buttons (the core's --frontier-controls); auto follows the Frontier content */
     {.key = "frontier_controls", .type = SET_VSYNC, .how = AP_FCTL, .page = PAGE_GAME, .effect = FX_START, .restart = 1,
      .ckind = C_VSYNC, CFG(frontier_controls), .dflt = "auto", .choices = "on|off", .label = T_FCTL, .help = T_FCTL_H,
      INTST(frontier_controls)},
+    /* the left stick also moves the menus (the core's --menu-stick, given by launcher_menu_stick): the game's menus are moved by the D-pad alone, as on the PS2 */
+    {.key = "menu_stick", .opt = "--menu-stick", .type = SET_FLAG, .how = AP_ON, .page = PAGE_CONTROLLER, .effect = FX_COMPUTED, .restart = 1,
+     .ckind = C_FLAG, .onval = 1, CFG(menu_stick), .dflt = "off", .label = T_MSTICK, .help = T_MSTICK_H, INTST(menu_stick)},
+    /* the gamepad that plays: first (the first one found) or a connected gamepad's name (input.c) */
+    {.key = "gamepad", .type = SET_TEXT, .how = AP_TEXT_SET, .page = PAGE_CONTROLLER, .effect = FX_START, .ckind = C_STR, CFG(gamepad),
+     .dflt = "first", .label = T_GAMEPAD, .help = T_GAMEPAD_H, TXTST(gamepad)},
     {.key = "camera_stick_button", .type = SET_TEXT, .how = AP_TEXT_SET, .page = PAGE_GAME, .effect = FX_START,
      .ckind = C_STR, CFG(camera_stick_button), .dflt = "l3", .choices = "l3|select|l2|r2", .label = T_CAMSTICK_BTN,
      .help = T_CAMSTICK_BTN_H, TXTST(camera_stick_button)},
@@ -1443,6 +1451,21 @@ void launcher_frontier_controls(void)
     g_cfg.camera_stick = "on";
     g_cfg.camera_smooth = 1;
     host_log("frontier controls: on (the attacks are on the face buttons, the right stick is the camera, the modern camera is on)");
+}
+
+/* The menu stick reaches the core as its own option, --menu-stick: the setting on, and a live pad (a command line that names the option
+ * itself decides that run alone). A recorded pad and a game played back hold the game's own pad already, which the stick never changed. */
+void launcher_menu_stick(void)
+{
+    int fed = 0;
+    if (!g_cfg.menu_stick || has_arg("--menu-stick"))
+        return;
+    if (fed) {
+        host_log("menu stick: not given to the core (the pad is a recorded one: it holds the game's own pad)");
+        return;
+    }
+    launcher_core_flag("--menu-stick");
+    host_log("menu stick: on (the left stick also moves the menus)");
 }
 
 

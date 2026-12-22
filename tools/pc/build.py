@@ -26,6 +26,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(os.path.abspath(__file__)).parent.parent.parent
+# The seconds ctest gives each test that sets no TIMEOUT of its own (ctest --timeout). The slowest tests, the
+# launcher's cases and the data cases, take about 100 s on a busy machine; a test that waited without end once held
+# a whole machine for two hours. A test past its bound is stopped and fails, a WILL_FAIL test too.
+CTEST_TIMEOUT = 600
 
 
 def run(cmd, **kw):
@@ -33,6 +37,11 @@ def run(cmd, **kw):
     r = subprocess.run([str(c) for c in cmd], cwd=ROOT, **kw)
     if r.returncode:
         sys.exit(f"build.py: failed ({r.returncode}): {cmd[0]}")
+
+
+def ctest_command(bdir, jobs):
+    """The command of --check's test run: ctest, each test bounded by CTEST_TIMEOUT unless it has a TIMEOUT of its own."""
+    return ["ctest", "--test-dir", bdir, "--output-on-failure", "--timeout", CTEST_TIMEOUT, "-j", jobs]
 
 
 def pinned_llvm() -> str:
@@ -128,7 +137,7 @@ def main():
     sfile.write_text(f"{stamp_tool} {stamp_launch}\n")
     run(["cmake", "--build", bdir, "-j", a.j])
     if a.check:
-        run(["ctest", "--test-dir", bdir, "--output-on-failure", "-j", a.j])
+        run(ctest_command(bdir, a.j))
         if a.target == "core":
             run([sys.executable, ROOT / "tools" / "pc" / "sources.py", "--verify-broken"])
             run([sys.executable, ROOT / "tools" / "pc" / "gen_stubs.py", "--self-test"])

@@ -132,7 +132,7 @@ if(MH2_PLATFORM STREQUAL "linux")
                     --archive "${CMAKE_CURRENT_BINARY_DIR}/test-disc.arc"
                     --no-window --gs-off --mute --no-card --quit-after 2 --core "${_fake}" ${_dirs})
   set_tests_properties(host_settings PROPERTIES PASS_REGULAR_EXPRESSION
-    "line 4: no button .bogus.*line 5: .nonsense. is not a gamepad button name.*line 9: ssaa is 1 [(]off[)], 2, 4, 8 or 16: ignored.*line 11: expected key = value.*line 12: .orig. is a setting of an earlier version.*line [0-9]+: .Nonsense. is not a key name.*unknown setting .usb_key_bogus.*line [0-9]+: .Nonsensestate. is not a key name.*enhancements: ssaa 4, hires on.*textures: dump on, packs on, folder /tmp/mh2-settings-test-textures.*keyboard typing: connected [(]F9 switches between typing.*widescreen: on [(]the camera and the 2D picture are 16:9.*save states: folder /tmp/mh2-settings-test-states; F5 saves, End loads, none and PageUp choose the slot.*mh2-core ended [(]0[)] after 2 VSyncs")
+    "line 4: no button .bogus.*line 5: .nonsense. is not a gamepad button name.*line 9: ssaa is 1 [(]off[)], 2, 4, 8 or 16: ignored.*line 11: expected key = value.*line 12: .orig. is a setting of an earlier version.*line [0-9]+: .Nonsense. is not a key name.*unknown setting .usb_key_bogus.*line [0-9]+: .Nonsensestate. is not a key name.*enhancements: ssaa 4, hires on.*textures: dump on, packs on, folder /tmp/mh2-settings-test-textures.*keyboard typing: connected [(]F9 switches between typing.*widescreen: on [(]the camera and the 2D picture are 16:9.*save states: folder /tmp/mh2-settings-test-states[;] F5 saves, End loads, none and PageUp choose the slot.*mh2-core ended [(]0[)] after 2 VSyncs")
     # a settings file with the frame rate (fps = 144), the old key of a development build (fps60 = on) and a rate not offered (fps = 50):
     # fps is read (line 1 says nothing), fps60 is a setting it does not use, 50 is refused with the row's rule; the fake core runs
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/test-old-fps.ini" "fps = 144\nfps60 = on\nfps = 50\n")
@@ -291,6 +291,21 @@ target_include_directories(host_camstick_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}
 target_compile_options(host_camstick_test PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(host_camstick_test PRIVATE SDL3::SDL3)
 host_add_exe_test(host_camstick host_camstick_test)
+# The host's own read of a gamepad (input.c, compiled into the test) under SDL's virtual devices: a standard gamepad, one whose D-pad is only a
+# hat, and a plain joystick. MH2_RELEASE is set in every build: the test needs the part of input.c a player's build has. Its control (ctl)
+# takes the D-pad's binding out of the first case, which must then fail.
+add_executable(host_pad_virtual_test tests/pad_virtual_test.c)
+target_compile_definitions(host_pad_virtual_test PRIVATE MH2_RELEASE=1)
+target_include_directories(host_pad_virtual_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${MH2_ROOT}/pc")
+target_compile_options(host_pad_virtual_test PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(host_pad_virtual_test PRIVATE SDL3::SDL3)
+host_add_exe_test(host_pad_virtual host_pad_virtual_test)
+host_add_exe_test(host_pad_virtual_ctl host_pad_virtual_test ctl)
+set_tests_properties(host_pad_virtual_ctl PROPERTIES WILL_FAIL TRUE)
+host_add_exe_test(host_pad_virtual_hatctl host_pad_virtual_test hatctl)
+set_tests_properties(host_pad_virtual_hatctl PROPERTIES WILL_FAIL TRUE)
+host_add_exe_test(host_pad_virtual_listctl host_pad_virtual_test listctl)
+set_tests_properties(host_pad_virtual_listctl PROPERTIES WILL_FAIL TRUE)
 # The texture packs list (packs.c): the folders, the file order, a Japanese name.
 add_executable(host_packs_test tests/packs_test.c packs.c)
 target_include_directories(host_packs_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
@@ -327,6 +342,9 @@ target_link_libraries(host_hostfs_test PRIVATE SDL3::SDL3)
 file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/hostfs-work")
 host_add_exe_test(host_hostfs host_hostfs_test "${CMAKE_CURRENT_BINARY_DIR}/hostfs-work" "テスト")
 
+# The log's pipe (play.c): bytes left in the pipe after its reader has stopped are found in both sinks after the close; the control leaves the final
+# drain out, so the same program fails (WILL_FAIL). The hooks are a development build's.
+
 # The disc archive maker (arcmake.c, sha1.c, movietable.c) on fake discs made by the test itself, with nothing of the game in them.
 
 # The settings table's writer (settings.c, the launcher's save): the file's other lines stay, a CRLF file stays CRLF, a value
@@ -350,6 +368,17 @@ target_include_directories(host_frontier_controls_test PRIVATE "${CMAKE_CURRENT_
 target_compile_options(host_frontier_controls_test PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(host_frontier_controls_test PRIVATE SDL3::SDL3)
 host_add_exe_test(host_frontier_controls host_frontier_controls_test "${CMAKE_CURRENT_BINARY_DIR}/frontier-controls")
+
+# The menu stick and gamepad settings (settings.c): the core is given --menu-stick for a live pad only (a recorded pad, a game played back and a
+# command line that names the option itself are left as they are), and the file's values are written and read back.
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/menu-stick")
+add_executable(host_menu_stick_test tests/menu_stick_test.c settings.c hostfs.c packs.c launcher_text.c ${MH2_TEXTPACK_SRCS})
+target_compile_definitions(host_menu_stick_test PRIVATE MH2_SETTINGS_TEST=1)
+  target_compile_definitions(host_menu_stick_test PRIVATE MH2_RELEASE=1)
+target_include_directories(host_menu_stick_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${MH2_ROOT}/pc")
+target_compile_options(host_menu_stick_test PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(host_menu_stick_test PRIVATE SDL3::SDL3)
+host_add_exe_test(host_menu_stick host_menu_stick_test "${CMAKE_CURRENT_BINARY_DIR}/menu-stick")
 
 # The launcher's headless test (development builds): each case is a script of key presses and mouse clicks that mh2 runs on SDL's
 # dummy video driver and software renderer; the pictures are read back to hashes, and the mh2.ini it wrote is compared.

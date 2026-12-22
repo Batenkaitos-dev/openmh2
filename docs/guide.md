@@ -1,45 +1,42 @@
 # OpenMH2: a guide for players
 
 OpenMH2 lets you play **Monster Hunter 2 (Dos)** on a PC, from your own copy of the game. This guide takes you from
-nothing to playing: what you need, how to install it, the first start, the launcher, the controls, your saves, the
-settings and extras, and what to do when something goes wrong. The README has the short version. To change the
-code, see `CONTRIBUTING.md`.
+nothing to playing: what you need, the first start, the launcher, the controls, your saves, the settings and extras,
+and what to do when something goes wrong. The README has the short version. If you want to change the code, see
+`CONTRIBUTING.md`.
 
 ## 1. What it is, and what you need
 
-OpenMH2 is not an emulator. It runs the game's own code, the C of the decompilation in `src/`, natively on your PC.
-It has its own versions, written from scratch, of what the PlayStation 2 did for the game: the system software, the
-libraries, the graphics chip, the sound chip and the memory cards. None of Sony's or CRI's code is in it. The
-program you run, `mh2`, takes care of the window, the keyboard and gamepad, the sound and the movies. It starts the
-game itself, `mh2-core`, next to it. With the extras below turned off, the game plays as it did on the PS2: the same
-inputs give the same game, frame by frame. That includes the game's math: a PC does some of it (positions,
-physics, the camera, damage) slightly differently from the PS2, so OpenMH2 does it the way the PS2 does, always.
-Before, this fix had to be applied externally; in OpenMH2 it is a native fix.
+OpenMH2 is not an emulator. It runs the game's own code directly on your PC, with new parts, written from scratch, in
+place of what the PlayStation 2 did for the game: its system software, graphics, sound and memory cards. None of Sony's
+or CRI's code is in it.
+
+With the extras below turned off, the game plays as it did on the PS2, frame by frame. That includes its math. A PC
+does some sums slightly differently from the PS2 (for positions, physics, the camera and damage), so OpenMH2 always
+does them the PS2's way. Before, this fix had to be applied externally; in OpenMH2 it is built in.
 
 **It contains no part of the game's data.** The game's files come from your copy of the disc. Everything made from
-them (the game archive, `mh2-core`, your textures and save states) stays on your PC. Do not share those.
+them (the game archive, `mh2-core`, your textures and save states) stays on your PC. Please don't share those.
 
 You need:
 
 - **A copy of the game:** Monster Hunter 2 (Dos), PS2, NTSC-J, version 1.04 (boot file `SLPM_662.80`), as a disc
-  image (`.iso`) or as the disc's files in a folder (`SYSTEM.CNF` at its top). Other versions and regions do not
-  work. OpenMH2 tells you which file does not match.
+  image (`.iso`) or as a folder with the disc's files (the one with `SYSTEM.CNF` in it). Other versions and regions
+  don't work. If yours doesn't match, OpenMH2 tells you which file is different.
 - **A PC:** Windows 11 (64-bit), or Linux (64-bit; Ubuntu 24.04 is the tested system); a graphics card and driver
   with Vulkan 1.2; 8 GB of memory; and about 5 GB of free disk space (about 10 GB to build from source). The game
   archive alone is 2.7 GB.
-- **Git**, only if you build from source. The setup script installs Python and the other tools for you, at
-  pinned versions.
+- **Git**, only if you build from source. The setup script installs Python and the other tools for you.
 
 ## 2. Installing
 
 ### From a release (most players)
 
-1. Download the release for your system, Windows or Linux, and unpack it anywhere you like. It holds `mh2`, the
-   graphics and movie libraries, and a `kit` folder. The kit has the tools that build the game on your PC.
+1. Download the release for your system, Windows or Linux, and unpack it anywhere you like.
 2. Run `mh2` (`mh2.exe` on Windows). The launcher opens and walks you through the first start (section 3).
 
-You do not need to install anything else. To move OpenMH2 somewhere else, move the whole folder. Never delete the
-`kit` folder: the launcher needs it again after an update.
+You don't need to install anything else. To move OpenMH2 somewhere else, move the whole folder. Keep the `kit` folder
+in it: it holds the tools that build the game on your PC, and the launcher needs them again after an update.
 
 ### Building from source
 
@@ -108,66 +105,71 @@ python tools/pc/movie_table.py --lib build/pc/linux-x86_64
 ## 3. The first start
 
 Run `mh2` (`mh2.exe` on Windows; from a source build, `build/pc/linux-x86_64/mh2` or `mh2.exe` in
-`build\pc\windows-x86_64`). A window opens: the **launcher**. The first time, when there is no `mh2.ini` and no game
-archive yet, it opens on a short setup. You can leave any step (**Set up later**) and come back to it at the next
-start.
+`build\pc\windows-x86_64`). A window opens: the **launcher**. The first time, it takes you through a short setup. You
+can leave any step (**Set up later**) and come back to it the next time you start.
 
-1. **Your game files.** The launcher looks next to `mh2`, in the folder above it and in the folder `MH2_ORIG_DIR`
-   names, and offers what it finds. Or choose a disc image or a folder with the file dialog.
-2. **Making the game archive.** The launcher shows the free space first (it needs 2.7 GB and does not start without
-   it). Then it checks each of the disc's files against the known NTSC-J disc (size and SHA-1), names any file that
-   does not match, and writes the archive. **Cancel** stops the work and removes the half-written file. Afterwards it
-   measures the timing of the movies once and writes `mh2-movies.txt` next to the archive. The archive is a copy:
-   from now on the game runs without your original files, and you can put them away.
-3. **Building the game** (releases only). The launcher builds the game on your PC from the archive, with the tools in
-   the `kit` folder. This takes 5 to 15 minutes and needs about 2.5 GB of free disk space while it runs. You can leave
-   the window open in the background, and **Cancel** stops it and cleans up. After an update, the launcher builds
-   the game again from the archive. It does not ask for your disc again.
-4. **Your save.** A new memory card, or the cards of an earlier version (section 5). This step comes only when
-   there is no card yet.
+1. **Your game files.** The launcher looks for your copy of the game next to `mh2`, in the folder above it and in the
+   folder `MH2_ORIG_DIR` names, and offers what it finds. You can also choose a disc image or a folder yourself.
+2. **Making the game archive.** This is a copy of your disc in one file. It needs 2.7 GB of free space, and the launcher
+   shows how much you have. It checks each file against the NTSC-J disc first, and names any file that doesn't match.
+   **Cancel** stops the work and removes the half-written file. At the end it times the game's movies, once. From now on
+   the game runs from the archive, and you can put your disc away.
+3. **Building the game** (releases only). The launcher builds the game on your PC from the archive. This takes 5 to 15
+   minutes and about 2.5 GB of free disk space while it runs. You can do other things on your PC in the meantime, but
+   leave the window open. **Cancel** stops it and cleans up. After an update of OpenMH2, choose **Build the game** on the
+   Home page to build it again. It doesn't ask for your disc.
+4. **Your save.** Start a new memory card, or bring your cards from an earlier version (section 5). You only see this
+   step when there is no card yet.
 
-If there is an `mh2.ini` but no game archive (it was moved or deleted), the launcher opens on Home with a banner,
-and the Game archive page makes it again. The archive and the movie table go where you set `archive = FILE`, or else
-into the user data folder (section 7).
+If you move or delete the game archive later, the launcher opens on Home and says so, and the Game archive page makes it
+again. The archive is kept in the user data folder (section 7), or wherever you set `archive = FILE`.
 
 ## 4. The launcher
 
-When you start `mh2` by itself, it opens the launcher before the game. The arrow keys or the gamepad's D-pad choose a
-row and change its value. **Enter** (or `L`, or the gamepad's Circle) opens or confirms. **Esc** (or `K`, or the
-gamepad's Cross) goes back: the first press moves to the last row (Back, or Quit on Home), and the second takes it.
-The mouse works too (hover, click, the wheel to change a value, right click as Esc). **F11** or **Alt+Enter**
-switches between a window and fullscreen. A page with more rows than fit scrolls with the selection: Page Up and Page
-Down move a page, and the wheel scrolls without changing a value. A line at the bottom explains the row you are on.
+When you start `mh2`, the launcher opens before the game. You can move through all of it with a gamepad, the keyboard or
+the mouse:
+
+| To | Gamepad | Keyboard | Mouse |
+|---|---|---|---|
+| choose a row | D-pad or left stick, up and down | up and down arrows | point at it |
+| change a value | D-pad or left stick, left and right | left and right arrows | click its arrows, or use the wheel |
+| open or confirm | Circle (the right button) | Enter or `L` | click |
+| go back | Cross (the bottom button) | Esc or `K` | right click |
+| move through a long page | L1 and R1 | Page Up and Page Down | the wheel |
+
+Hold a direction and it repeats. Going back takes two presses: the first moves to the last row (Back, or Quit on Home),
+and the second takes it. **F11** or **Alt+Enter** switches between a window and fullscreen. The line at the bottom
+explains the row you are on. There is one thing a gamepad can't do: the windows that ask for your disc image or folder
+belong to your system, so you need the mouse or the keyboard there, once, when you make the archive.
 
 | Page | What it has |
 |---|---|
-| **Home** | **Play**; the pages below, each with a summary; **Skip this screen next time** (turn it on to start the game at once); **Quit**. A banner replaces the subtitle when the game archive is missing, is not valid for this version, or has no movie table. In a release, it also has **Build the game**, which shows whether the game is built |
-| **Game archive** | the archive's status, file, size and free space; **Make the archive from a disc image...** or **from a folder...** (a file or folder dialog, then a progress screen with Cancel); choose another archive; **Make the movie table** (shown only when the table is missing) |
-| **Memory cards** | the card in each slot, the cards in the folder (marked in use when another copy of OpenMH2 has one open), **New card...**, **Import cards from an earlier version...**, open the memory cards folder |
-| **Graphics** | anti-aliasing, high resolution, frames per second, picture scaling and its sharpness, fullscreen, V-Sync, mute, dump textures, use texture packs; **Defaults** shows while something differs |
-| **Game** | widescreen, Offline Dundorma, **Frontier controls**, fast loading, keyboard typing and its typing key, the save states folder, and three pages: the Japanese keyboard's keys, **Cameras** (the free camera's keys, and **Camera settings** for the camera on the right stick), and the save state, pause and speed keys |
-| **Content** | texture packs: whether to use them, the memory they may use, and the list of packs in order, each with its author (the `author = NAME` line of the pack's `pack.txt`) and file count. Below the list, **Translation pack** chooses a translation (**Off**, or a folder of `text_packs`; Left and Right), **This pack** says whether the game accepts it, and **Open the translation packs folder** opens where they go. [Translation packs](#translation-packs), below, has the rest |
-| **Folders and logs** | open the user data folder and the logs folder, show the last log, the photos folder (a setting), and the settings file's path. It has no summary |
+| **Home** | **Play**, the pages below, **Skip this screen next time** (turn it on to go straight into the game) and **Quit**. In a release it also has **Build the game**, which shows whether the game is built. If something is wrong with the game archive, a line at the top says so |
+| **Game archive** | where your archive is, its size and your free space; **Make the archive from a disc image...** or **from a folder...**; choose another archive; **Make the movie table** (shown only when the table is missing) |
+| **Memory cards** | the card in each slot, the cards in the folder, **New card...**, **Import cards from an earlier version...**, open the memory cards folder |
+| **Graphics** | anti-aliasing, high resolution, frames per second, picture scaling and its sharpness, fullscreen, V-Sync, mute, saving and using textures |
+| **Game** | widescreen, Offline Dundorma, **Frontier controls**, fast loading, keyboard typing, the save states folder, and four pages: the Japanese keyboard's keys, **Cameras** (the free camera, and **Camera settings** for the camera on the right stick), the save state, pause and speed keys, and **Controller** (the gamepad you play with, **Left stick in menus**, and what the buttons do) |
+| **Content** | your texture packs: which ones are on and in what order, and how much memory they may use. Below the list, **Translation pack** chooses a translation (**Off**, or a folder of `text_packs`; Left and Right), **This pack** says whether the game accepts it, and **Open the translation packs folder** opens where they go. [Translation packs](#translation-packs), below, has the rest |
+| **Folders and logs** | open the user data folder and the logs folder, show the last log, and see where your photos and settings are saved |
 
-Your changes are written to `mh2.ini` when you press **Play**, or when you answer **Yes** to "Save the changes?" as
-you quit. Only the lines that changed are touched (a changed value in place, a new setting in a `[launcher]`
-section at the end), so your comments and your own lines stay. A setting given on the command line (`--ssaa 8`) is
-shown with "(command line)": you can change it for this start, and the file keeps what it had.
+When you have changed something on the Graphics, Game, Camera settings or Controller page, **Defaults** appears at the
+end of it and puts the page back to normal.
 
-To skip the launcher, turn on **Skip this screen next time** on the Home page (`launcher = off`). To see it again,
-start `mh2` with `--launcher` (on Windows you can also hold **Shift** while it starts). It opens anyway, whatever
-this setting says, when the game cannot start without it: the game archive is missing, is not valid for this version, or has no
-movie table. Your `launcher = off` stays in `mh2.ini`, so the game starts right away again once the archive is good. `--no-launcher`
-never shows it.
+Your changes are saved in `mh2.ini` when you press **Play**, or when you answer **Yes** to "Save the changes?" as you
+quit. Only the lines you changed are touched, so your own comments and lines stay. A setting you gave on the command line
+(`--ssaa 8`) is shown with "(command line)". It counts for this start only, and the file keeps what it had.
+
+If you turned on **Skip this screen next time** and want the launcher back, start `mh2` with `--launcher`, or hold
+**Shift** while it starts (Windows). It also opens by itself when the game can't start without it, because the game
+archive or its movie table is missing or doesn't suit this version.
 
 ## 5. Playing
 
-**The window.** The game's image keeps the PS2's shape (4:3) unless you turn widescreen on. **F11** or
-**Alt+Enter** switches fullscreen. Closing the window quits: save in the game first, as on the PS2.
+**The window.** The picture keeps the PS2's shape (4:3) unless you turn widescreen on. **F11** or **Alt+Enter**
+switches to fullscreen and back. Closing the window ends the game, so save first, as on the PS2.
 
-**The controls.** A gamepad works as it comes. The first gamepad is used, by button position: the bottom button is
-Cross, right is Circle, left is Square, top is Triangle, and the triggers are L2 and R2. The keyboard follows the
-usual PS2 emulator layout:
+**The controls.** Plug in a gamepad and play. The buttons go by their place: the bottom button is Cross, right is Circle,
+left is Square, top is Triangle, and the triggers are L2 and R2. On the keyboard:
 
 | Controller | Keyboard |
 |---|---|
@@ -180,41 +182,56 @@ usual PS2 emulator layout:
 | left stick | `W A S D` |
 | right stick | `T F G H` |
 
-To change a binding, add a line to `mh2.ini`: `key.cross = Space` or `pad.l2 = lefttrigger` (`none` removes the
-binding). Your own `key.` and `pad.` lines also set which keys mean Circle and Cross in the launcher.
+To change a button, add a line to `mh2.ini`: `key.cross = Space` puts Cross on the Space bar, and `pad.l2 = lefttrigger`
+puts L2 on a gamepad's left trigger (`none` leaves the button empty). Your changes to Circle and Cross count in the
+launcher too.
 
-**Your saves: memory cards.** The game saves to PCSX2-format memory cards (8 MB, `Mcd001.ps2`). OpenMH2 keeps its
-cards in the `cards` folder of the user data folder, and writes them safely: if something stops in the middle of a
-save, the card is not damaged.
+**Your gamepad and the menus.** The launcher's **Controller** page is on the Game page.
 
-- A new card is made on the first start, or from the launcher's Memory cards page (**New card...**).
-- To bring in a card from PCSX2 or another emulator, run `mh2 --import-card FILE`. The card is copied into the
-  cards folder under its own name. The original is never changed, and an existing card of that name is never
-  overwritten (it refuses, and says so in the log). It does not choose the card, and `mh2` quits once the card is
-  copied. Set `card1 = NAME`, or choose the card on the Memory cards page, then start the game. The page's **Import
-  cards from an earlier version...** does the same for the cards of an earlier version of OpenMH2, and never
-  overwrites a card.
+- On the PS2, the game's menus only listen to the D-pad, and the left stick moves your hunter. Turn on **Left stick in
+  menus** (`menu_stick = on`) and the stick moves through the menus too. It is off by default, and while you hunt
+  nothing changes.
+- If you have more than one gamepad, the **Gamepad** row chooses which one plays (`gamepad = NAME`). Normally it is the
+  first one your PC finds.
+- The rest of the page shows what the buttons do.
+- If OpenMH2 doesn't recognise your gamepad, put a file named `gamecontrollerdb.txt` in the user data folder (section
+  7), with your gamepad's line in it. The community list of that name, SDL_GameControllerDB, has lines for hundreds of
+  gamepads. OpenMH2 reads the file each time it starts.
+
+**Your saves: memory cards.** The game saves to memory cards, as on the PS2. They are files in the `cards` folder of the
+user data folder, in the same format PCSX2 uses (8 MB, `Mcd001.ps2`). If something stops in the middle of a save, the
+card is not damaged.
+
+- The first card is made for you at the first start. For another one, use **New card...** on the Memory cards page.
+- To bring in a card from PCSX2 or another emulator, run `mh2 --import-card FILE`. It copies the card into the cards
+  folder and quits. Your original is never changed, and a card of the same name is never overwritten. Then choose the
+  card on the Memory cards page (or set `card1 = NAME`) and start the game. For the cards of an earlier version of
+  OpenMH2, the page has **Import cards from an earlier version...**.
 - `card1` and `card2` in `mh2.ini` (or the same rows on the page) say which card is in each slot. `cards = FOLDER`
   names another folder.
-- Two copies of OpenMH2 cannot use one card at the same time: the second one says so and stops.
+- Two copies of OpenMH2 can't use the same card at the same time. The second one says so and stops.
 
-**Save states.** A save state is a snapshot of the whole game, in a hunt, in a menu or in the middle of a fight, that
-you can come back to. It is not the game's own save. `Home` saves to the selected slot, `End` loads it, and `Page
-Down` and `Page Up` choose one of the ten slots. A line on the screen says what happened. A load does not roll back
-your memory cards. You cannot save while a movie plays or while the keyboard is typing. A save state is refused when
-it was made by another version or with other settings (another widescreen setting, Offline Dundorma, the keyboard
-connected the other way, another graphics library version, `ssaa`, `hires`, texture packs). The line on the screen
-gives the reason. Save states are kept in the `states` folder of the user data folder (`states = FOLDER` changes it).
-**A save state holds data from your disc: do not share it.**
+**Save states.** A save state is a snapshot of the whole game that you can come back to, even from the middle of a fight.
+It is separate from the game's own save. `Home` saves to the chosen slot, `End` loads it, and `Page Down` and `Page Up`
+choose one of the ten slots. A line on the screen says what happened.
+
+- Loading a save state doesn't change your memory cards.
+- You can't save one while a movie plays or while you are typing.
+- A save state only loads in the version that made it, with the same settings: widescreen, Offline Dundorma, keyboard
+  typing, anti-aliasing, high resolution and texture packs. If one won't load, the line on the screen says why.
+- They are kept in the `states` folder of the user data folder (`states = FOLDER` changes it).
+
+**A save state holds data from your disc, so please don't share it.**
 
 ## 6. Settings and extras
 
 ### mh2.ini
 
-Settings live in `mh2.ini`: lines of `key = value`. A `;` or `#` starts a comment, anywhere in a line. `mh2` reads the
-`mh2.ini` next to the program first; it wins over the one in the user data folder. `--config FILE` replaces that
-search. `--set KEY=VALUE` gives one setting for a single start, and `mh2 --help` lists every option and every key
-(except `pack.NAME`). The launcher edits the same file.
+The launcher saves your settings in `mh2.ini`, and you can edit the file yourself too. Each line is `key = value`, and
+anything after a `;` or `#` is a comment. For a key on your keyboard, `none` means no key. If there is an `mh2.ini` next
+to the program, OpenMH2 uses that one, and otherwise the one in the user data folder. `--config FILE` uses another file,
+`--set KEY=VALUE` changes one setting for a single start, and `mh2 --help` lists every option and every key (except
+`pack.NAME`).
 
 | Key | What |
 |---|---|
@@ -230,97 +247,93 @@ search. `--set KEY=VALUE` gives one setting for a single start, and `mh2 --help`
 | `fast_loading`, `fast_forward_cap`, `pace_key_*` | speed and pause (below) |
 | `freecam_*`, `pictures` | the free camera and photo mode (below) |
 | `frontier_controls = on/off` | the attacks on the face buttons and the camera on the right stick (below) |
-| `key.NAME`, `pad.NAME` | the controller bindings |
+| `menu_stick = on/off` | the left stick moves through the game's menus too (section 5) |
+| `gamepad = first` | the gamepad you play with: `first` for the first one found, or a gamepad's name |
+| `key.NAME`, `pad.NAME` | your own keys and buttons (section 5) |
 
 ### The extras
 
-**Every extra but the frame rate is off by default.** The frame rate starts at 60, which changes only the picture
-(below). At 30 frames per second with no extra on, the image and the behaviour are the PS2's. The free camera is on a
-key (`F9`) and does nothing until you press it.
+**Every extra but the frame rate is off by default.** The frame rate starts at 60, which changes only the picture. Set it
+to 30, with no other extra on, and you see and play the game exactly as on the PS2. The free camera is on a key (`F9`)
+and does nothing until you press it.
 
-**Anti-aliasing and high resolution.** These change how the game looks, never how it plays. `ssaa = N` smooths
-jagged edges by drawing each pixel with N samples (2, 4, 8 or 16; 1 is off). The image keeps its size. `hires = on`
-draws the game at twice its original width and height (1280x896), which looks sharper in a large window. It uses at
-least 4 samples (`ssaa = 4`). Both ask more of your graphics card: 4 samples suits most cards, and 16 samples or
-`hires` want a recent one. If the card cannot make the samples you asked for, OpenMH2 tries again with one sample
-and says so in the log. Movies are not affected. The Graphics page has both.
+**Anti-aliasing and high resolution.** These make the picture nicer and never change how the game plays. Anti-aliasing
+(`ssaa = 2`, `4`, `8` or `16`; 1 is off) smooths out jagged edges. High resolution (`hires = on`) draws the game at twice
+its original width and height (1280x896), which looks sharper in a large window, and brings at least 4x anti-aliasing
+with it. Both ask more of your graphics card: 4x suits most cards, while 16x and high resolution want a recent one. If
+your card can't manage what you chose, OpenMH2 goes on without anti-aliasing and says so in the log. Movies stay as
+they are.
 
-**Frames per second** (`fps = 30`, `60`, `120` or `144`; the Graphics page). The game itself always runs at 30 steps a
-second, as on the PS2. At 60, 120 or 144, OpenMH2 draws extra pictures between those steps, so movement looks smoother.
-It changes only the picture, never how the game plays. 60 is the default; 30 is the game's own picture, as on the PS2.
-On a computer with fewer than 8 logical processors (threads), 120 and 144 run at 60, and the log says so. If the
-computer ever falls behind, OpenMH2 steps down to a lower rate by itself.
+**Frames per second** (`fps = 30`, `60`, `120` or `144`; the Graphics page). The game itself always takes 30 steps a
+second, as on the PS2. At 60, 120 or 144, OpenMH2 draws extra pictures between those steps, so movement looks smoother
+and the game plays just the same. 60 is the default, and 30 is the game's own picture. On a PC with fewer than 8
+processor threads, 120 and 144 run at 60. If your PC falls behind, OpenMH2 goes down to a lower rate by itself.
 
 **Picture scaling** (`scaling = smooth`, `sharp` or `whole`, and `sharpness = low`, `medium` or `high`; the Graphics page).
-This is how the finished picture is stretched to your screen, which matters most on a large screen (1440p, 4K), where the
-original picture is stretched two to four and a half times. It changes only how the picture is drawn in the window, never the game.
-`smooth` is the default, and the picture the game has always had: soft, filling the window. `sharp` filters the picture
-with a method that keeps edges and small detail crisper (`sharpness` sets how much: `high` is the crispest and may show
-a thin halo along hard edges). It uses a little processor time, a few milliseconds a picture at 4K, spread over up to
-three of your processor's other cores. `whole` draws the picture at the largest whole multiple of its width that fits
-the window (in 4:3: three times on a 1440p screen, four on a 4K one), with no filtering at all: pixels stay sharp squares, and the picture
-leaves black borders. Turn on high resolution and `whole` steps in multiples of 1280 instead, so on a 1440p screen it
-is smaller than `smooth`. Each mode also has a command line option (`--scaling sharp --sharpness high`).
+The game's picture is small by today's standards, so it is stretched to fit your screen. This setting is about how.
 
-**Widescreen** (`widescreen = on`, the Game page). The game is shown in 16:9, and the camera sees 33% more to the
-sides. The HUD, menus and text keep their shape (the 2D image is drawn 3/4 as wide about its centre, and the display
-stretches it back). Whatever fills the screen's whole width, such as fades and backgrounds, stays full width. Movies
-stay 4:3 with black bars. Unlike the graphics options, widescreen changes what the game computes (the camera's view
-of the world, and where a fixed camera stops following you), so a save state made with another widescreen setting
-is refused.
+- `smooth`, the default, is soft and fills the window.
+- `sharp` keeps edges and small details crisper. `sharpness` sets how much; `high` is the crispest, and may show a thin
+  halo along hard edges. It uses a little processor time.
+- `whole` makes each of the game's pixels a crisp square, with nothing blurred. The picture can then only grow in whole
+  steps, so it has black borders (at 4:3, it is three times the original on a 1440p screen and four times on a 4K one).
+  With high resolution on, the steps are twice as large, so on a 1440p screen the picture is smaller than with `smooth`.
 
-**Offline Dundorma** (`offline_hub = on`, or `--offline-hub`; the Game page; off by default). Visit Dundorma, the
-online town, without an internet connection. You can take its online quests and earn Hunter Rank, awards and
-rewards, saved to your memory card as usual. There is no online play, and nothing is sent anywhere.
+**Widescreen** (`widescreen = on`, the Game page). The game fills a 16:9 screen, and you see a third more of the world to
+the sides. The HUD, menus and text keep their shape, and movies stay 4:3 with black bars. Widescreen changes what the
+game's camera sees, so a save state made with it only loads with it.
 
-- **Getting there.** The gate at the end of the village leads to Dundorma instead of the online lobby. There is no
-  network, no room and no party. Your hunter must have been saved in the village: if you saved while away from it,
-  the gate stays shut, so go back to the village first. The town's exit leads back to the village.
-- **In the town.** You will find the tavern, the workshop, the arena, the elders' hall and your own house. The elders' hall opens
-  from Hunter Rank 31, once you have cleared the second gate quest. The doors are the game's own: a prompt, then
-  the area.
-- **Quests.** The tavern's quest counter lists the online quests of the open maps for your Hunter Rank (from Hunter
-  Rank 1; the snowy mountains from rank 5, the volcano from 11, the towers from 22). Choose a quest, pay the fee, and
-  get the stamp. The official desks give the events and the gate quests (the hunting trials at Hunter Rank 11, 17,
-  31, 41 and 51), as the online game does. Their rows show only what your rank and your cleared quests allow.
-- **Setting out.** Use the gate (the tavern's stair) with a quest taken. If the season or time of day has changed,
-  the game refuses with its own message, and the quest stays taken: cancel it at the counter and take a new one.
-  Without a quest taken, the gate does not open.
-- **The quest.** It is played alone, with the offline rules. When it ends, the results work as in the online game: Hunter
-  Rank points (each faint takes 20 points off), awards and rewards. You come back to the area of the counter you used.
-- **Saving.** After you return, the game asks whether to save and writes your memory card. The card keeps your Hunter
-  Rank and points, cleared quests, flags, awards, money and items. If you close the game in the town, it starts in
-  the village at your last save.
-- **Good to know.** Offline Dundorma changes what the game computes, so a save state made with it loads only
-  with it on. The elders' forecast is rolled on your PC instead of by a server, so it can list a forecast quest on a
-  visit where the online game would not, and the other way round.
+**Offline Dundorma** (`offline_hub = on`, or `--offline-hub`; the Game page). Visit Dundorma, the online town, without an
+internet connection. You can take its online quests and earn Hunter Rank, awards and rewards, saved to your memory card
+as usual. There is no online play, and nothing is sent anywhere.
 
-**Textures.** `texture_dump = on` writes every texture the game draws, once, as a PNG named after what it is, into
-the `dump` folder of the textures folder (`textures` in the user data folder, or `textures = FOLDER`).
-`texture_packs = on` draws a texture from a PNG of the same name found in a pack. A pack is a folder in the `packs`
-folder of the textures folder, with files named like the dumped ones, at any folder depth. Open the packs folder from
-the Content page.
+- **Getting there.** Walk out of the gate at the end of the village. Your hunter must have been saved in the village: if
+  you saved somewhere else, the gate stays shut, so go back to the village and save there first. The town's exit
+  leads back to the village.
+- **In the town.** You will find the tavern, the workshop, the arena, the elders' hall and your own house. The elders'
+  hall opens from Hunter Rank 31, once you have cleared the second gate quest.
+- **Quests.** The tavern's quest counter lists the online quests for your Hunter Rank. More maps open as you go up: the
+  snowy mountains at rank 5, the volcano at 11 and the towers at 22. Choose a quest, pay the fee, and get the stamp. The
+  official desks give the events and the gate quests (the hunting trials at Hunter Rank 11, 17, 31, 41 and 51).
+- **Setting out.** With a quest taken, go through the gate at the tavern's stair. If the season or the time of day has
+  changed since you took the quest, the game won't let you leave: cancel the quest at the counter and take a new one.
+- **The quest.** You hunt alone, with the offline rules. Afterwards you get your Hunter Rank points (each faint costs 20),
+  awards and rewards as in the online game, and you come back to the counter you started from.
+- **Saving.** When you return, the game asks whether to save. Your card keeps your Hunter Rank and points, cleared
+  quests, awards, money and items. If you quit in the town, you start in the village the next time, at your last save.
+- **Good to know.** A save state made with Offline Dundorma on only loads with it on. The elders' forecast is rolled on
+  your PC instead of by a server, so it can list different quests than the online game would have.
 
-- A texture's name says what the texture is, not where it was used. For example,
-  `T8_256x256_5f3a9c1d2b7e4a60_91c2d3e4f5a6b7c8.png` is a 256x256 texture of 8-bit indices, followed by a hash of
-  its texels and a hash of the palette it was drawn with. A palettised texture can also be named without the
-  palette part, which then covers every palette of it; the full name wins.
-- A replacement can be any whole multiple of the original's size (2x, 3x, etc.) in the same shape: 512x512, 768x768
-  or 1024x1024 for a 256x256 texture. Alpha 255 in a PNG stands for the game's full alpha.
-- A `.dds` file (BC7, 2D, sizes a multiple of 4, so 768x768 works as well as 1024x1024) is used as it is, uploaded
-  compressed, and loads faster. Its alpha uses the game's scale: 128 stands for full alpha.
-- A file that cannot be used is named once in the log, and the game's own texture is drawn.
-- When two packs have a file for one texture, the pack that comes first wins. The order is the order of the
-  `pack.NAME` lines in `mh2.ini` (`on` or `off`). The Content page lists the packs. **Enter** on one opens a small
-  menu (Turn on or off, Move up, Move down), and Left and Right turn it on or off. A pack with no line is on and
-  follows the others by name.
-- `texture_preload` (on by default) loads the packs that are on before the game starts, up to `texture_cache_mb` (16
-  to 16384 MB; 1,024 by default, and never more than half of your free memory). What does not fit loads when its
-  texture is first drawn, and the original shows until then. With it off, every file loads that way. The same number
-  of MB limits what the graphics card keeps. The Content page has both rows.
-- Not every texture can be dumped or replaced (the ones the graphics card draws itself, or those with several detail
-  levels). The log's summary says how many.
-- Do not share your dump: it is the game's own art. A pack you make from it is your own work.
+**Textures.** Turn on **Dump textures** (`texture_dump = on`) and OpenMH2 saves the textures the game draws as PNG files,
+in the `dump` folder of the textures folder (`textures` in the user data folder, or `textures = FOLDER`). Turn on
+**Use texture packs** (`texture_packs = on`) and it shows yours in place of the game's. A pack is a folder in the `packs`
+folder, which the Content page opens for you.
+
+To use packs:
+
+- The Content page lists them. Left and Right turn a pack on or off, and **Enter** opens a small menu to move it up or
+  down. When two packs change the same texture, the one higher up wins. In `mh2.ini` these are the `pack.NAME` lines
+  (`on` or `off`), in the same order. A new pack starts out on, below the others.
+- **Preload texture packs** (`texture_preload`, on by default) loads them before the game starts. What doesn't fit in
+  memory loads the first time you see it, and the original shows until then. **Texture cache (MB)** (`texture_cache_mb`,
+  16 to 16384; normally 1024) says how much memory they may use on your PC, never more than half of what is free, and
+  again on your graphics card.
+
+To make a pack:
+
+- Keep the names of the saved files. A name says what the texture is, not where it was used. For example,
+  `T8_256x256_5f3a9c1d2b7e4a60_91c2d3e4f5a6b7c8.png` is a 256x256 texture with 8-bit colour indices, then a code for
+  its picture and a code for the palette it was drawn with. Leave the palette's code out, and your file covers every
+  palette of that texture; a file with the full name wins over it.
+- Your picture can be the original size or 2, 3, 4 or more times as large, in the same shape: 512x512, 768x768 or
+  1024x1024 for a 256x256 texture. In a PNG, alpha 255 is fully solid.
+- A `.dds` file (BC7, 2D, sizes a multiple of 4) loads faster than a PNG. In it, alpha 128 is fully solid.
+- Folders inside a pack can be as deep as you like. A file that can't be used is named once in the log, and the game's
+  own texture is drawn.
+- A `pack.txt` in the pack with a line `author = NAME` shows your name in the list.
+- A few textures can't be saved or replaced: the ones the graphics card draws itself, and those with several detail
+  levels. The log says how many.
+- Please don't share what you saved from the game: it is the game's own art. A pack you made yourself is your own work.
 
 **Translation packs** (`text_pack = off`, the Content page). A translation pack is a folder that replaces the game's text
 (the dialogue, the quests, the menus). OpenMH2 comes with none: it gives you the tools to make one, and
@@ -342,56 +355,64 @@ goes on to the next choice and round to **Off**. The choice is written to `mh2.i
   also be a path to a pack's folder; the row then shows the path.
 - A save state made with a pack loads only with the same pack (section 5, "Save states").
 
-**Keyboard typing** (`usb_keyboard = on`, the Game page). The PS2 game takes text from a USB keyboard where it asks
-for a name or a chat line: romaji becomes kana, Space and the arrow keys convert, and Return accepts. This option
-connects your keyboard to the game as that USB keyboard, for the whole session. Your keyboard is also the game
-controller, so the two share it by mode. It starts as the controller, and the **typing key** (`usb_keyboard_toggle`,
-`ScrollLock` by default; on a laptop without it, choose another such as `F10`) switches to typing and back. While you
-type, none of its keys presses a controller button. The window's title and a line at the top right say "USB
-keyboard: typing". The game was made for a Japanese keyboard, and six of its keys have no place on other layouts.
-Stand-ins are set: `usb_key_yen` is `Backslash`, `usb_key_henkan` is `Pause`, `usb_key_muhenkan` is the menu key,
-`usb_key_kana` is `Right Alt`, `usb_key_zenkaku` is the grave accent, and `usb_key_ro` has none. The Game page's
-Japanese keyboard keys page shows all six.
+**Keyboard typing** (`usb_keyboard = on`, the Game page). On the PS2, you could plug in a USB keyboard for names and chat,
+and this option lets your own keyboard play that part. As you type, romaji becomes kana, Space and the arrow keys convert,
+and Return accepts.
 
-**Fast loading, fast-forward and pause.** These change how long the game takes, never what it does.
+Your keyboard is also the game controller, so it switches between the two. It starts out as the controller. The
+**typing key** (`usb_keyboard_toggle`; `ScrollLock`, or choose another such as `F10` on a laptop without it) switches to
+typing and back. While you type, no key presses a controller button, and the window's title and a line at the top right
+say "USB keyboard: typing".
 
-- `fast_loading = on` (the Game page): the game does not wait for the clock while its loading screen is open, so
-  going from the village to a hunt takes under 2 seconds instead of about 6. Movies, music, voices and fades keep their
-  normal timing.
-- Hold the **fast-forward key** (`pace_key_fast`, the grave accent `` ` ``) and the game runs without waiting for the
-  clock, up to `fast_forward_cap` times normal speed (2, 3, 4, 6, 8 or `none`; 4 by default). The sound is off while
-  you hold it. It does nothing during a pause, while the keyboard is typing, or in a movie.
-- **`Pause`** (the Pause/Break key, `pace_key_pause`) pauses the whole game and keeps the screen as it is (a line says
-  PAUSED). While paused, `Period` (`pace_key_step`, the frame advance key) runs one frame for each press, and repeats
-  while you hold it. `Pause` resumes. On a laptop with no Pause key, set another
-  key with `pace_key_pause` in `mh2.ini`. The three keys and the cap are on the Game page's Save state, pause and speed keys page.
+The game was made for a Japanese keyboard, and six of its keys don't exist on others. These keys stand in for them:
+`usb_key_yen` is `Backslash`, `usb_key_henkan` is `Pause`, `usb_key_muhenkan` is the menu key, `usb_key_kana` is
+`Right Alt`, `usb_key_zenkaku` is the grave accent, and `usb_key_ro` has none. The Game page's Japanese keyboard keys
+page shows all six.
 
-**The camera on the right stick.** The game turns its camera with the D-pad: left and right turn it, up and down move
-it between four heights, and L1 swings it behind the hunter. With `camera_stick`, a gamepad's stick does the same.
-It is off by default. The game already uses the right stick to attack, so the camera has to take the stick from the
-attacks. `camera_stick = hold` is for playing: hold the button that `camera_stick_button` names (L3, the left stick's
-click) and push the stick, and the camera turns. Let go, and a flick of the stick is an attack again. A stick that is
-still pushed when you let go is held back from the game until it comes to rest. `camera_stick = on` makes the stick
-the camera all the time, for places where you do not attack. `camera_stick_which` chooses the stick (`right` or
-`left`). `camera_stick_invert` reverses an axis (`x`, `y`, `xy`, `none`). `camera_stick_speed` is how fast the camera
-turns at full tilt, as a share of the D-pad's turning speed (25, 50, 75 or 100). **Modern camera** (`camera_modern = on`, with `camera_stick` at `hold` or `on`) makes the stick an omnidirectional camera. It is off by default. It changes what the game computes, so a save state made with it on needs it on. The mode, Modern camera, the invert and the speed
-are on the Camera settings page, opened from the Cameras page; the other two are in `mh2.ini`. With Modern camera off, the game and your saves are the same as before. The
-camera moves only in hunts and the dojo, because the village's camera does not turn with the D-pad either.
+**Fast loading, fast-forward and pause.** These change how long you wait, never what the game does. The keys are on the
+Game page's Save state, pause and speed keys page.
+
+- **Fast loading** (`fast_loading = on`, the Game page) cuts the wait on loading screens: going from the village to a hunt
+  takes under 2 seconds instead of about 6. Movies, music, voices and fades keep their normal speed.
+- Hold the **fast-forward key** (`pace_key_fast`, the grave accent `` ` ``) to speed the game up, to 4 times its normal
+  speed unless you choose another limit (`fast_forward_cap`: 2, 3, 4, 6, 8 or `none`). The sound is off while you hold it.
+  It does nothing in a pause, in a movie or while you type.
+- **`Pause`** (the Pause/Break key, `pace_key_pause`) pauses the game and keeps the picture on the screen, with the word
+  PAUSED. Press it again to go on. While the game is paused, `Period` (`pace_key_step`) moves it forward one frame, and
+  keeps going while you hold it. On a laptop with no Pause key, set another one with `pace_key_pause` in `mh2.ini`.
+
+**The camera on the right stick.** In the original, the D-pad turns the camera: left and right turn it, up and down move
+it between four heights, and L1 swings it behind your hunter. **Camera on the right stick** (`camera_stick`) lets a
+gamepad's stick do the same. It is on the Camera settings page: Game, then Cameras, then Camera settings.
+
+The game already attacks with the right stick, so you choose when the stick is the camera:
+
+- `hold` is for hunting. Hold L3 (the left stick's click) and push the right stick to turn the camera. Let go, and a flick
+  of the stick is an attack again. If you let go of L3 with the stick still pushed, the game waits until the stick is back
+  in the middle, so you don't attack by accident.
+- `on` makes the stick the camera all the time, for when you aren't fighting.
+
+**Modern camera** (`camera_modern = on`) lets the stick turn the camera freely in any direction, not in the D-pad's
+steps. It works with `hold` or `on`, and a save state made with it needs it on. You can also flip the camera's direction
+(`camera_stick_invert`: `x`, `y`, `xy` or `none`) and set how fast it turns (`camera_stick_speed`: 25, 50, 75 or 100, where
+100 is as fast as the D-pad). Two more settings are in `mh2.ini` only: `camera_stick_button` is the button to hold instead of
+L3, and `camera_stick_which` is the stick, `right` or `left`. The camera moves in hunts and in the dojo. In the village it
+stays as it is, because the D-pad doesn't turn it there either.
 
 **Frontier controls.** A second way to play, with the attacks on the face buttons and the camera on the right stick, the way
 Monster Hunter Frontier lays out the pad. The Game page's **Frontier controls** row turns it on or off; it starts off. With it
-off, the controls are the game's own, and your saves and your games are the same as before. With it on, the right stick turns the
-camera (the Modern camera is on too, and its speed and inversion stay on the Camera settings page), and the buttons of the game's
-11 weapon types change as follows. A move the game does not have for a button is not made up: the button does nothing.
+off, the controls are the game's own. With it on, the right stick turns the camera (the Modern camera is on too, and you can
+still set its speed and direction on the Camera settings page), and the buttons of the game's 11 weapon types change as shown
+here. If a weapon has no move for a button, the button does nothing.
 
 | Button | In the field |
 |---|---|
-| Triangle | the weapon's main attack (the one the right stick pushed up makes in the original); with the weapon away it draws the weapon with that attack |
-| Circle | the weapon's second attack when the weapon is drawn; with the weapon away, as in the original (gather, talk, carve) |
+| Triangle | the weapon's main attack (the right stick pushed up in the original); with the weapon away, draws it with that attack |
+| Circle | the weapon's second attack; with the weapon away, as in the original (gather, talk, carve) |
 | Triangle and Circle together | the weapon's third attack |
 | Select | the move the original has on R3, for the types that have one |
 | Square | puts the weapon away, for every weapon type; with the weapon away, uses the selected item, as in the original |
-| R1 | the run when the weapon is away (the original's R2); with the weapon drawn, the weapon's own R1 move, as in the original (the sword and shield guards) |
+| R1 | runs when the weapon is away (the original's R2); with the weapon drawn, the weapon's own R1 move, as in the original (the sword and shield guards) |
 | Square while guarding | the sword and shield: uses the selected item; the guard comes back if you are still holding R1 |
 | R2 | as in the original: runs when the weapon is away, and puts the weapon away while you move with it drawn |
 | L2 | the chat (the original's Triangle) |
@@ -399,101 +420,91 @@ camera (the Modern camera is on too, and its speed and inversion stay on the Cam
 | R3 | the map's zoom (the original's Select) |
 | Cross, the D-pad, the left stick | as in the original |
 
-The great sword's overhead slash comes when you let go of Triangle, and holding Triangle for a moment charges it. The hunting
-horn's notes in a play stance are Triangle, Circle, both together and Square. In the village, in menus and while you talk, the
+The great sword's overhead slash comes when you let go of Triangle, and holding Triangle for a moment charges it. While the
+hunting horn plays, its notes are Triangle, Circle, both together and Square. In the village, in menus and while you talk, the
 buttons are the original's, except that R1 runs in the village; there Triangle is still the chat.
 
-**The free camera and photo mode.** Press `F9` in the village or in a hunt, and the camera is yours. It starts
-where the game's camera is, and the game goes on. The keys:
+**The free camera and photo mode.** Press `F9` in the village or in a hunt, and the camera is yours. It starts where the
+game's camera is, and the game goes on around it.
 
-- `W A S D` move, and `Q E` go down and up.
-- The mouse looks, and the wheel changes the speed. `Shift` is faster and `Ctrl` is slower.
-- `Z X` change the field of view, and `R` goes back onto the game's camera.
+- `W A S D` fly, and `Q E` go down and up.
+- The mouse looks around, and its wheel changes the speed. `Shift` is faster and `Ctrl` is slower.
+- `Z X` zoom, and `R` goes back to the game's view.
 - `Tab` gives the controller back to the game (and takes it again).
-- `Space` pauses the game while the camera still flies, and `.` runs one frame while paused.
+- `Space` freezes the game while the camera still flies, and `.` moves it forward one frame.
 - `P` takes a photo, and `Escape` or `F9` leaves.
 
-With a gamepad, the left stick moves, the right stick looks, L2 and R2 go down and up, and L1 and R1 change the
-speed. Pressing both sticks in together (L3 and R3) turns the free camera on and off only if you set
-`freecam_pad_toggle = on`. By default it is off, and the game gets your gamepad as it is. With it on, the game never
-sees the two sticks pressed together, and a stick press reaches it a moment (60 ms) late, in case the other stick
-joins.
+With a gamepad, the left stick flies, the right stick looks around, L2 and R2 go down and up, and L1 and R1 change the
+speed. If you want to turn the free camera on from the gamepad too, set `freecam_pad_toggle = on` and press both sticks in
+together (L3 and R3). The game then feels a press of just one stick a tiny moment late (60 ms).
 
-By default the game receives a controller with nothing pressed while you control the free camera
-(`freecam_game_input = neutral`; `pad` leaves the gamepad to the game). The speed is `freecam_speed` game units per
-second (400). Most keys have a setting named `freecam_key_...` (`mh2 --help` lists them; the Game page's Cameras page
-shows the main ones and says where the rest are). `Escape`, `Shift`, `Ctrl`, the mouse and the wheel are fixed. A
-photo is a PNG written to the `pictures` folder as `MH2-YYYYMMDD-HHMMSS.png`, at the size you play at. Hiding the
-HUD with `H` does nothing yet.
+While you fly, the game gets no button presses. Set `freecam_game_input = pad` to keep playing with your gamepad while the
+keyboard and mouse fly the camera. `freecam_speed` is how fast it flies (normally 400). Most of the keys can be changed in
+`mh2.ini` (`freecam_key_...`; `mh2 --help` lists them). Your photos are PNG files in the `pictures` folder, at the size
+you play at, named by date and time (`MH2-YYYYMMDD-HHMMSS.png`). Hiding the HUD with `H` does nothing yet.
 
-The free camera changes what is drawn and, by default, the controller the game sees while you fly. The game goes on as
-it would otherwise. (A pause that starts during a disc load can change the game's timing a little afterwards, for
-example the quest clock by a fraction of a second.) It works where the world is drawn from one camera, the village and
-hunts. In menus the game gets its controller back by itself. What the game builds around its own camera (the haze and
-dust of an area, and transparent things more than 1,600 units behind its camera) stays where the game's camera is and
-cannot be shown from elsewhere.
+It works in the village and in hunts; in menus the game gets its controller back by itself. Flying around doesn't change
+your game, though a pause during a loading screen can shift the quest clock by a fraction of a second. Some things are only
+there for the game's own camera, such as an area's haze and dust, so you may see them end if you fly far away.
 
 ## 7. Where things are
 
 **The user data folder** is `%APPDATA%\mh2-decomp\mh2` on Windows (paste it into Explorer's address bar) and
-`~/.local/share/mh2-decomp/mh2` on Linux. It holds:
+`~/.local/share/mh2-decomp/mh2` on Linux. The launcher's **Folders and logs** page opens it. It holds:
 
-- the memory cards (`cards`), the save states, the textures and the photos (`pictures`);
-- the log of the session (`mh2.log`; the last five are kept as `mh2.1.log` and so on);
-- the optional `mh2.ini`;
-- the game archive (`mh2-disc.arc`, 2.7 GB) and the movie table (`mh2-movies.txt`) that the launcher makes, unless you
-  set `archive = FILE`;
+- your memory cards (`cards`), save states, textures and photos (`pictures`);
+- your settings (`mh2.ini`);
+- the log of the session (`mh2.log`), and the five before it (`mh2.1.log` and so on);
+- the game archive (`mh2-disc.arc`, 2.7 GB) and the movie table (`mh2-movies.txt`), unless you set `archive = FILE`;
 - in a release, the built game (`core`);
 - on Windows, a crash dump if the program crashes.
 
-The launcher's **Folders and logs** page opens it. The log and the dumps stay on your PC: nothing is sent anywhere.
-(The folder keeps the name of the project's first form, so that cards made by earlier versions are found.)
+It all stays on your PC: nothing is sent anywhere. (The folder keeps the project's first name, so that cards from earlier
+versions are found.)
 
-**Disk.** The game archive is 2.7 GB, a save state is 6 to 16 MB a slot, a memory card is 8 MB, and a texture dump is
-about 100 KB per texture and stops at 20,000 files per session.
+A save state takes 6 to 16 MB a slot, a memory card 8 MB, and a saved texture about 100 KB (at most 20,000 of them in a
+session).
 
 ## 8. When something goes wrong
 
-1. **Read the log.** The launcher's Folders and logs page shows the last log, and `mh2.log` is in the user data
-   folder. It says what OpenMH2 started with (the settings, the graphics card, the game archive) and why it stopped.
-2. **The launcher says the game archive is missing, or not valid for this version.** Use the Game archive page, then
-   **Make the archive from a disc image** or **from a folder**. If it names a file as not matching, your copy is
-   another version or is damaged: only the NTSC-J v1.04 disc works. If there is not enough free space, it says how much
-   it needs and how much is free. If it says the movie table is missing, see item 5.
+1. **Read the log.** The launcher's Folders and logs page shows the last one, and `mh2.log` is in the user data folder.
+   It says what OpenMH2 started with (the settings, the graphics card, the game archive) and why it stopped.
+2. **The launcher says the game archive is missing, or not valid for this version.** Open the Game archive page and use
+   **Make the archive from a disc image** or **from a folder**. If it names a file that doesn't match, your copy is
+   another version or is damaged: only the NTSC-J v1.04 disc works. If it says the movie table is missing, see item 5.
 3. **"The game is not built yet", or the build fails** (releases). Choose **Build the game** on the Home page. If it
-   fails, use **Try again** or **Open the logs folder**. The usual causes are too little free disk space (it needs
-   about 2.5 GB while it runs) and a virus scanner that blocks the programs in the `kit` folder. Allow the folder and
-   try again.
-4. **"mh2-core could not be started".** `mh2-core` is not next to `mh2` or in the build tree. In a release, build the
-   game from the launcher. From a source build, build the core (section 2) and put `mh2-core` next to `mh2`.
+   fails, use **Try again** or **Open the logs folder**. The usual reasons are a full disk (it needs about 2.5 GB while it
+   runs) and a virus scanner that blocks the programs in the `kit` folder. Allow the folder and try again.
+4. **"mh2-core could not be started".** The game itself, `mh2-core`, isn't where `mh2` looks for it. In a release, build
+   the game from the launcher. From a source build, build the core (section 2) and put `mh2-core` next to `mh2`.
    (`--core PATH` names it elsewhere, but it makes the run an automated one: no launcher, and it stops unless you
    also name a cards folder, as in `--core PATH --set cards=FOLDER`.)
-5. **The movies do not play, or the movie table is missing.** `mh2movie` and FFmpeg's libraries must be next to
-   `mh2`. Then use **Make the movie table** on the Game archive page.
-6. **A black window, or the graphics ask too much.** Lower `ssaa`, turn `hires` off, and update your graphics driver
-   (Vulkan 1.2 is needed). If the card cannot make the samples you asked for, the log says it tried again with one.
-   If the graphics cannot start at all, the log says "running without graphics". On a PC with no working graphics
-   driver but a software Vulkan device (Mesa's lavapipe, for instance), the environment variable
-   `MH2GS_ALLOW_CPU_DEVICE` (set to any value) lets OpenMH2 use it. It is slow, but the image shows.
-7. **No sound, or the sound stutters.** Check that `mute` is off and that no other program is using your sound
-   output device. The log says "no sound device" when the sound device could not be opened, and it counts the sound's
-   underruns at the end of a session. (`mh2` does not start at all without SDL3's library next to it.)
-8. **A save state is refused.** The line on the screen gives the reason (another version or another setting). Put the
-   setting back, or make a new save state.
-9. **A translation pack is refused.** The Content page's **This pack** says "the game refuses it", and the line at the
+5. **The movies don't play, or the movie table is missing.** `mh2movie` and FFmpeg's libraries must be next to `mh2`, as
+   they were in the download. Then use **Make the movie table** on the Game archive page.
+6. **A black window, or the game runs slowly.** Turn anti-aliasing down and high resolution off, and update your graphics
+   driver (it needs Vulkan 1.2). If the graphics can't start at all, the log says "running without graphics". On a PC with
+   no working graphics driver but a software Vulkan device (Mesa's lavapipe, for instance), the environment variable
+   `MH2GS_ALLOW_CPU_DEVICE` (set to any value) lets OpenMH2 use it. It is slow, but you get a picture.
+7. **No sound, or the sound stutters.** Check that **Mute** is off and that no other program is holding on to your sound
+   device. If OpenMH2 couldn't open it, the log says "no sound device". At the end of a session the log also counts how
+   often the sound ran dry.
+8. **The gamepad does nothing.** Open the launcher's Controller page: it names the gamepad that plays. If it says "none
+   found", see "Your gamepad and the menus" in section 5.
+9. **A save state won't load.** The line on the screen says why: another version, or another setting. Put the setting
+   back, or make a new save state.
+10. **A translation pack is refused.** The Content page's **This pack** says "the game refuses it", and the line at the
    bottom says why: a `pack.ini` that is not well-formed, a character map that is not there, a line of `text.tsv`
    (it names the line), or a file that cannot be read. Fix the file, or choose another pack, or **Off**. The author's
    tool `textpack.py check PACK` says every fault at once ([the translation pack guide](translation-packs.md), section 3.4).
-10. **The launcher or a setting does nothing.** A setting given on the command line wins over the file for that
-   start. Check `mh2 --help` for the option, and check that the line in `mh2.ini` has no typo (the log names the
-   lines it did not use).
-11. **Starting over.** Copy your memory cards (the `cards` folder) and `mh2.ini` somewhere safe first. Then move the
-    user data folder aside. The next start is a first start, and the launcher makes the game archive again from the
-    disc. To save the 2.7 GB, keep `mh2-disc.arc` and `mh2-movies.txt` in place.
+11. **A setting does nothing.** If you gave it on the command line too, that one wins. Otherwise look for a typo in
+    `mh2.ini`: the log names the lines OpenMH2 didn't understand.
+12. **Starting over.** Copy your memory cards (the `cards` folder) and `mh2.ini` somewhere safe first. Then move the
+    user data folder away. The next start is a first start, and the launcher makes the game archive again from your
+    disc. To save yourself that step, leave `mh2-disc.arc` and `mh2-movies.txt` where they are.
 
-**Reporting a problem.** Open an issue with: what you did and what you expected; your system, graphics card and
-driver; the `mh2.log` of the session (it holds paths on your PC, so read it before you post); and your settings
-(`mh2.ini`). Never attach the game archive, `mh2-core`, a memory card, a save state or a texture dump.
+**Reporting a problem.** Open an issue and tell us what you did and what you expected, and which system, graphics card and
+driver you have. Add the `mh2.log` of that session (it holds folder names from your PC, so read it before you post it) and
+your `mh2.ini`. Never attach the game archive, `mh2-core`, a memory card, a save state or saved textures.
 
 ## 9. Licences and credits
 

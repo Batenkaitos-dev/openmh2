@@ -145,7 +145,25 @@ static struct {
 #else
     int rd, wr;
 #endif
+    volatile int closing;         /* play_log_close has begun: the reader's end is the pipe's end */
+    volatile int ended_early;     /* the reader stopped before that (set by the reader) */
+    volatile long end_n;          /* what the reader's last read said: 0 the end of the pipe, below 0 an error */
+    volatile int end_errno;
 } lg;   /* orig_out and orig_err set before use */
+
+/* The bytes of one read: to the old standard error and to the log file. */
+static void log_put(const char *buf, size_t n)
+{
+#ifdef _WIN32
+    if (lg.orig_err >= 0)
+        _write(lg.orig_err, buf, (unsigned int)n);
+#else
+    if (lg.orig_err >= 0 && write(lg.orig_err, buf, n) < 0)
+        lg.orig_err = -1;
+#endif
+    fwrite(buf, 1, n, lg.file);
+    fflush(lg.file);
+}
 
 static int SDLCALL log_reader(void *unused)
 {
@@ -154,24 +172,70 @@ static int SDLCALL log_reader(void *unused)
     for (;;) {
 #ifdef _WIN32
         DWORD n = 0;
-        if (!ReadFile(lg.rd, buf, sizeof(buf), &n, NULL) || !n)
+        if (!ReadFile(lg.rd, buf, sizeof(buf), &n, NULL) || !n) {
+            lg.end_n = n ? -1 : 0;
+            lg.end_errno = (int)GetLastError();
             break;
-        if (lg.orig_err >= 0)
-            _write(lg.orig_err, buf, (unsigned int)n);
+        }
 #else
+        ssize_t n = read(lg.rd, buf, sizeof(buf));
+        if (n < 0 && errno == EINTR)
+            continue;
+        if (n <= 0) {
+            lg.end_n = (long)n;
+            lg.end_errno = n < 0 ? errno : 0;
+            break;
+        }
+#endif
+        log_put(buf, (size_t)n);
+    }
+    lg.ended_early = !lg.closing;
+    return 0;
+}
+
+/* After the reader has ended: what is still in the pipe (the bytes it did not read) goes to both sinks, the first line saying why the reader
+ * stopped when it did so before the close. The write end is closed by now, so what is left is read until the pipe says there is no more. */
+static void log_drain(void)
+{
+    static char buf[16384];
+    char note[200];
+    int n_note = 0;
+    size_t got = 0;
+    if (lg.ended_early) {
+        n_note = snprintf(note, sizeof(note), "log: the reader stopped early (read gave %ld, errno %d); the rest of the pipe follows\n", lg.end_n, lg.end_errno);
+        if (n_note > 0 && (size_t)n_note >= sizeof(note))
+            n_note = (int)sizeof(note) - 1;
+    }
+#ifdef _WIN32
+    for (;;) {
+        DWORD avail = 0, n = 0;
+        if (!PeekNamedPipe(lg.rd, NULL, 0, NULL, &avail, NULL) || !avail)
+            break;
+        if (!ReadFile(lg.rd, buf, avail < sizeof(buf) ? avail : (DWORD)sizeof(buf), &n, NULL) || !n)
+            break;
+        if (!got && n_note > 0)
+            log_put(note, (size_t)n_note);
+        got += n;
+        log_put(buf, n);
+    }
+#else
+    fcntl(lg.rd, F_SETFL, fcntl(lg.rd, F_GETFL) | O_NONBLOCK);
+    for (;;) {
         ssize_t n = read(lg.rd, buf, sizeof(buf));
         if (n < 0 && errno == EINTR)
             continue;
         if (n <= 0)
             break;
-        if (lg.orig_err >= 0 && write(lg.orig_err, buf, (size_t)n) < 0)
-            lg.orig_err = -1;
-#endif
-        fwrite(buf, 1, (size_t)n, lg.file);
-        fflush(lg.file);
+        if (!got && n_note > 0)
+            log_put(note, (size_t)n_note);
+        got += (size_t)n;
+        log_put(buf, (size_t)n);
     }
-    return 0;
+#endif
+    if (!got && n_note > 0)
+        log_put(note, (size_t)n_note);   /* (stopped early, nothing left: the line says so) */
 }
+
 
 int play_log_open(const char *path)
 {
@@ -255,6 +319,7 @@ void play_log_close(void)
         return;
     fflush(stdout);
     fflush(stderr);
+    lg.closing = 1;
 #ifdef _WIN32
     if (lg.orig_out >= 0)
         _dup2(lg.orig_out, 1);
@@ -271,6 +336,7 @@ void play_log_close(void)
     if (lg.thread)
         SDL_WaitThread(lg.thread, NULL);   /* until every writer has closed the pipe */
     lg.thread = NULL;
+    log_drain();   /* what the reader left in the pipe, if it stopped before the end */
     fclose(lg.file);
     lg.file = NULL;
 }

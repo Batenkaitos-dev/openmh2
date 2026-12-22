@@ -214,15 +214,54 @@ static void open_first_gamepad(void)
     int n = 0;
     SDL_JoystickID *ids = SDL_GetGamepads(&n);
     if (ids && n > 0) {
-        in.gamepad = SDL_OpenGamepad(ids[0]);
+        int pick = 0;   /* the setting gamepad: first, or a name (the first gamepad is used if none has it) */
+        if (g_cfg.gamepad && strcmp(g_cfg.gamepad, "first")) {
+            pick = -1;
+            for (int i = 0; i < n && pick < 0; i++) {
+                const char *nm = SDL_GetGamepadNameForID(ids[i]);
+                if (nm && !strcmp(nm, g_cfg.gamepad))
+                    pick = i;
+            }
+            if (pick < 0) {
+                host_log("gamepad %s not found; using the first one", g_cfg.gamepad);
+                pick = 0;
+            }
+        }
+        in.gamepad = SDL_OpenGamepad(ids[pick]);
         if (in.gamepad)
             host_log("gamepad: %s", SDL_GetGamepadName(in.gamepad));
     }
     SDL_free(ids);
 }
 
+/* The player's list of gamepads SDL does not know: the file gamecontrollerdb.txt in the user data folder (nothing is shipped), read by SDL's own
+ * reader. No file: nothing is read and nothing changes. The count of mappings added, or -1 for no file. */
+static int load_mappings(const char *dir)
+{
+    char path[1200];
+    if (!dir || snprintf(path, sizeof(path), "%sgamecontrollerdb.txt", dir) >= (int)sizeof(path) || !SDL_GetPathInfo(path, NULL))
+        return -1;
+    int n = SDL_AddGamepadMappingsFromFile(path);
+    if (n < 0)
+        host_log("gamecontrollerdb.txt: %s", SDL_GetError());
+    else
+        host_log("gamecontrollerdb.txt: %d mappings added", n);
+    return n;
+}
+
+/* Read once, before the first gamepad is opened (the launcher's or the game's). */
+void input_load_mappings(void)
+{
+    static int done;
+    if (done)
+        return;
+    done = 1;
+    load_mappings(play_data_dir());
+}
+
 void input_init(void)
 {
+    input_load_mappings();
     open_first_gamepad();
 }
 
@@ -234,6 +273,15 @@ SDL_Gamepad *input_gamepad(void)
 void input_event(const SDL_Event *e)
 {
     if (e->type == SDL_EVENT_GAMEPAD_ADDED) {
+        if (in.gamepad && g_cfg.gamepad && strcmp(g_cfg.gamepad, "first")) {   /* the named gamepad arrives while another plays: it takes over */
+            const char *nm = SDL_GetGamepadNameForID(e->gdevice.which);
+            const char *cur = SDL_GetGamepadName(in.gamepad);
+            if (nm && !strcmp(nm, g_cfg.gamepad) && (!cur || strcmp(cur, g_cfg.gamepad))) {
+                host_log("gamepad: %s plugged in; it plays now", nm);
+                SDL_CloseGamepad(in.gamepad);
+                in.gamepad = NULL;
+            }
+        }
         open_first_gamepad();
     } else if (e->type == SDL_EVENT_GAMEPAD_REMOVED && in.gamepad && SDL_GetGamepadID(in.gamepad) == e->gdevice.which) {
         SDL_CloseGamepad(in.gamepad);
@@ -284,6 +332,20 @@ static void read_pad(Mh2IpcPad *out, const bool *k)
             } else if (p >= 0 && SDL_GetGamepadButton(in.gamepad, (SDL_GamepadButton)p)) {
                 out->buttons |= k_bind[i].bit;
             }
+        }
+        /* a gamepad whose mapping names no D-pad button: the joystick's first hat is its D-pad (the pressures are set below, as for a button) */
+        if (!SDL_GamepadHasButton(in.gamepad, SDL_GAMEPAD_BUTTON_DPAD_UP) && !SDL_GamepadHasButton(in.gamepad, SDL_GAMEPAD_BUTTON_DPAD_DOWN) &&
+            !SDL_GamepadHasButton(in.gamepad, SDL_GAMEPAD_BUTTON_DPAD_LEFT) && !SDL_GamepadHasButton(in.gamepad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT)) {
+            SDL_Joystick *joy = SDL_GetGamepadJoystick(in.gamepad);
+            Uint8 hat = joy && SDL_GetNumJoystickHats(joy) > 0 ? SDL_GetJoystickHat(joy, 0) : SDL_HAT_CENTERED;
+            if (hat & SDL_HAT_UP)
+                out->buttons |= PAD_UP;
+            if (hat & SDL_HAT_DOWN)
+                out->buttons |= PAD_DOWN;
+            if (hat & SDL_HAT_LEFT)
+                out->buttons |= PAD_LEFT;
+            if (hat & SDL_HAT_RIGHT)
+                out->buttons |= PAD_RIGHT;
         }
         Sint16 ax[4] = {SDL_GetGamepadAxis(in.gamepad, SDL_GAMEPAD_AXIS_RIGHTX),
                         SDL_GetGamepadAxis(in.gamepad, SDL_GAMEPAD_AXIS_RIGHTY),

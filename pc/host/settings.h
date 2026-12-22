@@ -40,7 +40,7 @@ enum {
     AP_FPS60,     /* fps60 = on: 60, unless fps or the command line says */
 };
 /* The pages of the launcher; PAGE_NONE: not on a page of its own (kept in the file, or development only). */
-enum { PAGE_NONE, PAGE_HOME, PAGE_PICTURE, PAGE_GAME, PAGE_CARDS, PAGE_DISC, PAGE_CONTENT, PAGE_DEV };
+enum { PAGE_NONE, PAGE_HOME, PAGE_PICTURE, PAGE_GAME, PAGE_CARDS, PAGE_DISC, PAGE_CONTENT, PAGE_DEV, PAGE_CONTROLLER };
 /* What changing it changes: the renderer's picture only; what the game computes; or where the game starts. */
 enum { FX_RENDERER, FX_COMPUTED, FX_START };
 /* How the command line's option writes HostConfig, and the effective value reads from it. */

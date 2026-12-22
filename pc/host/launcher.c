@@ -26,11 +26,12 @@
 #endif
 
 enum { PG_HOME, PG_PICTURE, PG_GAME, PG_KEYS, PG_FOLDERS, PG_LOG, PG_DISC, PG_MAKING, PG_CARDS, PG_NEWCARD, PG_FIRST1,
-       PG_FIRST3, PG_FCKEYS, PG_CONTENT, PG_PZKEYS, PG_BUILDING, PG_CAMSTICK, NPAGES };
+       PG_FIRST3, PG_FCKEYS, PG_CONTENT, PG_PZKEYS, PG_BUILDING, PG_CAMSTICK, PG_CONTROLLER, NPAGES };
 enum { A_INFO, A_SET, A_GO, A_PLAY, A_QUIT, A_BACK, A_DEFAULTS, A_OPEN_DATA, A_OPEN_LOGS, A_SHOWLOG,
        A_PICK_ISO, A_PICK_DIR, A_CHOOSE_ARC, A_MAKE_TABLE, A_USE_SOURCE, A_CANCEL_MAKE, A_MAKE_DONE,
        A_CARDPORT, A_NEWCARD, A_IMPORT, A_OPEN_CARDS, A_NC_NAME, A_NC_PORT, A_NC_MAKE, A_FIRST_NEW, A_LATER, A_OPEN_PACKS, A_PACK, A_TEXTPACK, A_OPEN_TPACKS, A_BUILD, A_CANCEL_BUILD, A_BUILD_DONE,
-       A_FR_SRC, A_FR_QUESTS, A_FR_QDIR, A_FR_CLEAR, A_FR_MAKE };
+       A_FR_SRC, A_FR_QUESTS, A_FR_QDIR, A_FR_CLEAR, A_FR_MAKE,
+       A_GAMEPAD /* the Controller page's device row: first, or a connected gamepad (gp_step) */ };
 enum { D_NONE, D_SAVE, D_FAIL, D_OPENFAIL, D_MAKEFAIL, D_PACK, D_BUILDFAIL };
 enum { ARC_MISSING, ARC_READY, ARC_BAD, ARC_NOTABLE };
 
@@ -194,8 +195,13 @@ static void add_defaults(Page *p)
 {
     int off = 0;
     for (int i = 0; i < p->n; i++)
-        if (p->row[i].act == A_SET && !settings_is_default(p->row[i].arg))
+        if (p->row[i].act == A_SET && !settings_is_default(p->row[i].arg)) {
             off = 1;
+            p->ui[i].flags |= UR_CHANGED;   /* (the row's mark and the Defaults row stand on the same two tests) */
+        } else if (p->row[i].act == A_GAMEPAD && *settings_text(p->row[i].arg) && strcmp(settings_text(p->row[i].arg), "first")) {
+            off = 1;   /* (the device row: empty or first is the default) */
+            p->ui[i].flags |= UR_CHANGED;
+        }
     if (off)
         add(p, TX(T_DEFAULTS), NULL, UR_GREEN, A_DEFAULTS, 0, TX(T_DEFAULTS_H));
 }
@@ -601,21 +607,21 @@ static void packs_summary(char *out, size_t cap)
         snprintf(out + strlen(out), cap - strlen(out), ", %s", TX(L.tp.status > 0 ? T_CONTENT_SUM_TP : T_CONTENT_SUM_TPBAD));
 }
 
-/* A pack's row: "[x] Name" and, at the right, its author and its files. */
+/* A pack's row: a tick box (ticked when the pack is on), its name and, at the right, its author and its files. */
 static void add_pack(Page *p, int i)
 {
     char lab[PACK_NAME_MAX + 8], val[160], files[40], num[24], by[96];
     const PackInfo *pi = &L.pk[i].info;
-    snprintf(lab, sizeof(lab), "[%c] %s", pi->on || !L.pk[i].keyok ? 'x' : ' ', pi->name);
-    unsigned fl = 0;
+    snprintf(lab, sizeof(lab), "%s", pi->name);
+    unsigned fl = UR_TICK | (pi->on || !L.pk[i].keyok ? UR_ON : 0);
     const char *help = TX(T_PACK_H);
     if (!pi->present) {
         snprintf(val, sizeof(val), "%s", TX(T_PACK_MISSING));
-        fl = UR_WARN;
+        fl |= UR_WARN;
         help = TX(T_PACK_MISSING_H);
     } else if (!L.pk[i].keyok) {
         snprintf(val, sizeof(val), "%s", TX(T_PACK_NOKEY));
-        fl = UR_DIM;
+        fl |= UR_DIM;
         help = TX(T_PACK_NOKEY_H);
     } else {
         if (L.pk[i].files == 1) {
@@ -645,7 +651,7 @@ static void add_pack(Page *p, int i)
         }
         snprintf(val, sizeof(val), "%s%s%s", by, by[0] ? ", " : "", files);
         if (!pi->on)
-            fl = UR_DIM;
+            fl |= UR_DIM;
     }
     add(p, lab, val, fl, A_PACK, i, help);
 }
@@ -800,6 +806,175 @@ static void tp_rows(Page *p)
 
 
 
+/* ---------------------------------------------------------------- the Controller page: the gamepads it lists and names */
+
+#define GP_MAX 8
+typedef struct GpList {
+    int n;
+    SDL_JoystickID id[GP_MAX];
+    char name[GP_MAX][128];
+} GpList;
+typedef struct GpChoices {
+    int n;
+    char v[GP_MAX + 2][128];   /* first, each connected name once, and the file's name when it is not connected */
+} GpChoices;
+
+/* The connected gamepads in SDL's order. A scripted run lists the script's own virtual pads alone (development builds), so that the
+ * machine's own gamepads never reach a case's pictures. */
+static void gp_list(GpList *g)
+{
+    int n = 0;
+    SDL_JoystickID *ids = SDL_GetGamepads(&n);
+    g->n = 0;
+    for (int i = 0; ids && i < n && g->n < GP_MAX; i++) {
+        const char *nm = SDL_GetGamepadNameForID(ids[i]);
+        g->id[g->n] = ids[i];
+        snprintf(g->name[g->n], sizeof(g->name[0]), "%s", nm && *nm ? nm : TX(T_GAMEPAD));
+        g->n++;
+    }
+    SDL_free(ids);
+}
+
+/* The setting's value: first, or a name. */
+static const char *gp_cur(int idx)
+{
+    const char *c = settings_text(idx);
+    return c && *c ? c : "first";
+}
+
+/* The gamepad that plays, by input.c's rule: the one the setting names when it is connected, else the first one (-1: none). */
+static int gp_playing(const GpList *g, const char *cur)
+{
+    if (!g->n)
+        return -1;
+    if (strcmp(cur, "first"))
+        for (int i = 0; i < g->n; i++)
+            if (!strcmp(g->name[i], cur))
+                return i;
+    return 0;
+}
+
+/* The Game page's summary of the Controller row: the name of the gamepad that plays, or "none found". */
+static void gp_summary(char *out, size_t cap)
+{
+    GpList g;
+    gp_list(&g);
+    int at = gp_playing(&g, gp_cur(settings_find("gamepad")));
+    snprintf(out, cap, "%s", at < 0 ? TX(T_GP_NONE) : g.name[at]);
+}
+
+static void gp_choices(const GpList *g, const char *cur, GpChoices *c)
+{
+    c->n = 0;
+    snprintf(c->v[c->n++], sizeof(c->v[0]), "first");
+    for (int i = 0; i < g->n; i++) {
+        int dup = 0;
+        for (int j = 1; j < c->n; j++)
+            if (!strcmp(c->v[j], g->name[i]))
+                dup = 1;
+        if (!dup)
+            snprintf(c->v[c->n++], sizeof(c->v[0]), "%s", g->name[i]);
+    }
+    int have = 0;
+    for (int j = 0; j < c->n; j++)
+        if (!strcmp(c->v[j], cur))
+            have = 1;
+    if (!have)
+        snprintf(c->v[c->n++], sizeof(c->v[0]), "%s", cur);
+}
+
+static int gp_pos(const GpChoices *c, const char *cur)
+{
+    for (int j = 0; j < c->n; j++)
+        if (!strcmp(c->v[j], cur))
+            return j;
+    return 0;
+}
+
+/* The device row's step: DIR 1 or -1. WRAP: confirm at the last choice goes round to the first. 1 when the value changed. */
+static int gp_step(int idx, int dir, int wrap)
+{
+    GpList g;
+    gp_list(&g);
+    const char *cur = gp_cur(idx);
+    GpChoices c;
+    gp_choices(&g, cur, &c);
+    int pos = gp_pos(&c, cur), to = pos + dir;
+    if (to < 0 || to >= c.n) {
+        if (!wrap)
+            return 0;
+        to = 0;
+    }
+    if (to == pos)
+        return 0;
+    settings_put(idx, c.v[to]);
+    return 1;
+}
+
+/* The device row's value: First found, a connected gamepad's name, or the file's name with "(not connected)". */
+static void gp_value(const GpList *g, const char *cur, char *out, size_t cap)
+{
+    if (!strcmp(cur, "first")) {
+        snprintf(out, cap, "%s", TX(T_GP_FIRST));
+        return;
+    }
+    for (int i = 0; i < g->n; i++)
+        if (!strcmp(g->name[i], cur)) {
+            snprintf(out, cap, "%s", cur);
+            return;
+        }
+    snprintf(out, cap, TX(T_GP_ABSENT), cur);
+}
+
+/* "Circle: the right button (B)": the game's button, where it is on the gamepad, and the letter the gamepad prints on it, when it prints one. */
+static void gp_button_text(char *out, size_t cap, const char *name, int button, int known, SDL_GamepadType type)
+{
+    if (button < 0) {
+        snprintf(out, cap, "%s: %s", name, TX(T_GP_NOBTN));
+        return;
+    }
+    const char *place;
+    switch (button) {
+    case SDL_GAMEPAD_BUTTON_SOUTH: place = TX(T_GP_SOUTH); break;
+    case SDL_GAMEPAD_BUTTON_EAST: place = TX(T_GP_EAST); break;
+    case SDL_GAMEPAD_BUTTON_WEST: place = TX(T_GP_WEST); break;
+    case SDL_GAMEPAD_BUTTON_NORTH: place = TX(T_GP_NORTH); break;
+    default: place = TX(T_GP_OTHER); break;
+    }
+    snprintf(out, cap, "%s: %s", name, place);
+    if (!known)
+        return;
+    const char *letter = NULL;
+    switch (SDL_GetGamepadButtonLabelForType(type, (SDL_GamepadButton)button)) {
+    case SDL_GAMEPAD_BUTTON_LABEL_A: letter = "A"; break;
+    case SDL_GAMEPAD_BUTTON_LABEL_B: letter = "B"; break;
+    case SDL_GAMEPAD_BUTTON_LABEL_X: letter = "X"; break;
+    case SDL_GAMEPAD_BUTTON_LABEL_Y: letter = "Y"; break;
+    default: break;
+    }
+    if (letter)
+        snprintf(out + strlen(out), cap - strlen(out), TX(T_GP_LETTER), letter);
+}
+
+/* The page's shown rows: what the game's buttons do (nothing to change here: the buttons are lines of mh2.ini). */
+static void gp_shown(Page *p, const GpList *g, const char *cur)
+{
+    char v[200];
+    int stick = !strcmp(settings_text(settings_find("menu_stick")), "on");
+    add(p, TX(T_PG_MENUS), stick ? TX(T_GP_DPAD_STICK) : TX(T_GP_DPAD), UR_DIM | UR_GAP, A_INFO, 0, TX(T_PG_MENUS_H));
+    int at = gp_playing(g, cur), confirm = 1, cancel = 0;
+    ui_pad_buttons(&confirm, &cancel);
+    SDL_GamepadType type = at >= 0 ? SDL_GetGamepadTypeForID(g->id[at]) : SDL_GAMEPAD_TYPE_UNKNOWN;
+    gp_button_text(v, sizeof(v), TX(T_GP_CIRCLE), confirm, at >= 0, type);
+    add(p, TX(T_PG_CONFIRM), v, UR_DIM, A_INFO, 0, TX(T_PG_CONFIRM_H));
+    gp_button_text(v, sizeof(v), TX(T_GP_CROSS), cancel, at >= 0, type);
+    add(p, TX(T_BACK), v, UR_DIM, A_INFO, 0, TX(T_PG_BACK_H));
+    const char *cs = settings_text(settings_find("camera_stick"));
+    add(p, TX(T_PG_CAMERA), !strcmp(cs, "on") ? TX(T_GP_CAM_RS) : !strcmp(cs, "hold") ? TX(T_GP_CAM_HOLD) : TX(T_GP_DPAD), UR_DIM, A_INFO, 0,
+        TX(T_PG_CAMERA_H));
+    add(p, TX(T_PG_BUTTONS), "mh2.ini", UR_DIM, A_INFO, 0, TX(T_BIND_H));
+}
+
 static void build(Page *p)
 {
     memset(p, 0, sizeof(*p));
@@ -849,6 +1024,8 @@ static void build(Page *p)
         add(p, TX(T_FREECAM), NULL, 0, A_GO, PG_FCKEYS, TX(T_FREECAM_H));
         add(p, TX(T_PZKEYS), NULL, 0, A_GO, PG_PZKEYS, TX(T_PZKEYS_H));
         add_setting(p, settings_find("frontier_controls"));
+        gp_summary(sum, sizeof(sum));
+        add(p, TX(T_CONTROLLER), sum, 0, A_GO, PG_CONTROLLER, TX(T_CONTROLLER_H));
         add_defaults(p);
         add(p, TX(T_BACK), NULL, UR_GAP, A_BACK, PG_HOME, TX(T_BACK_H));
         break;
@@ -869,7 +1046,7 @@ static void build(Page *p)
         add_setting(p, settings_find("freecam_key_photo"));
         add_setting(p, settings_find("freecam_key_hide"));
         add_setting(p, settings_find("freecam_pad_toggle"));
-        add(p, TX(T_CAMPAGE), NULL, 0, A_GO, PG_CAMSTICK, TX(T_NONE));
+        add(p, TX(T_CAMPAGE), NULL, 0, A_GO, PG_CAMSTICK, TX(T_CAMPAGE_H));
         add(p, TX(T_FCOTHER), "mh2.ini", UR_DIM, A_INFO, 0, TX(T_FCOTHER_H));
         add(p, TX(T_BACK), NULL, UR_GAP, A_BACK, PG_GAME, TX(T_BACK_H));
         break;
@@ -882,6 +1059,28 @@ static void build(Page *p)
         add_defaults(p);
         add(p, TX(T_BACK), NULL, UR_GAP, A_BACK, PG_FCKEYS, TX(T_BACK_H));
         break;
+    case PG_CONTROLLER: {
+        p->title = TX(T_HEAD_CONTROLLER);
+        GpList g;
+        gp_list(&g);
+        int gi = settings_find("gamepad");
+        const char *cur = gp_cur(gi);
+        if (!g.n && !strcmp(cur, "first")) {
+            add(p, TX(T_GAMEPAD), TX(T_GP_NONE), UR_DIM, A_INFO, gi, TX(T_GP_NONE_H));
+        } else {
+            GpChoices c;
+            gp_choices(&g, cur, &c);
+            int pos = gp_pos(&c, cur);
+            char v[200];
+            gp_value(&g, cur, v, sizeof(v));
+            add(p, TX(T_GAMEPAD), v, UR_ARROWS | (pos <= 0 ? UR_NOLEFT : 0) | (pos >= c.n - 1 ? UR_NORIGHT : 0), A_GAMEPAD, gi, TX(T_GAMEPAD_H));
+        }
+        add_setting(p, settings_find("menu_stick"));
+        gp_shown(p, &g, cur);
+        add_defaults(p);
+        add(p, TX(T_BACK), NULL, UR_GAP, A_BACK, PG_GAME, TX(T_BACK_H));
+        break;
+    }
     case PG_CONTENT: {
         p->title = TX(T_HEAD_CONTENT);
         add_setting(p, settings_find("texture_packs"));
@@ -1443,6 +1642,11 @@ static void step(const PRow *r, int dir)
         }
         return;
     }
+    if (r->act == A_GAMEPAD) {
+        if (gp_step(r->arg, dir, 0))
+            ui_bounce(dir);
+        return;
+    }
     if (r->act != A_SET)
         return;
     if (settings_step(r->arg, dir))
@@ -1460,6 +1664,10 @@ static void activate(Page *p, int sel)
             settings_default(r->arg);
             ui_bounce(-1);
         }
+        break;
+    case A_GAMEPAD:   /* confirm moves on to the next choice, and round to First found */
+        if (gp_step(r->arg, 1, 1))
+            ui_bounce(1);
         break;
     case A_TEXTPACK:   /* confirm moves on to the next choice, and round to Off */
         if (tp_count() > 1 && !settings_given(settings_find("text_pack"))) {
@@ -1486,7 +1694,7 @@ static void activate(Page *p, int sel)
         break;
     case A_DEFAULTS:
         for (int i = 0; i < p->n; i++)
-            if (p->row[i].act == A_SET)
+            if (p->row[i].act == A_SET || p->row[i].act == A_GAMEPAD)
                 settings_default(p->row[i].arg);
         break;
     case A_OPEN_DATA:
@@ -1910,36 +2118,36 @@ static void draw_making(void)
     }
     if (L.make_source[0]) {
         snprintf(a, sizeof(a), TX(T_MK_READING), shown(L.make_source));
-        ui_line(104, 0, a);
+        ui_line(UI_MK_READ_Y, 0, a);
     }
     float frac = 0;
     if (m->state == MK_DONE) {
-        ui_line(140, 0, TX(T_MK_DONE));
+        ui_line(UI_MK_STATUS_Y, 0, TX(T_MK_DONE));
         char sz[40];
         make_size_text(m->total ? m->total : L.arc.size, sz, sizeof(sz));
         snprintf(a, sizeof(a), TX(T_MK_DONE_V), sz, m->nfiles);
-        ui_line(170, 1, a);
+        ui_line(UI_MK_DONE_V_Y, 1, a);
         frac = 1;
     } else if (m->stage == MKS_FILES && m->file > 0) {
         snprintf(a, sizeof(a), TX(T_MK_FILE_OF), m->file, m->nfiles, m->name);
-        ui_line(140, 0, a);
+        ui_line(UI_MK_STATUS_Y, 0, a);
         frac = m->total ? (float)((double)m->done / (double)m->total) : 0;
     } else if (m->stage == MKS_MOVIES && m->movie > 0) {
         snprintf(a, sizeof(a), TX(T_MK_MOVIE_OF), m->movie, m->nmovies);
-        ui_line(140, 0, a);
+        ui_line(UI_MK_STATUS_Y, 0, a);
         frac = m->nmovies ? (float)(m->movie - 1) / (float)m->nmovies : 0;
     } else {
-        ui_line(140, 0, TX(T_MK_STAGE_SIZE));
+        ui_line(UI_MK_STATUS_Y, 0, TX(T_MK_STAGE_SIZE));
     }
     int secs = (int)m->secs;
     if (L.script)
         snprintf(lab, sizeof(lab), "%d%%", (int)(frac * 100));
     else
         snprintf(lab, sizeof(lab), "%d%%  %d:%02d", (int)(frac * 100), secs / 60, secs % 60);
-    ui_bar(196, frac, lab);
+    ui_bar(UI_MK_BAR_Y, frac, lab);
     if (m->state != MK_DONE)
-        ui_line(236, 1, TX(m->stage == MKS_MOVIES ? T_MK_MOVIES_NOTE : T_MK_CHECKING));
-    ui_rows_top(280);
+        ui_line(UI_MK_NOTE_Y, 1, TX(m->stage == MKS_MOVIES ? T_MK_MOVIES_NOTE : T_MK_CHECKING));
+    ui_rows_top(UI_MK_ROWS_TOP);
 }
 
 /* The build's progress screen: the step it is in, the compiler's count, a bar, the time. */
@@ -1953,29 +2161,29 @@ static void draw_building(void)
     } else {
         ui_header(TX(T_BUILD));
     }
-    ui_para(84, TX(T_BD_INTRO));
+    ui_para(UI_BD_INTRO_Y, TX(T_BD_INTRO));
     float frac = 0;
     if (b->state == BD_DONE) {
-        ui_line(150, 0, TX(T_BD_DONE));
-        ui_line(180, 1, TX(T_BD_DONE_V));
+        ui_line(UI_BD_STATUS_Y, 0, TX(T_BD_DONE));
+        ui_line(UI_BD_DONE_V_Y, 1, TX(T_BD_DONE_V));
         frac = 1;
     } else if (b->step > 0) {
         snprintf(a, sizeof(a), TX(T_BD_STEP), b->step, b->nsteps, b->step_text);
-        ui_line(150, 0, a);
+        ui_line(UI_BD_STATUS_Y, 0, a);
         float inner = b->total > 0 ? (float)b->done / (float)b->total : 0;
         frac = ((float)(b->step - 1) + inner) / (float)(b->nsteps ? b->nsteps : 5);
     } else {
-        ui_line(150, 0, TX(T_BD_START));
+        ui_line(UI_BD_STATUS_Y, 0, TX(T_BD_START));
     }
     int secs = (int)b->secs;
     if (L.script)
         snprintf(lab, sizeof(lab), "%d%%", (int)(frac * 100));
     else
         snprintf(lab, sizeof(lab), "%d%%  %d:%02d", (int)(frac * 100), secs / 60, secs % 60);
-    ui_bar(206, frac, lab);
+    ui_bar(UI_BD_BAR_Y, frac, lab);
     if (b->state != BD_DONE)
-        ui_line(246, 1, TX(T_BD_NOTE));
-    ui_rows_top(290);
+        ui_line(UI_BD_NOTE_Y, 1, TX(T_BD_NOTE));
+    ui_rows_top(UI_BD_ROWS_TOP);
 }
 
 static void draw(uint64_t *hash, const char *png)
@@ -1986,6 +2194,7 @@ static void draw(uint64_t *hash, const char *png)
     if (sel >= p.n)
         sel = p.n - 1;
     ui_begin();
+    ui_brand(TX(T_TITLE));
     if (L.page == PG_LOG) {
         ui_header(TX(T_HEAD_LOG));
         ui_lines((const char *const *)L.log, L.nlog, L.log_first);
@@ -1999,8 +2208,8 @@ static void draw(uint64_t *hash, const char *png)
             char step[100];
             snprintf(step, sizeof(step), TX(T_FIRST_STEP), L.page == PG_FIRST1 ? 1 : L.steps, L.steps, TX(L.page == PG_FIRST1 ? T_FIRST_1 : T_FIRST_3));
             ui_header_sub(p.title, step);
-            ui_para(84, TX(L.page == PG_FIRST1 ? T_FIRST_1_H : T_FIRST_3_H));
-            ui_rows_top(172);
+            ui_para(UI_FIRST_INTRO_Y, TX(L.page == PG_FIRST1 ? T_FIRST_1_H : T_FIRST_3_H));
+            ui_rows_top(UI_FIRST_ROWS_TOP);
         } else if (L.page == PG_HOME) {
             const char *banner = banner_text();
             if (!banner)
@@ -2015,6 +2224,7 @@ static void draw(uint64_t *hash, const char *png)
         ui_rows(p.ui, p.n, sel);
         ui_help(p.row[sel].help);
     }
+    ui_pad_hint(TX(T_PAD_HINT));
     if (L.dialog) {
         const char *b3[3] = {TX(T_YES), TX(T_NO), TX(T_BACK)};
         const char *b2[2] = {L.after == A_PLAY ? TX(T_PLAY_ANYWAY) : TX(T_QUIT), TX(T_BACK)};

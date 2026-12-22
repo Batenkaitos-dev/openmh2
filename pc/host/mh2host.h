@@ -44,6 +44,8 @@ typedef struct HostConfig {
     int vsync;                 /* --vsync, the setting vsync: -1 auto (on in fullscreen), 0 off, 1 on */
     int frontier_controls;     /* the setting frontier_controls: -1 auto (on with the Frontier content), 0 off, 1 on (settings.c) */
     int frontier_on;           /* the preset is on for this run: the core was given --frontier-controls by the setting (launcher_frontier_controls) */
+    int menu_stick;            /* the setting menu_stick: the left stick also moves the menus (the core's --menu-stick, given by launcher_menu_stick) */
+    const char *gamepad;       /* the setting gamepad: NULL or "first" for the first gamepad found, else the name of the one that plays (input.c) */
     const char *log_file;      /* --log-file FILE: the log (play.c; in play, by default) */
     int launcher;              /* --launcher 1: show the launcher; --no-launcher -1: not (launcher.c) */
     int content_core;          /* the core the host starts is the content core: the renderer's memory is 8 MB, not the GS's 4 (gs.c). Set in main.c
@@ -133,6 +135,7 @@ int text_pack_dir(const char *name, char *out, size_t cap);   /* the folder a te
 void launcher_text_pack(void);    /* the core's --pack DIR when the setting names a text pack (settings.c) */
 void launcher_widescreen(void);   /* the core's --widescreen when it is on (settings.c) */
 void launcher_frontier_controls(void);   /* the core's --frontier-controls when the setting is on, the camera the right stick's (settings.c) */
+void launcher_menu_stick(void);   /* the core's --menu-stick when the setting is on and the pad is a live one (settings.c) */
 void launcher_smooth_camera(void);  /* the core's --smooth-camera when the setting is on and the camera stick is (settings.c) */
 void launcher_offline_hub(void);  /* the core's --offline-hub when the setting is on (settings.c) */
 #if !defined(MH2_RELEASE) || defined(MH2_RELTEST)
@@ -206,6 +209,7 @@ int input_bind(const char *key, const char *value);
 /* The key (an SDL scancode) and the pad button (an SDL_GamepadButton, or -1) bound to the pad's button NAME (up, down,
  * left, right, cross, circle, start, ...): the launcher's. 0, or -1 (no such button). */
 int input_button(const char *name, int *key, int *pad);
+void input_load_mappings(void);   /* the player's gamecontrollerdb.txt in the user data folder, read once before the first gamepad opens (input.c) */
 void input_init(void);
 void input_event(const SDL_Event *e);
 /* Main thread: the current state into the mailbox, if it changed; the

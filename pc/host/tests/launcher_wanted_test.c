@@ -100,6 +100,7 @@ int ui_fullscreen(void)
     return 0;
 }
 void ui_begin(void) {}
+void ui_brand(const char *name) { (void)name; }
 void ui_header(const char *t)
 {
     (void)t;
@@ -213,6 +214,19 @@ void ui_header_sub(const char *t, const char *s)
 void ui_scripted(int on)
 {
     (void)on;
+}
+void ui_tick(int ms)
+{
+    (void)ms;
+}
+void ui_pad_hint(const char *t)
+{
+    (void)t;
+}
+void ui_pad_buttons(int *confirm, int *cancel)
+{
+    *confirm = 1;   /* the right button, SDL_GAMEPAD_BUTTON_EAST */
+    *cancel = 0;    /* the bottom button, SDL_GAMEPAD_BUTTON_SOUTH */
 }
 void ui_header_warn(const char *t, const char *s)
 {
