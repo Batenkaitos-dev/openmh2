@@ -54,3 +54,16 @@ if(MH2_PS2FP)
   target_compile_options(mh2_literals PRIVATE ${MH2_FLAGS} -Wall -Wextra -Werror)
   mh2_add_exe_test(literals mh2_literals)
 endif()
+
+# The eight links of the fire breath are set up in the game's own compiled code (src/game/em_effect_attack.c, built as the
+# core builds it), and a frame runs on them: the compiler must not leave the loop out (breath_chain.c).
+if(MH2_PS2FP)
+  add_library(breath_chain_game OBJECT "${MH2_ROOT}/src/game/em_effect_attack.c")
+  set_target_properties(breath_chain_game PROPERTIES C_COMPILER_LAUNCHER "${Python3_EXECUTABLE};${MH2_ROOT}/tools/pc/ps2fp/ps2fpcc.py")
+  target_include_directories(breath_chain_game PRIVATE "${MH2_ROOT}/include" "${MH2_ROOT}/build/gen" "${MH2_ROOT}/src")
+  target_compile_options(breath_chain_game PRIVATE ${MH2_FLAGS} ${MH2_GAME_FLAGS} -w)
+  add_executable(mh2_breath_chain breath_chain.c breath_chain_fakes.c $<TARGET_OBJECTS:breath_chain_game>)
+  target_include_directories(mh2_breath_chain PRIVATE "${MH2_ROOT}/include" "${MH2_ROOT}/build/gen" "${MH2_ROOT}/src")
+  target_compile_options(mh2_breath_chain PRIVATE ${MH2_FLAGS} -Wall -Wextra -Werror)
+  mh2_add_exe_test(breath_chain mh2_breath_chain)
+endif()

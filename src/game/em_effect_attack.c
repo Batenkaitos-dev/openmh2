@@ -660,6 +660,9 @@ void EmEffectAttack_InitChain(ObjAttach *o)
     link = (EmEffectAttackLink *)o->buf;
     count = EmEffectAttack_PartCounts[o->type];
     head = link;
+#if PLATFORM_PC
+    prev = NULL;    /* the first link has none and does not read it; handing on a variable that is not set lets the PC's compiler leave out the whole loop */
+#endif
     bone = Em_Bone(o->owner, EmEffectAttack_Bones[o->type]);
 
     /* b is the first link: a copy of e of e's type (an EmEffectAttackChain *b = (EmEffectAttackChain *)e
@@ -854,6 +857,10 @@ s32 EmEffectAttack_RunChain(ObjAttach *o)
     void *bone;
     s16 i;
 
+#if PLATFORM_PC
+    prev = NULL;    /* as in EmEffectAttack_InitChain: the first link has none */
+    bone = NULL;    /* read only by the links that follow it (stateVar0 0), which the switch below has set it for */
+#endif
     switch (o->stateVar0) {
     case 0:
         if (em->active == 0 || em->taskPhase == 3 || (em->motionId[0] != 1047 && em->motionId[0] != 1050) || o->ownerMotion >= 300) {
