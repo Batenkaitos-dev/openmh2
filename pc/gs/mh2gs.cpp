@@ -551,6 +551,9 @@ extern "C" MH2GS_API int mh2gs_init(const mh2gs_config *cfg)
      * stall shows) */
     if (const char *e = DEV_ENV("MH2GS_TEST_STALL"))
         b->iface.set_test_knobs(uint32_t(atoi(e)), DEV_ENV("MH2GS_TEST_NOSYNC") != nullptr);
+    /* (tests) MH2GS_TEST_STALL_SAVE=N: the same before the copy of the memory each step puts aside */
+    if (const char *e = DEV_ENV("MH2GS_TEST_STALL_SAVE"))
+        b->iface.set_test_save_stall(uint32_t(atoi(e)));
     if (b->costs)
     {
         DebugMode dm = {};

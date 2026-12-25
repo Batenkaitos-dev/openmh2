@@ -332,6 +332,17 @@ if [ "$NO_NATIVE" = 0 ]; then
             mkdir -p "$(dirname "$pgs")"
             git clone --quiet --filter=blob:none --no-checkout "$V_PARALLEL_GS_REPO" "$pgs"
         fi
+        # A checkout exactly as 1.1.4 left it (known by its tree: the commit with that
+        # version's patches and nothing else): patch 0005 has changed since, so its old
+        # text does not come off by the new one, and the sources go back to the commit.
+        pgs_index="$(mktemp -u)"
+        pgs_tree="$(export GIT_INDEX_FILE="$pgs_index"
+            git -C "$pgs" read-tree HEAD 2>/dev/null && git -C "$pgs" add -A 2>/dev/null &&
+                git -C "$pgs" write-tree 2>/dev/null || true)"
+        rm -f "$pgs_index"
+        if [ "$pgs_tree" = "0d899471471e022bf29cca7408ecd5dab25e90bb" ]; then
+            git -C "$pgs" checkout --quiet HEAD -- .
+        fi
         for p in "${pgs_patches[@]}"; do
             if git -C "$pgs" apply --reverse --check "$p" 2>/dev/null; then
                 git -C "$pgs" apply --reverse "$p"

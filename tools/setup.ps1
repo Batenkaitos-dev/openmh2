@@ -236,6 +236,21 @@ if (-not $NoNative) {
         & git -C $pgs apply --reverse --check $Patch 2>$null | Out-Null
         return $LASTEXITCODE -eq 0
     }
+    function Get-PgsTree {
+        # The tree of the sources as they lie, by a scratch index
+        $ErrorActionPreference = 'Continue'
+        $index = Join-Path ([System.IO.Path]::GetTempPath()) ([System.IO.Path]::GetRandomFileName())
+        $before = $env:GIT_INDEX_FILE
+        $env:GIT_INDEX_FILE = $index
+        try {
+            & git -C $pgs read-tree HEAD 2>$null | Out-Null
+            & git -C $pgs add -A 2>$null | Out-Null
+            return (& git -C $pgs write-tree 2>$null)
+        } finally {
+            $env:GIT_INDEX_FILE = $before
+            Remove-Item $index -ErrorAction SilentlyContinue
+        }
+    }
     $pgsPins = [ordered]@{
         ''                                         = $V.PARALLEL_GS_COMMIT
         'Granite'                                  = $V.GRANITE_COMMIT
@@ -262,6 +277,12 @@ if (-not $NoNative) {
         if (-not (Test-Path (Join-Path $pgs '.git'))) {
             New-Item -ItemType Directory -Force (Split-Path $pgs) | Out-Null
             Invoke-Native git @('clone', '--quiet', '--filter=blob:none', '--no-checkout', $V.PARALLEL_GS_REPO, $pgs)
+        }
+        # A checkout exactly as 1.1.4 left it (known by its tree: the commit with that
+        # version's patches and nothing else): patch 0005 has changed since, so its old
+        # text does not come off by the new one, and the sources go back to the commit.
+        if ((Get-PgsTree) -eq '0d899471471e022bf29cca7408ecd5dab25e90bb') {
+            Invoke-Native git @('-C', $pgs, 'checkout', '--quiet', 'HEAD', '--', '.')
         }
         foreach ($p in $pgsPatches) {
             if (Test-PatchApplied $p) { Invoke-Native git @('-C', $pgs, 'apply', '--reverse', $p) }

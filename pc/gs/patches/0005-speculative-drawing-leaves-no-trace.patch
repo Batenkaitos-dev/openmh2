@@ -33,15 +33,25 @@ step in 250,000, when the GPU was shared). The test knobs set_test_knobs
 (a stall before the restore, and the ordering switched off) make that
 race show at once.
 
+Two orders in it were wrong until 1.1.4 where the CPU and the GPU share local memory (the library's log: "UMA-style
+device detected"), and are put right here:
+- The pages put back were marked in the page tracker and flushed before the copy that writes them was submitted, so the
+  timeline value that keeps the CPU away was signalled too early: an upload written straight into such a page was
+  overwritten by the copy, and what was drawn with it was missing or wrong. The copy now goes first.
+- The copy aside was not known to the page tracker: an upload could change a page before it was read. Every page now
+  counts as read by the GPU until that copy is done (shared memory only).
+set_test_save_stall() is a stall before the copy aside, as set_test_knobs() has one before the copy back.
+
 Applied by tools/setup.sh and tools/setup.ps1 after patch 0004 to the
 pinned paraLLEl-GS commit (tools/versions.txt). paraLLEl-GS is
 LGPL-3.0-or-later; this patch is published with the port under the same
 license.
 
 diff --git a/gs/gs_interface.cpp b/gs/gs_interface.cpp
+index 30e55ff..7ad43f0 100644
 --- a/gs/gs_interface.cpp
 +++ b/gs/gs_interface.cpp
-@@ -350,6 +350,68 @@
+@@ -350,6 +350,78 @@ void GSInterface::flush_render_pass(FlushReason reason)
  	render_pass.prim = renderer.get_reserved_primitive_attributes();
  }
  
@@ -51,6 +61,12 @@ diff --git a/gs/gs_interface.cpp b/gs/gs_interface.cpp
 +	flush();
 +	speculation_clut_instance = render_pass.clut_instance;
 +	renderer.save_vram_state();
++	if (renderer.host_shares_vram())
++	{
++		// The CPU writes into the memory the copy reads (UMA): not before the copy is done.
++		tracker.mark_external_read_all();
++		flush();
++	}
 +	tracker.begin_write_log();
 +}
 +
@@ -59,6 +75,11 @@ diff --git a/gs/gs_interface.cpp b/gs/gs_interface.cpp
 +	flush();
 +	tracker.end_write_log();
 +	const std::vector<uint32_t> bits = tracker.get_write_log();
++
++	// The copy back goes to the queue first and the pages are marked after it: the timeline value the tracker then gives
++	// them is signalled behind the copy. Where the CPU and the GPU share local memory (UMA) that value is all that keeps
++	// an upload or a texture made on the CPU from touching a page the copy has not written yet.
++	renderer.restore_vram_pages(bits);
 +
 +	// What was cached from the pages written is not what they will hold.
 +	PageRect rect = {};
@@ -80,7 +101,6 @@ diff --git a/gs/gs_interface.cpp b/gs/gs_interface.cpp
 +		}
 +	}
 +	flush();
-+	renderer.restore_vram_pages(bits);
 +
 +	// The CLUT cache: the instance of the start, copied to a fresh one (the instances only move forward).
 +	if (render_pass.clut_instance != speculation_clut_instance)
@@ -111,9 +131,10 @@ diff --git a/gs/gs_interface.cpp b/gs/gs_interface.cpp
  {
  	if ((flags & PAGE_TRACKER_FLUSH_HOST_VRAM_SYNC_BIT) != 0)
 diff --git a/gs/gs_interface.hpp b/gs/gs_interface.hpp
+index f61565f..d19dfc8 100644
 --- a/gs/gs_interface.hpp
 +++ b/gs/gs_interface.hpp
-@@ -308,6 +308,22 @@
+@@ -308,6 +308,26 @@ public:
  
  	void flush();
  
@@ -127,6 +148,10 @@ diff --git a/gs/gs_interface.hpp b/gs/gs_interface.hpp
 +	{
 +		renderer.set_test_knobs(stall, nosync);
 +	}
++	void set_test_save_stall(uint32_t count)
++	{
++		renderer.set_test_save_stall(count);
++	}
 +	void end_speculation();
 +	// The pages written since begin_speculation() (or the last rewind) are copied back like end_speculation() does, the
 +	// CLUT cache is put back, and the speculation goes on: the copy made aside is still whole, so nothing is copied
@@ -136,7 +161,7 @@ diff --git a/gs/gs_interface.hpp b/gs/gs_interface.hpp
  	void clobber_register_state();
  
  	RegisterState &get_register_state();
-@@ -353,6 +369,7 @@
+@@ -353,6 +373,7 @@ private:
  
  	PageTracker tracker;
  	GSRenderer renderer;
@@ -145,9 +170,10 @@ diff --git a/gs/gs_interface.hpp b/gs/gs_interface.hpp
  	DebugMode debug_mode;
  	Hacks hacks;
 diff --git a/gs/gs_renderer.cpp b/gs/gs_renderer.cpp
+index cc520af..27fe4b8 100644
 --- a/gs/gs_renderer.cpp
 +++ b/gs/gs_renderer.cpp
-@@ -1171,8 +1171,10 @@
+@@ -1171,8 +1171,10 @@ void GSRenderer::flush_submit(uint64_t value)
  		Vulkan::Semaphore sem;
  		async_transfer_cmd->end_region();
  		device->submit(async_transfer_cmd, nullptr, 1, &sem);
@@ -160,7 +186,7 @@ diff --git a/gs/gs_renderer.cpp b/gs/gs_renderer.cpp
  	}
  
  	if (clear_cmd)
-@@ -1211,7 +1213,16 @@
+@@ -1211,7 +1213,16 @@ void GSRenderer::flush_submit(uint64_t value)
  		device->submit(binning_cmd);
  	}
  
@@ -178,7 +204,7 @@ diff --git a/gs/gs_renderer.cpp b/gs/gs_renderer.cpp
  		device->submit(direct_cmd);
  
  	if (value)
-@@ -1578,7 +1589,6 @@
+@@ -1578,7 +1589,6 @@ void GSRenderer::flush_host_vram_copy(const uint32_t *block_indices, uint32_t nu
  		cmd.begin_region("AsyncTransfer");
  
  	cmd.begin_region("flush-host-vram-copy");
@@ -186,10 +212,31 @@ diff --git a/gs/gs_renderer.cpp b/gs/gs_renderer.cpp
  	Vulkan::QueryPoolHandle start_ts, end_ts;
  
  	VkPipelineStageFlags2 stages = VK_PIPELINE_STAGE_2_COPY_BIT;
-@@ -1639,6 +1649,116 @@
+@@ -1639,6 +1649,121 @@ void GSRenderer::flush_readback(const uint32_t *page_indices, uint32_t num_indic
  	check_flush_stats();
  }
  
++void GSRenderer::record_test_stall(Vulkan::CommandBuffer &cmd, uint32_t count)
++{
++	if (!count)
++		return;
++	if (!stall_a)
++	{
++		Vulkan::BufferCreateInfo info = {};
++		info.size = 128u << 20;
++		info.domain = Vulkan::BufferDomain::Device;
++		info.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
++		stall_a = device->create_buffer(info);
++		stall_b = device->create_buffer(info);
++	}
++	for (uint32_t i = 0; i < count; i++)
++	{
++		cmd.copy_buffer(*stall_a, 0, *stall_b, 0, 128u << 20);
++		cmd.barrier(VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
++		            VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT);
++	}
++}
++
 +void GSRenderer::save_vram_state()
 +{
 +	if (!device || !buffers.gpu)
@@ -214,6 +261,7 @@ diff --git a/gs/gs_renderer.cpp b/gs/gs_renderer.cpp
 +	Vulkan::QueryPoolHandle start_ts, end_ts;
 +	if (enable_timestamps)
 +		start_ts = cmd.write_timestamp(VK_PIPELINE_STAGE_2_COPY_BIT);
++	record_test_stall(cmd, test_save_stall);
 +	cmd.copy_buffer(*vram_backup, 0, *buffers.gpu, 0, bytes);
 +	if (enable_timestamps)
 +	{
@@ -239,24 +287,7 @@ diff --git a/gs/gs_renderer.cpp b/gs/gs_renderer.cpp
 +	cmd.barrier(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
 +	            VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
 +
-+	if (test_stall)
-+	{
-+		if (!stall_a)
-+		{
-+			Vulkan::BufferCreateInfo info = {};
-+			info.size = 128u << 20;
-+			info.domain = Vulkan::BufferDomain::Device;
-+			info.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
-+			stall_a = device->create_buffer(info);
-+			stall_b = device->create_buffer(info);
-+		}
-+		for (uint32_t i = 0; i < test_stall; i++)
-+		{
-+			cmd.copy_buffer(*stall_a, 0, *stall_b, 0, 128u << 20);
-+			cmd.barrier(VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
-+			            VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT);
-+		}
-+	}
++	record_test_stall(cmd, test_stall);
 +	Vulkan::QueryPoolHandle start_ts, end_ts;
 +	if (enable_timestamps)
 +		start_ts = cmd.write_timestamp(VK_PIPELINE_STAGE_2_COPY_BIT);
@@ -304,9 +335,10 @@ diff --git a/gs/gs_renderer.cpp b/gs/gs_renderer.cpp
  {
  	if (!cmd)
 diff --git a/gs/gs_renderer.hpp b/gs/gs_renderer.hpp
+index 0ebe3c8..96c9413 100644
 --- a/gs/gs_renderer.hpp
 +++ b/gs/gs_renderer.hpp
-@@ -75,6 +75,7 @@
+@@ -75,6 +75,7 @@ enum class TimestampType
  	Shading,
  	Readback,
  	VSync,
@@ -314,7 +346,7 @@ diff --git a/gs/gs_renderer.hpp b/gs/gs_renderer.hpp
  	Count
  };
  
-@@ -297,6 +298,25 @@
+@@ -297,6 +298,35 @@ public:
  	// Readback stage.
  	void flush_readback(const uint32_t *page_indices, uint32_t num_indices);
  
@@ -322,6 +354,16 @@ diff --git a/gs/gs_renderer.hpp b/gs/gs_renderer.hpp
 +	// super-sampling slice, is copied aside; the pages named (a bit each) are copied back from that copy. The caller
 +	// has flushed. Both are submitted at once, as a command buffer of their own.
 +	void save_vram_state();
++	// (tests) a stall before the copy aside, as set_test_knobs has one before the copy back
++	void set_test_save_stall(uint32_t count)
++	{
++		test_save_stall = count;
++	}
++	// The CPU's view of local memory is the GPU's own buffer (UMA).
++	bool host_shares_vram() const
++	{
++		return buffers.gpu && buffers.gpu == buffers.cpu;
++	}
 +	void restore_vram_pages(const std::vector<uint32_t> &page_bits);
 +	// One CLUT instance copied over another, on the GPU.
 +	void copy_clut_instance(uint32_t src, uint32_t dst);
@@ -340,22 +382,25 @@ diff --git a/gs/gs_renderer.hpp b/gs/gs_renderer.hpp
  	// Submit to GPU and signal when done.
  	void flush_submit(uint64_t timeline);
  
-@@ -571,6 +591,11 @@
+@@ -571,6 +601,13 @@ private:
  	VkDeviceSize image_slab_high_water_mark = 0;
  	void flush_slab_cache();
  
 +	Vulkan::BufferHandle vram_backup;
 +	bool speculation_sync = false;
 +	uint32_t test_stall = 0;
++	uint32_t test_save_stall = 0;
++	void record_test_stall(Vulkan::CommandBuffer &cmd, uint32_t count);
 +	bool test_nosync = false;
 +	Vulkan::BufferHandle stall_a, stall_b;
  	std::vector<uint32_t> vram_copy_write_pages;
  	std::vector<uint32_t> sync_vram_shadow_pages;
  
 diff --git a/gs/page_tracker.cpp b/gs/page_tracker.cpp
+index 4119859..9215ae4 100644
 --- a/gs/page_tracker.cpp
 +++ b/gs/page_tracker.cpp
-@@ -25,6 +25,7 @@
+@@ -25,6 +25,7 @@ void PageTracker::set_num_pages(unsigned num_pages)
  {
  	page_state_mask = num_pages - 1;
  	page_state.resize(num_pages);
@@ -363,7 +408,7 @@ diff --git a/gs/page_tracker.cpp b/gs/page_tracker.cpp
  
  	potential_invalidated_indices.reserve(num_pages);
  	accessed_fb_pages.reserve(num_pages);
-@@ -33,6 +34,17 @@
+@@ -33,6 +34,17 @@ void PageTracker::set_num_pages(unsigned num_pages)
  	accessed_readback_pages.reserve(num_pages);
  }
  
@@ -381,7 +426,7 @@ diff --git a/gs/page_tracker.cpp b/gs/page_tracker.cpp
  bool PageTracker::page_has_host_write_timeline_update(const PageRect &rect) const
  {
  	for (unsigned y = 0; y < rect.page_height; y++)
-@@ -128,6 +140,7 @@
+@@ -128,6 +140,7 @@ void PageTracker::mark_external_write(const PageRect &rect)
  			unsigned page = rect.base_page + y * rect.page_stride + x;
  
  			page &= page_state_mask;
@@ -389,7 +434,23 @@ diff --git a/gs/page_tracker.cpp b/gs/page_tracker.cpp
  			auto &state = page_state[page];
  
  			register_accessed_readback_page(page);
-@@ -164,6 +177,7 @@
+@@ -144,6 +157,15 @@ void PageTracker::mark_external_write(const PageRect &rect)
+ 	invalidate_texture_cache(UINT32_MAX);
+ }
+ 
++void PageTracker::mark_external_read_all()
++{
++	for (uint32_t page = 0, n = uint32_t(page_state.size()); page < n; page++)
++	{
++		register_accessed_readback_page(page);
++		page_state[page].need_host_write_timeline_mask = UINT32_MAX;
++	}
++}
++
+ bool PageTracker::texture_may_super_sample(const PageRect &rect) const
+ {
+ 	// Only check the base page since otherwise we may easily get false positives
+@@ -164,6 +186,7 @@ void PageTracker::mark_fb_write(const PageRect &rect)
  			unsigned page = rect.base_page + y * rect.page_stride + x;
  
  			page &= page_state_mask;
@@ -397,7 +458,7 @@ diff --git a/gs/page_tracker.cpp b/gs/page_tracker.cpp
  			auto &state = page_state[page];
  
  			register_accessed_fb_pages(page);
-@@ -250,6 +264,7 @@
+@@ -250,6 +273,7 @@ bool PageTracker::mark_transfer_copy(const PageRect &dst_rect, const PageRect &s
  		{
  			unsigned page = dst_rect.base_page + y * dst_rect.page_stride + x;
  			page &= page_state_mask;
@@ -405,7 +466,7 @@ diff --git a/gs/page_tracker.cpp b/gs/page_tracker.cpp
  			auto &state = page_state[page];
  
  			register_accessed_readback_page(page);
-@@ -645,6 +660,7 @@
+@@ -645,6 +669,7 @@ void PageTracker::mark_transfer_write(const PageRect &rect)
  		{
  			unsigned page = rect.base_page + y * rect.page_stride + x;
  			page &= page_state_mask;
@@ -413,7 +474,7 @@ diff --git a/gs/page_tracker.cpp b/gs/page_tracker.cpp
  			auto &state = page_state[page];
  
  			register_accessed_readback_page(page);
-@@ -706,6 +722,7 @@
+@@ -706,6 +731,7 @@ void PageTracker::commit_host_write(const PageRect &rect)
  		{
  			unsigned page = rect.base_page + y * rect.page_stride + x;
  			page &= page_state_mask;
@@ -422,9 +483,19 @@ diff --git a/gs/page_tracker.cpp b/gs/page_tracker.cpp
  			auto &state = page_state[page];
  			state.flags &= ~PAGE_STATE_MAY_SUPER_SAMPLE_BIT;
 diff --git a/gs/page_tracker.hpp b/gs/page_tracker.hpp
+index c06fd1d..5d7166d 100644
 --- a/gs/page_tracker.hpp
 +++ b/gs/page_tracker.hpp
-@@ -201,6 +201,15 @@
+@@ -144,6 +144,8 @@ public:
+ 	void clear_copy_pages();
+ 
+ 	void mark_external_write(const PageRect &rect);
++	// Commands outside the tracker's sight read all of local memory: no host write until the next submission timeline is reached.
++	void mark_external_read_all();
+ 
+ 	void mark_fb_write(const PageRect &rect);
+ 	// For read-only depth.
+@@ -201,6 +203,15 @@ public:
  
  	bool texture_may_super_sample(const PageRect &rect) const;
  
@@ -440,7 +511,7 @@ diff --git a/gs/page_tracker.hpp b/gs/page_tracker.hpp
  	bool page_has_fb_read_write(const PageRect &rect) const;
  	bool page_has_fb_write(const PageRect &rect) const;
  	bool page_is_copy_cached_sensitive(const PageRect &rect) const;
-@@ -248,6 +257,14 @@
+@@ -248,6 +259,14 @@ private:
  	void garbage_collect_texture_masked_handles(std::vector<CachedTextureMasked> &textures);
  	std::vector<uint32_t> potential_invalidated_indices;
  
