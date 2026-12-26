@@ -114,7 +114,11 @@ s8 MonsterNote_NextKnown(s32 cur, s32 dir);
 void Gfx_SetBlend(s32 a, s32 b);
 void Gfx_SetTexFilter(s32 a);
 void Tex_Bind(s32 a);
+#if PLATFORM_PC
+s32 EmGravios_IsHiding(Em *em);
+#else
 s32 func_770310(void);
+#endif
 #if PLATFORM_PC
 s32 FriendLimitWin_Input(s32 pad);
 #else
@@ -4891,7 +4895,11 @@ s32 Map_IsMonsterHidden(Em *em)
     case EM_KIND_RED_KHEZU:
         return (s8)em->ceilingTimer != 0;
     case EM_KIND_BASARIOS:
+#if PLATFORM_PC
+        return EmGravios_IsHiding(em); /* the PS2 passes no argument: a0 is still em */
+#else
         return func_770310();
+#endif
     case EM_KIND_MONOBLOS:
     case EM_KIND_WHITE_MONOBLOS:
     case EM_KIND_DIABLOS:

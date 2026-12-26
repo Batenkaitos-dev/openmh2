@@ -5132,6 +5132,9 @@ s32 QuestEm_RollYamaTsukamiB(s32 area)
 void QuestEm_SpawnYamaTsukamiB(void)
 {
     SpawnRequest request;
+#if PLATFORM_PC
+    QuestEm *rec;
+#endif
 
     request.kind = EM_KIND_YAMA_TSUKAMI_B;
     request.variant = 0;
@@ -5141,6 +5144,25 @@ void QuestEm_SpawnYamaTsukamiB(void)
     request.y = 0;
     request.z = 0;
     request.rotY = 0;
+#if PLATFORM_PC
+    /* The game sets no more of the record, and QuestEm_Spawn reads more. On the PS2 the record lies where the
+     * QuestEm_Spawn before it (the trader's: he stands in this area in every quest of the roll) saved its
+     * registers: the upper halves, all 0, and QuestEm_SpawnArea's $s1, the roll's 1, for need2Gauge. A played
+     * walk on the PS2's own code has them so. On the PC the words were anything, and the level picked the row
+     * the health comes from. */
+    rec = (QuestEm *)&request;
+    rec->count = 0;
+    rec->spawnParam = 0;
+    rec->area = 0;
+    rec->need1Gauge = 0;
+    rec->need2Gauge = 1;
+    rec->need3Gauge = 0;
+    rec->questKey = 0;
+    rec->index = 0;
+    rec->flags = 0;
+    rec->large = 0;
+    rec->level = 0;
+#endif
     QuestEm_Spawn((QuestEm *)&request);
 }
 
