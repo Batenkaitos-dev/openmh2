@@ -31,6 +31,7 @@
 #include "text.h"
 #include "village_cond.h"
 #include "place_rules.h"
+#include "content_map.h"
 
 /* Whether the monster bomb can be set while riding: always 1. */
 s32 Item_RideItemUsable(void)
@@ -43,7 +44,7 @@ s32 Item_RideItemUsable(void)
  * (gScene.placed1). */
 s32 Item_CanPlaceLargeBarrelBomb(void)
 {
-    if (gScene.area == gScene.campArea) {
+    if (gScene.area == CAMP_AREA()) {
         return 0;
     }
     if (Area_NoBarrelBombs(gScene.area) == 1) {
@@ -78,7 +79,7 @@ s32 Scene_CanPlaceKind2(void)
 /* 1 when a trap can be set (Scene_CanPlaceKind2), and not in the camp's area. */
 s32 Item_CanPlaceKind2(void)
 {
-    if (gScene.area == gScene.campArea) {
+    if (gScene.area == CAMP_AREA()) {
         return 0;
     }
     return Scene_CanPlaceKind2();
@@ -94,7 +95,7 @@ s32 Scene_InNoBarrelBombArea(void)
  * fewer than 2 of the large bombs placed (gScene.placed1). */
 s32 Item_CanPlaceKind1(void)
 {
-    if (gScene.area == gScene.campArea) {
+    if (gScene.area == CAMP_AREA()) {
         return 0;
     }
     if (gScene.placed1 < 2) {

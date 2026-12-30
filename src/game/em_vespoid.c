@@ -25,6 +25,8 @@
 #include "rand.h"
 #include "vec_math.h"
 #include "em_script.h"
+#include "content_area.h"
+#include "content_map.h"
 s32 EmMotion_PassedFrameScaled(void *p, f32 frame, s32 layer);
 void Em_SpawnLyingPuffs(Em *em, s32 bone, f32 *ofs, f32 scale);
 /* unit's own declaration: declared here as the callers use it; with the definition's void (Em *em, s32 group, s32 state, u8 mode), the calls in EmGravios_ChangeState, EmGravios_SetIdleState and others compile differently */
@@ -150,9 +152,9 @@ void EmVespoid_Init(Em *em)
     s16 maxHp;
 
     if (gQuest.stage == 0) {
-        em->posX = 150.0f * (f32) (u32) em->slotNo + gStartPos[gScene.area * 3];
-        em->posY = gStartPos[gScene.area * 3 + 1];
-        em->posZ = gStartPos[gScene.area * 3 + 2];
+        em->posX = 150.0f * (f32) (u32) em->slotNo + AREA_AT3(AT_STARTPOS, gStartPos, gScene.area, 0);
+        em->posY = AREA_AT3(AT_STARTPOS, gStartPos, gScene.area, 1);
+        em->posZ = AREA_AT3(AT_STARTPOS, gStartPos, gScene.area, 2);
     }
     Em_SetMotionRow(em, VESP_MOT_HOVER, 0, 0);
     em->stance = EM_STANCE_GROUND;

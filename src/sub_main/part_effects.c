@@ -35,6 +35,8 @@
 #include "rand.h"
 #include "spark_fx.h"
 #include "vec_math.h"
+#include "content_area.h"
+#include "content_map.h"
 
 /* prototypes */
 /* The calls cast Obj_InCurrentArea's result to u8: the game's code reads only its low byte. */
@@ -1002,7 +1004,7 @@ s32 PartFx_PutOnGround(Player *pl, f32 *pos, s32 type)
         pos[1] = 5.0f + groundY;
         return *groundKind;
     }
-    areaKind = gAreaKinds[gScene.area];
+    areaKind = AREA_AT(AT_KIND, gAreaKinds, gScene.area);
     if (areaKind == AREA_FORTRESS_0 || areaKind == AREA_FORTRESS_1) {
         pos[1] += 5.0f;
         pos[1] += Area_GroundOffset(gScene.area);

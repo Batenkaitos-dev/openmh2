@@ -66,6 +66,9 @@
 #include "tex_files.h"
 #include "content_area.h"
 
+
+
+
 /* prototypes */
 void * memset(void *p, s32 c, u32 n);
 extern u8 gLightSets;
@@ -465,6 +468,9 @@ void Scene_StartField(void)
     gScene.musicState = 0;
     Area_ApplyFog(gScene.area);
     Area_StartObjects(gScene.area);
+
+
+
     Tex_LoadCommon();
     Mem_Compact();
     CamCtl_Update(1);
@@ -593,7 +599,11 @@ void Scene_UpdateQuest(void)
         Area_FreeAll();
         QuestEm_LeaveArea(pl->area, pl->nextArea);
         MinePoint_RemoveTemporary();
+
+
+
         gScene.area = (u8)pl->nextArea;
+
         pl->area = pl->nextArea;
         Mem_Compact();
         Area_Load(gScene.area);
@@ -609,6 +619,9 @@ void Scene_UpdateQuest(void)
         Area_StartObjects(gScene.area);
         Em_RunAll();
         QuestEm_SpawnArea(gScene.area);
+
+
+
         Sound_StopBank(6);
 
 
@@ -1415,11 +1428,29 @@ void Anim_LoadPlayer(s32 idx, s32 weaponType)
     Anim_SetupPlayer(idx);
 }
 
+
+
+
+
+
+
+
+
+
+
+
 /* Loads and sets up the animations of monster slot idx (`kind` is passed on). */
 void Anim_LoadEm(s32 idx, s32 kind)
 {
+
+
+
+
     Load_EmAnim(idx, kind);
     Anim_SetupEm(idx, kind);
+
+
+
 }
 
 /* Loads animation set (slot, set) and sets up idx's. */

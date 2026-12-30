@@ -41,8 +41,20 @@
  * and libsd (register layout; how the driver uses STATX, ATTR and ADMAS). */
 #include "snd/snd_iop.h"
 
+
+
+
+
+
+
+
+
+
+
 #define RAM_WORDS 0x100000u   /* 2 MiB */
 #define RAM_MASK (RAM_WORDS - 1)
+#define ADDR_HI 0x1Fu
+
 #define RATE 48000u
 #define NV 24
 #define TICK_NS 2000000ull    /* periodic catch-up */
@@ -155,7 +167,25 @@ static const s16 g_fir[39] = {
 static const s32 g_adpcm_pos[5] = { 0, 60, 115, 98, 122 };
 static const s32 g_adpcm_neg[5] = { 0, 0, -52, -55, -60 };
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 static u16 g_sram[RAM_WORDS];
+#define SRAM(a) g_sram[a]
+
 static Core g_core[2];
 static u16 g_raw[0x400];      /* read-back of registers without behaviour */
 static u16 g_irqinfo;
@@ -274,7 +304,7 @@ static void decode_block(Voice *v)
 {
     u32 a = v->nax & RAM_MASK;
     irq_check(a, 8);
-    u16 hdr = g_sram[a];
+    u16 hdr = SRAM(a);
     int shift = hdr & 0xF, filter = (hdr >> 4) & 7;
     if (shift > 12)
         shift = 9;
@@ -285,7 +315,7 @@ static void decode_block(Voice *v)
         v->lsa = a;
     s32 f1 = v->f1, f2 = v->f2;
     for (int k = 0; k < 28; k++) {
-        u32 nib = (g_sram[(a + 1 + (u32)(k >> 2)) & RAM_MASK] >> ((k & 3) * 4)) & 0xF;
+        u32 nib = (SRAM((a + 1 + (u32)(k >> 2)) & RAM_MASK) >> ((k & 3) * 4)) & 0xF;
         s32 s = (s32)(s16)(u16)(nib << 12) >> shift;
         s = clamp16(s + ((f1 * g_adpcm_pos[filter] + f2 * g_adpcm_neg[filter] + 32) >> 6));
         f2 = f1;
@@ -404,8 +434,8 @@ static u32 rev_addr(const Core *c, s32 off)
     return start + (u32)rel;
 }
 
-static s32 rev_rd(const Core *c, s32 off) { return (s16)g_sram[rev_addr(c, off)]; }
-static void rev_wr(const Core *c, s32 off, s32 v) { g_sram[rev_addr(c, off)] = (u16)clamp16(v); }
+static s32 rev_rd(const Core *c, s32 off) { return (s16)SRAM(rev_addr(c, off)); }
+static void rev_wr(const Core *c, s32 off, s32 v) { SRAM(rev_addr(c, off)) = (u16)clamp16(v); }
 
 /* One 24 kHz step of the reverb (psx-spx "Reverb Formula"; SPU2 offsets
  * are in words, so "[x-2]" there is x-1 here). */
@@ -505,7 +535,7 @@ static void adma_feed(Core *c, int core)
         u32 base = 0x2000u + (u32)core * 0x400u + h * 256u;
         for (u32 b = 0; b < n; b += 2) {
             u32 dst = b < 512 ? base + b / 2 : base + 0x200u + (b - 512) / 2;
-            g_sram[dst] = IopMem_Read16(c->madr + b);
+            SRAM(dst) = IopMem_Read16(c->madr + b);
         }
         c->madr += n;
         c->adma_left -= n;
@@ -520,8 +550,8 @@ static void adma_read(Core *c, int core, s32 *l, s32 *r)
 {
     u32 half = c->in_pos >> 8, base = 0x2000u + (u32)core * 0x400u;
     if (c->in_full[half]) {
-        *l = (s16)g_sram[base + c->in_pos];
-        *r = (s16)g_sram[base + 0x200u + c->in_pos];
+        *l = (s16)SRAM(base + c->in_pos);
+        *r = (s16)SRAM(base + 0x200u + c->in_pos);
     } else {
         *l = *r = 0;
     }
@@ -569,11 +599,11 @@ static void dma_start(Core *c, int core)
     u32 n = bytes / 2, tsa = c->tsa;
     if (c->chcr & 1) {
         for (u32 i = 0; i < n; i++)
-            g_sram[(tsa + i) & RAM_MASK] = IopMem_Read16(c->madr + i * 2);
+            SRAM((tsa + i) & RAM_MASK) = IopMem_Read16(c->madr + i * 2);
         irq_check(tsa, n);
     } else {
         for (u32 i = 0; i < n; i++)
-            IopMem_Write16(c->madr + i * 2, g_sram[(tsa + i) & RAM_MASK]);
+            IopMem_Write16(c->madr + i * 2, SRAM((tsa + i) & RAM_MASK));
     }
     c->tsa = (tsa + n) & RAM_MASK;
     c->dma_bytes = bytes;
@@ -754,11 +784,11 @@ static void set_hi(u32 *r, u16 v) { *r = (*r & 0x0000FFFFu) | ((u32)v << 16); }
 static void set_addr(u32 *r, u32 which, u16 v)
 {
     if (which == 0)
-        *r = ((*r & 0xFFFFu) | ((u32)(v & 0x1F) << 16)) & RAM_MASK;
+        *r = ((*r & 0xFFFFu) | ((u32)(v & ADDR_HI) << 16)) & RAM_MASK;
     else
         *r = (*r & 0xFFFF0000u) | v;
 }
-static u16 get_addr(u32 r, u32 which) { return which == 0 ? (u16)((r >> 16) & 0x1F) : (u16)r; }
+static u16 get_addr(u32 r, u32 which) { return which == 0 ? (u16)((r >> 16) & ADDR_HI) : (u16)r; }
 static void set_mask(u32 *r, u32 which, u16 v)
 {
     if (which == 0)
@@ -885,7 +915,7 @@ static void core_write(Core *c, int core, u32 r, u16 v)
     case 0x1A8: case 0x1AA: set_addr(&c->tsa, which, v); break;
     case 0x1AC:   /* STD: manual transfer, one word at TSA */
         irq_check(c->tsa, 1);
-        g_sram[c->tsa] = v;
+        SRAM(c->tsa) = v;
         c->tsa = (c->tsa + 1) & RAM_MASK;
         break;
     case 0x1B0: {
@@ -978,7 +1008,11 @@ void Spu2_Init(void)
     snd_memset(g_raw, 0, sizeof(g_raw));
     g_irqinfo = 0;
     for (int c = 0; c < 2; c++) {
+
+
+
         g_core[c].eea = RAM_MASK;
+
         g_core[c].noise = 1;
     }
     if (g_on)
@@ -1014,3 +1048,35 @@ void Spu2_Stats(void)
                  (u16)k->evol[0], (u16)k->avol[0], (u16)k->bvol[0], k->peak_voices, k->peak_in, k->peak_ext, k->peak_out);
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "mh2host.h"
+#include "padvb.h"
 
 enum {
     PAD_SELECT = 1 << 0, PAD_L3 = 1 << 1, PAD_R3 = 1 << 2, PAD_START = 1 << 3,

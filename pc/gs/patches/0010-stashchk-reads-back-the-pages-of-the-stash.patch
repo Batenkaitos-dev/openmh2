@@ -1,0 +1,172 @@
+MH2GS_STASHCHK: the stash's pages and CLUT instance, and the renderer's, read back as hashes
+
+With MH2GS_STASH off the port can still put a step's state aside (stash_speculation, patch 0009) and, instead of putting it back, draw the real chain for good as always and
+compare. stash_check_pre() hashes the renderer's pages (every slice) before the real chain; stash_check_post() hands back the same hashes after it, those of the stash, the stash's
+page bits and the two CLUT instances (the one in use and the stash's), and ends the stash. Read-only: the renderer's state is only read back (a copy to a host buffer, waited for).
+The comparison is the port's (pc/gs/stashchk.hpp). Every hunk is inside PGS_DEV_STASH (development builds only); a release build's renderer is what it was.
+
+paraLLEl-GS is LGPL-3.0-or-later; this patch is published with the port under the same license.
+
+diff --git a/gs/gs_interface.cpp b/gs/gs_interface.cpp
+--- a/gs/gs_interface.cpp
++++ b/gs/gs_interface.cpp
+@@ -4039,6 +4039,43 @@ void GSInterface::a_d_ALPHA_2(uint64_t payload)
+ 	TRACE("ALPHA_2", registers.ctx[1].alpha);
+ }
+ 
++#ifdef PGS_DEV_STASH
++void GSInterface::stash_check_pre()
++{
++	stash_chk_pre.clear();
++	if (!stash_valid)
++		return;
++	flush_pending_transfer(true);
++	uint64_t value = tracker.mark_submission_timeline(FlushReason::HostAccess);
++	renderer.flush_submit(value);
++	renderer.wait_timeline(value);
++	renderer.hash_vram_pages(stash_chk_pre, false);
++}
++
++void GSInterface::stash_check_post(StashHashes &out)
++{
++	out = StashHashes();
++	if (!stash_valid)
++		return;
++	stash_valid = false;
++	flush_pending_transfer(true);
++	uint64_t value = tracker.mark_submission_timeline(FlushReason::HostAccess);
++	renderer.flush_submit(value);
++	renderer.wait_timeline(value);
++	if (stash_chk_pre.empty() || !renderer.hash_vram_pages(out.post, false) || !renderer.hash_vram_pages(out.stash, true) ||
++	    out.post.size() != out.stash.size() || out.post.size() != stash_chk_pre.size())
++		return;
++	static_assert(CLUTSize == sizeof(out.clut_live), "CLUTSize");
++	out.pre = std::move(stash_chk_pre);
++	stash_chk_pre.clear();
++	out.bits = stash_bits;
++	out.pages_per_slice = vram_size / PageSize;
++	renderer.read_clut_instance(render_pass.clut_instance, out.clut_live);
++	renderer.read_clut_stash(out.clut_stash);
++	out.valid = true;
++}
++#endif
++
+ void GSInterface::a_d_DIMX(uint64_t payload)
+ {
+ 	update_internal_register(registers.dimx.bits, payload, STATE_DIRTY_STATE_BIT | STATE_DIRTY_PRIM_TEMPLATE_BIT);
+diff --git a/gs/gs_interface.hpp b/gs/gs_interface.hpp
+--- a/gs/gs_interface.hpp
++++ b/gs/gs_interface.hpp
+@@ -377,6 +377,23 @@ public:
+ 
+ 	void read_transfer_fifo(void *data, uint32_t num_128b_words);
+ 
++#ifdef PGS_DEV_STASH
++	// MH2GS_STASHCHK (development builds): the stash is not put back; the real chain is drawn for good as always and the port compares the stash with what that left. stash_check_pre() is
++	// called with the renderer in the state before the real chain (the hashes of its pages, every slice), stash_check_post() after it: it hands back the same hashes of the state
++	// then, those of the stash, the stash's page bits, and the CLUT instance in use and the stash's, and ends the stash. Read-only on the renderer's state: only read back.
++	struct StashHashes
++	{
++		bool valid = false;
++		uint32_t pages_per_slice = 0;
++		std::vector<uint64_t> pre, post, stash;   // a hash a page, slice after slice
++		std::vector<uint32_t> bits;               // the stash's pages (a bit each) in one slice
++		uint8_t clut_live[1024] = {}, clut_stash[1024] = {};
++	};
++	void stash_check_pre();
++	void stash_check_post(StashHashes &out);
++	std::vector<uint64_t> stash_chk_pre;
++#endif
++
+ private:
+ 	friend class PageTracker;
+ 	void flush(PageTrackerFlushFlags flags, FlushReason reason);
+diff --git a/gs/gs_renderer.cpp b/gs/gs_renderer.cpp
+--- a/gs/gs_renderer.cpp
++++ b/gs/gs_renderer.cpp
+@@ -5598,4 +5598,68 @@ Vulkan::ImageHandle GSRenderer::fastmad_deinterlace(Vulkan::CommandBuffer &cmd,
+ 	cmd.end_region();
+ 	return deinterlaced;
+ }
++
++#ifdef PGS_DEV_STASH
++bool GSRenderer::hash_vram_pages(std::vector<uint64_t> &hashes, bool of_stash)
++{
++	hashes.clear();
++	const Vulkan::Buffer *src = of_stash ? vram_stash.get() : (buffers.gpu ? buffers.gpu.get() : nullptr);
++	if (!device || !src || !vram_backup)
++		return false;
++	const VkDeviceSize size = vram_backup->get_create_info().size;
++	Vulkan::BufferCreateInfo info = {};
++	info.size = size;
++	info.domain = Vulkan::BufferDomain::CachedHost;
++	info.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
++	auto buffer = device->create_buffer(info);
++
++	auto cmd = device->request_command_buffer();
++	cmd->barrier(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
++	             VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
++	cmd->copy_buffer(*buffer, 0, *src, 0, size);
++	cmd->barrier(VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
++	             VK_PIPELINE_STAGE_HOST_BIT, VK_ACCESS_HOST_READ_BIT);
++	Vulkan::Fence fence;
++	device->submit(cmd, &fence);
++	fence->wait();
++	const uint64_t *p = static_cast<const uint64_t *>(device->map_host_buffer(*buffer, Vulkan::MEMORY_ACCESS_READ_BIT));
++	if (!p)
++		return false;
++	const size_t pages = size_t(size / PageSize), words = PageSize / 8;
++	hashes.resize(pages);
++	for (size_t i = 0; i < pages; i++)
++	{
++		uint64_t h = 1469598103934665603ull;
++		for (size_t w = 0; w < words; w++)
++			h = (h ^ p[i * words + w]) * 1099511628211ull;
++		hashes[i] = h;
++	}
++	return true;
++}
++
++void GSRenderer::read_clut_stash(void *dst)
++{
++	if (!device || !clut_stash)
++	{
++		memset(dst, 0, CLUTSize);
++		return;
++	}
++	Vulkan::BufferCreateInfo info = {};
++	info.size = CLUTSize;
++	info.domain = Vulkan::BufferDomain::CachedHost;
++	info.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
++	auto buffer = device->create_buffer(info);
++	auto cmd = device->request_command_buffer();
++	cmd->barrier(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
++	             VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
++	cmd->copy_buffer(*buffer, 0, *clut_stash, 0, CLUTSize);
++	cmd->barrier(VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
++	             VK_PIPELINE_STAGE_HOST_BIT, VK_ACCESS_HOST_READ_BIT);
++	Vulkan::Fence fence;
++	device->submit(cmd, &fence);
++	fence->wait();
++	memcpy(dst, device->map_host_buffer(*buffer, Vulkan::MEMORY_ACCESS_READ_BIT), CLUTSize);
++}
++#endif
++
+ }
+diff --git a/gs/gs_renderer.hpp b/gs/gs_renderer.hpp
+--- a/gs/gs_renderer.hpp
++++ b/gs/gs_renderer.hpp
+@@ -369,6 +369,13 @@ public:
+ 
+ 	void set_field_aware_super_sampling(bool enable);
+ 
++#ifdef PGS_DEV_STASH
++	// MH2GS_STASHCHK: the page hashes (64 bit words, FNV style) of the renderer's VRAM, or of the stash, of the speculation's size (every slice), read back and waited for; and the stash's CLUT
++	// bytes. Read-only. The caller has flushed and waited.
++	bool hash_vram_pages(std::vector<uint64_t> &hashes, bool of_stash);
++	void read_clut_stash(void *dst);
++#endif
++
+ private:
+ 	PageTracker &tracker;
+ 	Vulkan::Device *device = nullptr;

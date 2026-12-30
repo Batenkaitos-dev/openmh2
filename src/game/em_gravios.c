@@ -11,9 +11,12 @@
  * on (EmWork); Em.step is the step within the current state.
  */
 #include "common.h"
+#include "content_area.h"
+#include "content_map.h"
 #include "scene.h"
 #include "quest.h"
 #include "em.h"
+#include "content_empak.h"
 #include "shadow.h"
 #include "em_gravios.h"
 #include "objattach.h"
@@ -34,6 +37,9 @@
 #include "hit_spark.h"
 #include "vec_math.h"
 #include "em_script.h"
+
+
+
 /* prototypes of callees */
 
 /* prototypes */
@@ -1912,9 +1918,9 @@ void EmGravios_BurrowToNextArea(Em *em, EmWork *work)
         if (--em->timer <= 0) {
             em->prevArea = em->area;
             em->area = em->nextArea;
-            pts = ((EmAreaPoints *)Em_FindAreaEntry(em, (struct EmIdEntry *)gEmKindTables[em->type][1], em->area))->pts;
+            pts = ((EmAreaPoints *)Em_FindAreaEntry(em, (struct EmIdEntry *)EM_KIND_ROW(gEmKindTables, em->type)[1], em->area))->pts;
             if (pts == NULL) {
-                Vec_Copy(&em->posX, &gStartPos[em->area * 3]);
+                Vec_Copy(&em->posX, &AREA_AT3(AT_STARTPOS, gStartPos, em->area, 0));
                 em->rotY = 0;
             } else {
                 switch (em->variant) {
@@ -3915,6 +3921,27 @@ void EmGravios_DownedGetUpHeld(Em *em)
     }
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * GRAV_REACT_HOLD2, on EM_DMG_ATTACK13 (EmGravios_ChangeState ends every
  * status): Em_SetHold2 every frame; GRAV_MOT_FLINCH_B without root motion to
@@ -4657,7 +4684,7 @@ void EmGravios_Reappear(Em *em, EmWork *work)
                 EmGravios_ChangeState(em, EM_GROUP_IDLE, GRAV_IDLE, EM_SYNC_LOCAL);
                 break;
             default:
-                em->posY = gAreaGroundY[em->area];
+                em->posY = AREA_AT(AT_GROUNDY, gAreaGroundY, em->area);
                 em->stance = EM_STANCE_AIR;
                 EmGravios_ChangeState(em, EM_GROUP_FLY, GRAV_FLY_LAND, EM_SYNC_LOCAL);
                 break;
@@ -5031,6 +5058,11 @@ void EmGravios_RunReactState(Em *em, EmWork *work)
     case GRAV_REACT_STATUS1_DOWNED_END:
         EmGravios_DownedGetUpHeld(em);
         break;
+
+
+
+
+
     case GRAV_REACT_HOLD2:
         EmGravios_Hold2(em);
         break;
@@ -5303,6 +5335,11 @@ void EmGravios_Update(Em *em)
         Em_ResetKindTimer(em);
         EmGravios_ChangeState(em, EM_GROUP_REACT, GRAV_REACT_HOLD2, EM_SYNC_OWNER);
         break;
+
+
+
+
+
     }
     switch (gQuest.stage) {
     case QUEST_ID_GRAVIOS_SCENE:

@@ -40,6 +40,9 @@
 #include "spark_fx.h"
 #include "vec_math.h"
 #include "em_script.h"
+
+
+
 /* prototypes of callees */
 void EmTail_Create(Em *);
 
@@ -3248,6 +3251,27 @@ void EmCephadrome_Status4LyingEnd(Em *em)
     }
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * CEPH_REACT_HOLD2: EM_DMG_ATTACK13 (Update resets the kind timer);
  * ChangeState ends all statuses on entry; the second hold every frame
@@ -4155,6 +4179,11 @@ void EmCephadrome_RunReactState(Em *em, EmWork *work)
     case CEPH_REACT_KNOCK_DOWN_PART3:
         EmCephadrome_KnockDown(em, work, 0);
         break;
+
+
+
+
+
     case CEPH_REACT_HOLD2:
         EmCephadrome_Hold2(em);
         break;
@@ -4284,6 +4313,11 @@ void EmCephadrome_Update(Em *em)
         Em_ResetKindTimer(em);
         EmCephadrome_ChangeState(em, EM_GROUP_REACT, CEPH_REACT_HOLD2, EM_SYNC_OWNER);
         break;
+
+
+
+
+
     case EM_DMG_ATTACK5:
         if (em->stance == EM_STANCE_UNDER) {
             EmCephadrome_ChangeState(em, EM_GROUP_REACT, CEPH_REACT_THROWN_OUT_ATTACK5, EM_SYNC_OWNER);

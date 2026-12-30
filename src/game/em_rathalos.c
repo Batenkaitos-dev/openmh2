@@ -21,6 +21,7 @@
  * what they are. The other motion, bone and sound numbers stay numbers.
  */
 #include "common.h"
+#include "content_area.h"
 #include "scene.h"
 #include "quest.h"
 #include "mine_point.h"
@@ -50,6 +51,9 @@
 #include "em_hermitaur.h"
 #include "em_script.h"
 #include "hud.h"
+
+
+
 /* prototypes of callees */
 void EmTail_Create(Em *);
 struct EmIdEntry;
@@ -5884,6 +5888,27 @@ void EmRathalos_StunDownedEnd(Em *em, EmWork *work)
     }
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * RATH_REACT_HOLD2: held by the second hold (Em_SetHold2), the players
  * flagged while it lasts, then the shake-off.
@@ -6787,7 +6812,7 @@ void EmRathalos_Reappear(Em *em, EmWork *work)
     switch (em->step) {
     case 0:
         if (QuestEm_CanAppear(em) == 1) {
-            em->posY = gAreaGroundY[em->area];
+            em->posY = AREA_AT(AT_GROUNDY, gAreaGroundY, em->area);
             em->stance = EM_STANCE_AIR;
             EmRathalos_ChangeState(em, EM_GROUP_FLY, RATH_FLY_LAND, 0);
             break;
@@ -7212,6 +7237,11 @@ void EmRathalos_RunReactState(Em *em, EmWork *work)
     case RATH_REACT_STUN_DOWNED_END:
         EmRathalos_StunDownedEnd(em, work);
         break;
+
+
+
+
+
     case RATH_REACT_HOLD2:
         EmRathalos_Hold2(em, work);
         
@@ -7488,6 +7518,11 @@ void EmRathalos_Update(Em *em)
         Em_ResetKindTimer(em);
         EmRathalos_ChangeState(em, EM_GROUP_REACT, RATH_REACT_HOLD2, 3);
         break;
+
+
+
+
+
     }
     switch (gQuest.stage) {
     case QUEST_ID_RATHALOS_SCENE_1:

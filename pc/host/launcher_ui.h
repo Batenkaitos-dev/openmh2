@@ -65,6 +65,8 @@
 #define UI_RGB_VEIL 0, 0, 0               /* the veil over the page under a question (not text) */
 #define UI_A_VEIL 150                     /* ... at this alpha */
 
+#define UI_NOTE_Y 68            /* a page's note: the middle of its line, and where the rows begin under it */
+#define UI_NOTE_ROWS_TOP 82
 /* Where launcher.c places the free parts of the making, the build and the first-run pages (y of the middle of a line or a bar, or of
  * a paragraph's first line; UI_*_ROWS_TOP: where the rows begin under them). */
 #define UI_MK_READ_Y 80        /* the making page: where it reads from */
@@ -95,6 +97,7 @@ enum {
     UR_SUMMARY = 256, /* the value is a page's summary (Home): it shrinks, then takes two lines, then ends with "..." */
     UR_TICK = 512,   /* a tick box before the label (a pack's row) */
     UR_ON = 1024,    /* ... and the box is ticked */
+    UR_CLOSE = 4096, /* on a page's first row: the page's rows stand 28 apart, not 30 (Home's ten rows with a build kit) */
     UR_CHANGED = 2048, /* a setting that is not its default: a green square before its value (the Defaults row puts it back) */
 };
 typedef struct UiRow {

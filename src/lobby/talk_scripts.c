@@ -33,6 +33,9 @@
 #include "chat_log.h"
 #include "lobby_labels.h"
 #include "lobby_menu.h"
+
+
+
 #include "lobby_text.h"
 #include "pad.h"
 #include "village_cond.h"
@@ -297,6 +300,11 @@ void Talk_PlayMorningJingle(u16 step)
  * step `step` (Talk_Finish). */
 void Talk_StepAction(u16 id, u16 step)
 {
+
+
+
+
+
     switch (id) {
     case NPC_NAMING_TALKER:
         Talk_GivePspGift(step);
@@ -350,11 +358,11 @@ s32 Talk_Finish(void)
                 Talk_StepAction(gTalkScript, gTalkEventStep);
                 Npc_ClearAllTalked();
             }
-            talks = gTalkLines[gTalkScript];
+            talks = TALK_LINES(gTalkScript);
             talks += gTalkLine;
             gift = talks->gift;
             if (gift != TALK_GIFT_NONE) {
-                giftRec = gTalkGifts[gTalkScript];
+                giftRec = TALK_GIFTS(gTalkScript);
                 giftRec += gift;
                 switch (giftRec->kind) {
                 case TALK_GIFT_MONEY:
@@ -2884,6 +2892,11 @@ s32 Talk_CheckHouseCook(u16 step)
  * with no events. */
 s32 Talk_Check(u16 script, u16 step)
 {
+
+
+
+
+
     switch (script) {
     case 1:
         return Talk_Check01(step);

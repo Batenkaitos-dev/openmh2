@@ -23,6 +23,7 @@
  * which is why they are separate files.
  */
 #include "common.h"
+#include "content_map.h"
 #include "syssettings.h"
 #include "scene.h"
 #include "area.h"
@@ -46,6 +47,7 @@
 #include "motion.h"
 #include "anim_file.h"
 #include "mem_util.h"
+#include "content_empak.h"
 
 #pragma opt_lifetimes off
 
@@ -255,8 +257,13 @@ void Tex_LoadFile(s32 file, s32 slot, s32 kind)
     LoadCompressedFile(buf, gTexFileIds[file]);
     if (slot == TEX_SLOT_AREA_MAP) {
         picture = 0;
+
+
+
+
         if (gScene.map < MAP_ARENA_NIGHT + 1) {
             picture = gMapPackTexIndex[gScene.map];
+
         }
         entry = (PackEntry *)(buf + 8);
         for (i = 0; i < picture; i++) {
@@ -285,7 +292,14 @@ void Tex_LoadStageFile(s32 map, s32 unusedQuestId, s32 slot, s32 kind)
     u8 *buf;
 
     buf = gLoadBuf;
+
+
+
+
+
+
     id = gStageTexFileIds[map];
+
     if (map == MAP_GREAT_ARENA || map == MAP_GREAT_ARENA_NIGHT) {
         if (Quest_IsVersus() == 1) {
             id = 16;
@@ -454,7 +468,7 @@ void Load_CommonAnim(s32 set)
 /* Loads the animation set of monster kind kind into gLoadBuf. */
 void Load_EmAnim(s32 unusedIdx, s32 kind)
 {
-    LoadCompressedFile(gLoadBuf, gEmAnimFiles[kind]);
+    LoadCompressedFile(gLoadBuf, EM_FILE(gEmAnimFiles, kind, EMPAK_ANIM));
 }
 
 /*
@@ -571,7 +585,7 @@ void Load_EmModelPack(s32 kind)
 {
     u8 *base = (*(u8 * *)&gSysSettings.dataBuf);
 
-    LoadCompressedFile(gLoadBuf, gEmMainModelPackFiles[kind]);
+    LoadCompressedFile(gLoadBuf, EM_FILE(gEmMainModelPackFiles, kind, EMPAK_MODEL));
     Pack_CopyParts01(gLoadBuf, base, base + MODEL_LOAD_SKEL_OFFSET);
 }
 
@@ -583,7 +597,7 @@ void Load_EmPartModelPack(s32 kind)
 {
     u8 *base = (*(u8 * *)&gSysSettings.dataBuf);
 
-    LoadCompressedFile(gLoadBuf, gEmPartModelPackFiles[kind]);
+    LoadCompressedFile(gLoadBuf, EM_FILE(gEmPartModelPackFiles, kind, EMPAK_PART));
     Pack_CopyParts01(gLoadBuf, base, base + MODEL_LOAD_SKEL_OFFSET);
 }
 

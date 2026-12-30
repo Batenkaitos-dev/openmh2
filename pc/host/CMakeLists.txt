@@ -132,7 +132,18 @@ if(MH2_PLATFORM STREQUAL "linux")
                     --archive "${CMAKE_CURRENT_BINARY_DIR}/test-disc.arc"
                     --no-window --gs-off --mute --no-card --quit-after 2 --core "${_fake}" ${_dirs})
   set_tests_properties(host_settings PROPERTIES PASS_REGULAR_EXPRESSION
-    "line 4: no button .bogus.*line 5: .nonsense. is not a gamepad button name.*line 9: ssaa is 1 [(]off[)], 2, 4, 8 or 16: ignored.*line 11: expected key = value.*line 12: .orig. is a setting of an earlier version.*line [0-9]+: .Nonsense. is not a key name.*unknown setting .usb_key_bogus.*line [0-9]+: .Nonsensestate. is not a key name.*enhancements: ssaa 4, hires on.*textures: dump on, packs on, folder /tmp/mh2-settings-test-textures.*keyboard typing: connected [(]F9 switches between typing.*widescreen: on [(]the camera and the 2D picture are 16:9.*save states: folder /tmp/mh2-settings-test-states[;] F5 saves, End loads, none and PageUp choose the slot.*mh2-core ended [(]0[)] after 2 VSyncs")
+    "line 4: no button .bogus.*line 5: .nonsense. is not a gamepad button name.*line 9: ssaa is 1 [(]off[)], 2, 4, 8 or 16: ignored.*line 11: expected key = value.*line 12: .orig. is a setting of an earlier version.*line [0-9]+: .Nonsense. is not a key name.*unknown setting .usb_key_bogus.*line [0-9]+: .Nonsensestate. is not a key name.*enhancements: ssaa 4, hires on.*textures: dump on, packs on, folder /tmp/mh2-settings-test-textures.*keyboard typing: connected [(]F9 switches between typing.*widescreen_hud: corners [(]the HUD.*widescreen: on [(]the camera and the 2D picture are 16:9.*save states: folder /tmp/mh2-settings-test-states[;] F5 saves, End loads, none and PageUp choose the slot.*mh2-core ended [(]0[)] after 2 VSyncs")
+  # hires = 4 is read, hires = 3 is refused with the row's rule and its line, and the run goes on; the control reads no bad value
+  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/test-hires.ini" "hires = 4\nhires = 3\n")
+  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/test-hires-ok.ini" "hires = 4\nhires = on\n")
+  host_add_exe_test(host_hires_rule mh2 --config "${CMAKE_CURRENT_BINARY_DIR}/test-hires.ini"
+                    --archive "${CMAKE_CURRENT_BINARY_DIR}/test-disc.arc"
+                    --no-window --gs-off --mute --no-card --quit-after 2 --core "${_fake}" ${_dirs})
+  set_tests_properties(host_hires_rule PROPERTIES PASS_REGULAR_EXPRESSION "line 2: hires is off, on [(]2x[)], 2 or 4: ignored")
+  host_add_exe_test(host_hires_rule_ctl mh2 --config "${CMAKE_CURRENT_BINARY_DIR}/test-hires-ok.ini"
+                    --archive "${CMAKE_CURRENT_BINARY_DIR}/test-disc.arc"
+                    --no-window --gs-off --mute --no-card --quit-after 2 --core "${_fake}" ${_dirs})
+  set_tests_properties(host_hires_rule_ctl PROPERTIES PASS_REGULAR_EXPRESSION "line 2: hires is off, on [(]2x[)], 2 or 4: ignored" WILL_FAIL TRUE)
     # a settings file with the frame rate (fps = 144), the old key of a development build (fps60 = on) and a rate not offered (fps = 50):
     # fps is read (line 1 says nothing), fps60 is a setting it does not use, 50 is refused with the row's rule; the fake core runs
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/test-old-fps.ini" "fps = 144\nfps60 = on\nfps = 50\n")
@@ -151,6 +162,10 @@ if(MH2_PLATFORM STREQUAL "linux")
                     --archive "${CMAKE_CURRENT_BINARY_DIR}/test-disc.arc" --hires --ssaa 2
                     --no-window --gs-off --mute --no-card --quit-after 2 --core "${_fake}" ${_dirs})
   set_tests_properties(host_hires PROPERTIES PASS_REGULAR_EXPRESSION "enhancements: ssaa 4, hires on")
+  host_add_exe_test(host_hires4 mh2 --config "${CMAKE_CURRENT_BINARY_DIR}/test-empty.ini"
+                    --archive "${CMAKE_CURRENT_BINARY_DIR}/test-disc.arc" --set hires=4 --ssaa 2
+                    --no-window --gs-off --mute --no-card --quit-after 2 --core "${_fake}" ${_dirs})
+  set_tests_properties(host_hires4 PROPERTIES PASS_REGULAR_EXPRESSION "enhancements: ssaa 16, hires 4x")
   # the textures' options: each alone, and what the usage names
   host_add_exe_test(host_texture_dump mh2 --config "${CMAKE_CURRENT_BINARY_DIR}/test-empty.ini"
                     --archive "${CMAKE_CURRENT_BINARY_DIR}/test-disc.arc" --texture-dump --textures /tmp/mh2-test-textures
@@ -162,8 +177,10 @@ if(MH2_PLATFORM STREQUAL "linux")
                     --no-window --gs-off --mute --no-card --quit-after 2 --core "${_fake}" ${_dirs})
   set_tests_properties(host_texture_packs PROPERTIES PASS_REGULAR_EXPRESSION "textures: dump off, packs on")
   host_add_exe_test(host_help mh2 --help)
+  # (a setting without a help text is printed by its name: no line ends after its key)
   set_tests_properties(host_help PROPERTIES PASS_REGULAR_EXPRESSION
-    "--texture-dump.*--texture-packs.*--textures FOLDER.*--usb-keyboard")
+    "--texture-dump.*--texture-packs.*--textures FOLDER.*--usb-keyboard"
+    FAIL_REGULAR_EXPRESSION "[(]null[)]|  \r?\n")
   # widescreen: the setting reaches the core as --widescreen
   host_add_exe_test(host_widescreen mh2 --config "${CMAKE_CURRENT_BINARY_DIR}/test-empty.ini"
                     --archive "${CMAKE_CURRENT_BINARY_DIR}/test-disc.arc" --widescreen
@@ -260,6 +277,57 @@ target_compile_definitions(host_hfr_back_old_test PRIVATE HFR_BACK_OLD)
 target_link_libraries(host_hfr_back_old_test PRIVATE m)
 host_add_exe_test(host_hfr_back_control host_hfr_back_old_test)
 set_tests_properties(host_hfr_back_control PROPERTIES WILL_FAIL TRUE)
+# the control of the step down part of the way: hfr_test.c built against the rule before (144, 120, 60, 30) must fail
+add_executable(host_hfr_down_old_test tests/hfr_test.c hfr.c)
+target_include_directories(host_hfr_down_old_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
+target_compile_options(host_hfr_down_old_test PRIVATE -Wall -Wextra -Werror)
+target_compile_definitions(host_hfr_down_old_test PRIVATE HFR_DOWN_OLD)
+target_link_libraries(host_hfr_down_old_test PRIVATE m)
+host_add_exe_test(host_hfr_down_control host_hfr_down_old_test)
+set_tests_properties(host_hfr_down_control PROPERTIES WILL_FAIL TRUE)
+# the control of the way back from 30: hfr_test.c built against the rule before (no return from 30)
+add_executable(host_hfr_back30_old_test tests/hfr_test.c hfr.c)
+target_include_directories(host_hfr_back30_old_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
+target_compile_options(host_hfr_back30_old_test PRIVATE -Wall -Wextra -Werror)
+target_compile_definitions(host_hfr_back30_old_test PRIVATE HFR_BACK30_OLD)
+target_link_libraries(host_hfr_back30_old_test PRIVATE m)
+host_add_exe_test(host_hfr_back30_control host_hfr_back30_old_test)
+set_tests_properties(host_hfr_back30_control PROPERTIES WILL_FAIL TRUE)
+# the control of the window on a slow card: hfr_test.c built against the rule before (a late copy given up at 50 ms, none waited for)
+add_executable(host_hfr_late_old_test tests/hfr_test.c hfr.c)
+target_include_directories(host_hfr_late_old_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
+target_compile_options(host_hfr_late_old_test PRIVATE -Wall -Wextra -Werror)
+target_compile_definitions(host_hfr_late_old_test PRIVATE HFR_LATE_OLD)
+target_link_libraries(host_hfr_late_old_test PRIVATE m)
+host_add_exe_test(host_hfr_late_control host_hfr_late_old_test)
+set_tests_properties(host_hfr_late_control PROPERTIES WILL_FAIL TRUE)
+
+# the control of a slow card's step down: hfr_test.c built against the rule before (late pictures count at real time alone)
+add_executable(host_hfr_slow_old_test tests/hfr_test.c hfr.c)
+target_include_directories(host_hfr_slow_old_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
+target_compile_options(host_hfr_slow_old_test PRIVATE -Wall -Wextra -Werror)
+target_compile_definitions(host_hfr_slow_old_test PRIVATE HFR_SLOW_OLD)
+target_link_libraries(host_hfr_slow_old_test PRIVATE m)
+host_add_exe_test(host_hfr_slow_control host_hfr_slow_old_test)
+set_tests_properties(host_hfr_slow_control PROPERTIES WILL_FAIL TRUE)
+
+# the control of a dead card: hfr_test.c built to wait for one at every step
+add_executable(host_hfr_stuck_old_test tests/hfr_test.c hfr.c)
+target_include_directories(host_hfr_stuck_old_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
+target_compile_options(host_hfr_stuck_old_test PRIVATE -Wall -Wextra -Werror)
+target_compile_definitions(host_hfr_stuck_old_test PRIVATE HFR_STUCK_OLD)
+target_link_libraries(host_hfr_stuck_old_test PRIVATE m)
+host_add_exe_test(host_hfr_stuck_control host_hfr_stuck_old_test)
+set_tests_properties(host_hfr_stuck_control PROPERTIES WILL_FAIL TRUE)
+
+# the control of the presenter's look at the display: hfr_test.c built against the rule before (the 2 s look alone)
+add_executable(host_hfr_refresh_old_test tests/hfr_test.c hfr.c)
+target_include_directories(host_hfr_refresh_old_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
+target_compile_options(host_hfr_refresh_old_test PRIVATE -Wall -Wextra -Werror)
+target_compile_definitions(host_hfr_refresh_old_test PRIVATE HFR_REFRESH_OLD)
+target_link_libraries(host_hfr_refresh_old_test PRIVATE m)
+host_add_exe_test(host_hfr_refresh_control host_hfr_refresh_old_test)
+set_tests_properties(host_hfr_refresh_control PROPERTIES WILL_FAIL TRUE)
 
 # The picture's scaling (scale.c): the sharp mode's filter and the whole-numbers size; scale_tool (png, bench) is a tool, not a test.
 add_executable(host_scale_test tests/scale_test.c scale.c)
@@ -277,6 +345,22 @@ target_include_directories(host_keyboard_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}
 target_compile_options(host_keyboard_test PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(host_keyboard_test PRIVATE SDL3::SDL3)
 host_add_exe_test(host_keyboard host_keyboard_test)
+
+# The development reader's presses by the game's own VBlank (padvb.h, input.c's MH2_PAD_VB), and its control: the host's old rule, three VBlanks behind, must fail.
+add_executable(host_input_sched_test tests/input_sched_test.c)
+target_include_directories(host_input_sched_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
+target_compile_options(host_input_sched_test PRIVATE -Wall -Wextra -Werror)
+host_add_exe_test(host_input_sched host_input_sched_test)
+host_add_exe_test(host_input_sched_control host_input_sched_test control)
+set_tests_properties(host_input_sched_control PROPERTIES WILL_FAIL TRUE)
+
+# The development pin MH2_HFR_ALPHAS (hfpin.h, gs.c's hf_before_vsync): the pin parsed, and as the last word after a live match that made a plan of five pictures; its control (no pin after the live match) must fail.
+add_executable(host_hfpin_test tests/hfpin_test.c)
+target_include_directories(host_hfpin_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
+target_compile_options(host_hfpin_test PRIVATE -Wall -Wextra -Werror)
+host_add_exe_test(host_hfpin host_hfpin_test)
+host_add_exe_test(host_hfpin_control host_hfpin_test control)
+set_tests_properties(host_hfpin_control PROPERTIES WILL_FAIL TRUE)
 
 # The plain game's pause keys (pace.c): the pause on Pause, the step on Period, both off while the keyboard types.
 add_executable(host_pace_test tests/pace_test.c pace.c)

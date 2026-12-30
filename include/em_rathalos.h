@@ -324,4 +324,8 @@ void EmRathalos_MoveByVelYCurve(Em *em, s32 kind);
 void EmRathalos_StartCurves(Em *em, u8 kind);
 u8 EmRathalos_UpdateCurves(Em *em);
 
+
+
+
+
 #endif /* EM_RATHALOS_H */

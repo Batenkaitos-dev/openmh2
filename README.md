@@ -25,7 +25,7 @@ from it, on your PC. Nothing made from your copy ever leaves your PC, and please
 3. The first time, the launcher walks you through the setup. You choose your disc image or folder, and the launcher
    copies your disc into one file (the game archive, 2.7 GB), builds the game on your PC (5 to 15 minutes) and sets
    up your memory card. You do this once. After an update, it only builds the game again.
-4. Press **Play**. If you'd rather go straight into the game next time, turn on **Skip this screen next time**.
+4. Press **Play**. If you'd rather go straight into the game next time, turn on **Skip launcher**.
 
 If you want to build OpenMH2 from the source code instead, see "Building from source" below.
 
@@ -56,16 +56,16 @@ The guide explains each of these, and how to turn it on.
 
 - **Higher frame rates**: 60 frames per second from the start, for smoother movement, and 120 or 144 if you like (on a PC with fewer than 8 processor threads, those run at 60). The game itself still takes 30 steps a second, as on the PS2, so it plays just the same. Choose 30 for the original picture.
 - **Play with a gamepad from the first screen**: a gamepad moves the whole launcher, the **Controller** page shows what your buttons do, and the left stick can move through the game's menus as well as the D-pad.
-- **Widescreen**: the game in 16:9, with more of the world to the sides. Movies stay 4:3.
-- **A sharper picture**: smoother edges (anti-aliasing, 2x to 16x), high resolution (twice the original, 1280x896), and a choice of how the picture is stretched to your screen (smooth, sharp or whole numbers).
+- **Widescreen**: the game in 16:9, with more of the world to the sides. The clock, the gauges, the map and the item box can move out to the corners of the screen. Movies stay 4:3.
+- **A sharper picture**: smoother edges (anti-aliasing, 2x to 16x), high resolution (2 or 4 times the original size), and a choice of how the picture is stretched to your screen (smooth, sharp or whole numbers).
 - **Texture packs**: replace the game's textures with your own PNG files, at the original size or larger (2x, 3x, etc.). OpenMH2 can save the game's textures for you to start from.
 - **Translation packs**: replace the game's text with a translation. OpenMH2 provides the tools to make one: see [Making a translation pack](#making-a-translation-pack).
 - **Save states**: save and load the whole game at almost any moment, with ten slots.
 - **Fast loading, fast-forward and pause**, and a key that moves the game forward one frame.
 - **Free camera and photo mode**: fly the camera through the village or a hunt, and take photos.
-- **Camera on the right stick**, as in modern games.
+- **Right stick camera**, as in modern games.
 - **Frontier controls**: a second way to play, with the attacks on the face buttons, the way Monster Hunter Frontier lays out the pad.
-- **Keyboard typing**: type names and chat on your keyboard, with stand-ins for a Japanese keyboard's extra keys.
+- **Keyboard text input**: type names and chat on your keyboard, with stand-ins for a Japanese keyboard's extra keys.
 - **Offline Dundorma**: visit Dundorma, the online town, without an internet connection. You can take its online
   quests and earn Hunter Rank, awards and rewards, saved to your memory card as usual.
 
@@ -111,7 +111,7 @@ A translation pack is a folder that replaces the game's text with your own. Noth
    ```
    python3 tools/pc/textpack.py check PACK --archive ARCHIVE
    ```
-5. Put the `PACK` folder in the `text_packs` folder of the user data folder. The launcher's **Content** page has **Open the translation packs folder**, which makes the `text_packs` folder if it is not there and opens it. Then choose your pack on the **Content** page, in **Translation pack** (below the texture packs): it lists **Off** and each folder of `text_packs`, by the name in its `pack.ini`. **This pack** says whether the game accepts it, and why not when it does not, and the launcher writes `text_pack = NAME` to `mh2.ini` when you press **Play**. You can also write that line yourself, where `NAME` is the pack folder's name, or start `mh2 --text-pack NAME` for one start. **Off** (`text_pack = off`) turns it off.
+5. Put the `PACK` folder in the `text_packs` folder of the user data folder. The launcher's **Content** page has **Open translation packs folder**, which makes the `text_packs` folder if it is not there and opens it. Then choose your pack on the **Content** page, in **Translation pack** (below the texture packs): it lists **Off** and each folder of `text_packs`, by the name in its `pack.ini`. **Pack check** says whether the game accepts it, and why not when it does not, and the launcher writes `text_pack = NAME` to `mh2.ini` when you press **Play**. You can also write that line yourself, where `NAME` is the pack folder's name, or start `mh2 --text-pack NAME` for one start. **Off** (`text_pack = off`) turns it off.
 
 A save state made with a pack loads only with the same pack.
 

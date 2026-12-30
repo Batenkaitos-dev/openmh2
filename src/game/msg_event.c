@@ -31,6 +31,7 @@
 #include "libc.h"
 #include "save.h"
 #include "prim.h"
+#include "content_map.h"
 
 /* An entry of a dated message-event list (MsgEvent_CheckList): in quest questId, event flag flag is
  * set once, message msg is requested (QuestMsgWin.request) and the seen flags 200 + ev[i] of the
@@ -107,7 +108,7 @@ void Quest_CheckCampAdvice(void)
 {
     Player *player = &gPlayers[gScene.localPlayer];
 
-    if (player->area == gScene.campArea && gQuest.hunted[12] > 0) {
+    if (player->area == CAMP_AREA() && gQuest.hunted[12] > 0) {
         MsgEvent_Check(MSGEV_CAMP);
     }
 }

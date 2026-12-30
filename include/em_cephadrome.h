@@ -299,4 +299,8 @@ u8 EmCephadrome_NextAreaPoint(Em *em, f32 *out);
 s32 EmCephadrome_IsUnderOffSand(Em *em);
 void EmCephadrome_StepAreaPoint(Em *em, u8 dir);
 
+
+
+
+
 #endif

@@ -9,6 +9,7 @@
 #include "common.h"
 #include "camera.h"
 #include "em.h"
+#include "content_empak.h"
 #include "objhead.h"
 #include "capsule.h"
 #include "area.h"
@@ -116,7 +117,7 @@ void Cam_PushOutOfEms(f32 *pos, f32 *unused1)
             probe[1] = pos[1] + sphere[1];
             probe[2] = pos[2] + sphere[2];
             if (gScene.inLobby == 0) {
-                shape = gEmBoneHits[em->type];
+                shape = EM_KIND_ROW(gEmBoneHits, em->type);
             } else {
                 shape = gEmBoneHitsLobby[em->type];
             }

@@ -359,6 +359,7 @@ struct Backend
     Readback readbacks[MH2GS_READBACKS];   /* id % MH2GS_READBACKS */
     uint64_t readback_count = 0;
     bool high_resolution_scanout = false;
+    bool quad_scanout = false;   /* (development switch MH2GS_SCANOUT=4) the scan-out shows each of the 16 samples as a pixel */
     std::unique_ptr<Mh2Tex::Textures> textures;   /* dumping and replacement; null when both are off */
     uint32_t vram_size = 0;
     std::unique_ptr<Mid> mid;                     /* null unless the in-between picture is on */
@@ -386,6 +387,10 @@ double now_ms()
 {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
+
+#define PT_BEGIN(vs, n, bytes, events) ((void)0)
+#define PT(seg, pic) ((void)0)
+#define PT_SRC(k, ch) ((void)0)
 
 /* Never destroyed by the C++ runtime: at process exit (a DLL's detach on
  * Windows) the Vulkan driver may be half gone, and the NVIDIA one crashed
@@ -513,6 +518,12 @@ extern "C" MH2GS_API int mh2gs_init(const mh2gs_config *cfg)
     b->iface.set_clut_bank_reload(bank_reload);
     b->vram_size = opts.vram_size;
     b->high_resolution_scanout = cfg->high_resolution_scanout && cfg->super_sampling >= 4;
+    /* The 4x scan-out: the host asks for it as 4 (high_resolution_scanout), or a development switch does (DEV_ENV is null in a release): with
+     * 16 samples every sample is a pixel of its own, four times the width and height. The library falls back to the double picture by itself
+     * where it cannot. */
+    b->quad_scanout = b->high_resolution_scanout && cfg->super_sampling >= 16 && cfg->high_resolution_scanout == 4;
+    if (const char *e = DEV_ENV("MH2GS_SCANOUT"))
+        b->quad_scanout = b->quad_scanout || (b->high_resolution_scanout && cfg->super_sampling >= 16 && e[0] == '4');
     bool any_pack = false;
     for (uint32_t i = 0; cfg->texture_pack_dirs && i < cfg->texture_pack_count; i++)
         any_pack = any_pack || (cfg->texture_pack_dirs[i] && *cfg->texture_pack_dirs[i]);
@@ -751,6 +762,7 @@ bool readback_format_ok(const ScanoutResult &res)
     return fmt == VK_FORMAT_R8G8B8A8_UNORM || fmt == VK_FORMAT_R8G8B8A8_SRGB;
 }
 
+
 VSyncInfo make_vsync_info(uint32_t field)
 {
     VSyncInfo info = {};
@@ -761,6 +773,7 @@ VSyncInfo make_vsync_info(uint32_t field)
     info.anti_blur = true;
     info.force_progressive = true;
     info.high_resolution_scanout = g->high_resolution_scanout;
+    info.quad_resolution_scanout = g->quad_scanout;
     return info;
 }
 
@@ -1210,11 +1223,14 @@ static void piclog(Mid &m, size_t n, const int *st);
 static void th_finish(Mid &m);
 
 
+#define PT_END() ((void)0)
+
 uint64_t vsync_rf(Mid &m, uint32_t field, int readback)
 {
     Mh2Interp::Step &seg = m.seg;
     GSInterface &I = g->iface;
     const size_t n = m.alphas.size();
+    PT_BEGIN(m.nvs, n, seg.data.size(), seg.events.size());
     m.planned = false;
     m.draw_ctx = last_ctx(seg);
     std::vector<int> pmo(n, -1);   /* design C: the moment of the pass's streams each in-between picture is made from (13.11); -1: the first renderer's plan (design B) */
@@ -1295,11 +1311,14 @@ uint64_t vsync_rf(Mid &m, uint32_t field, int readback)
     if (g->textures)
         tex_spec(g, true);
     idle_if_serial(I);
+    PT(SPEC, Mh2PTime::NONE);
     /* the real chain, for its picture */
     mid_feed(m, seg);
+    PT(FEED, Mh2PTime::REAL);
     I.flush();
     ScanoutResult real = I.vsync(make_vsync_info(field));
     idle_if_serial(I);
+    PT(SCAN, Mh2PTime::REAL);
     uint64_t id = 0;
     if (readback_format_ok(real) && readback)
     {
@@ -1307,6 +1326,7 @@ uint64_t vsync_rf(Mid &m, uint32_t field, int readback)
         m.last_p = id;
         notify(id, -1);
     }
+    PT(RB, Mh2PTime::REAL);
     if (late_decide && pw)
         m.th_pending = false;   /* no wait here: each picture waits for its moment in the loop below */
     else if (late_decide)
@@ -1320,6 +1340,7 @@ uint64_t vsync_rf(Mid &m, uint32_t field, int readback)
         if (!usepass)
             start_worker();
     }
+    PT(ASM, Mh2PTime::NONE);
     double tr1 = g->costs ? now_ms() : 0;
     I.rewind_speculation();
     if (g->textures)
@@ -1329,9 +1350,11 @@ uint64_t vsync_rf(Mid &m, uint32_t field, int readback)
     }
     regs_restore(I, saved);
     idle_if_serial(I);
+    PT(REWIND, 0);
     double tw0 = g->costs ? now_ms() : 0;
     /* the plan (made by the worker): mid_plan's statistics */
     const bool ok = usepass || pw ? true : m.vw->wait_plan();   /* (the wait by picture: each picture takes the plan's word, when it needs it, below) */
+    PT(PLAN, Mh2PTime::NONE);
     bool pw_bok = true, pw_bok_known = false, pw_late_after_first = false;
     int pw_st[16] = {};   /* (MH2GS_PICLOG) each picture's answer: 1 a moment, 0 late, -1 none */
     if (g->costs)
@@ -1440,15 +1463,19 @@ uint64_t vsync_rf(Mid &m, uint32_t field, int readback)
                 }
                 regs_restore(I, saved);
                 idle_if_serial(I);
+                PT(REWIND, k);
             }
+            else
+                PT(OTHER, Mh2PTime::NONE);
             Mh2Interp::Step pwstep;
             bool pwC = false;
             if (pw)
             {
                 /* the wait by picture: the host waits for this picture's moment until its deadline (notify index -16 - k), then the moment is taken if it is there; a late moment or none is B's picture */
                 const size_t sk = k < 6 ? k : 5;
-                notify(0, -16 - int(k));
+                    notify(0, -16 - int(k));
                 bool sks = false;
+                PT(WAIT, k);   /* the host's wait for the moment; the moment's take (th_moment_try: the step's skeleton copied and the window's chunks added) is the kind TAKE */
                 const int st = th_moment_try(m, alpha_256(m.alphas[k]), pwstep, sks);
                 pw_st[k < 16 ? k : 15] = st;
                 if (st == 1)
@@ -1475,14 +1502,18 @@ uint64_t vsync_rf(Mid &m, uint32_t field, int readback)
                         m.src_n[sk][st == 0 ? 1 : 2]++;
                 }
             }
+                PT(WAIT, k);
             if (skipk[k])
             {
+                PT_SRC(k, 'S');
                 mids.push_back(ScanoutResult());   /* no picture: the host shows the one before */
                 continue;
             }
             double t1 = g->costs ? now_ms() : 0;
             /* the worker's buffer of this picture, once the worker has made it (mh2gs_pic.hpp); none if the worker has no batch of this step */
             const std::vector<uint8_t> *pic = !usepass && !pwC ? mh2gs_pic(*m.vw, m.pic_data, m.nvs, k) : nullptr;
+            PT(PIC, k);
+            PT_SRC(k, pwC ? 'C' : pmo[k] >= 0 ? 'M' : pic ? 'B' : 'b');
             double t2 = g->costs ? now_ms() : 0;
             /* the picture's stream, chosen alike in both builds (mh2gs_feed.hpp): the moment the wait took, else the moment decided before, else
              * the plan's vertices (MH2GS_SPECSKIP=2, a development bisection: the real chain drawn again, with no interpolation) */
@@ -1505,10 +1536,12 @@ uint64_t vsync_rf(Mid &m, uint32_t field, int readback)
                     mid_feed(m, seg);   /* no buffer of this step: the step's own data, never another step's */
                 break;
             }
+            PT(FEED, k);
             notify(0, -2);
             double t3 = g->costs ? now_ms() : 0;
             mids.push_back(mid_scan(m, field, true, m.draw_ctx));
             idle_if_serial(I);
+            PT(SCAN, k);
             if (readback_format_ok(mids[k]))
             {
                 /* the copy is started at once (the scan-out image is the picture's own), and the host told */
@@ -1516,6 +1549,7 @@ uint64_t vsync_rf(Mid &m, uint32_t field, int readback)
                 m.st.mids++;
                 notify(m.mid_ids[k], int(k));
             }
+            PT(RB, k);
             if (g->costs)
             {
                 g->ms_x[2] += t1 - t0;
@@ -1523,6 +1557,7 @@ uint64_t vsync_rf(Mid &m, uint32_t field, int readback)
                 g->ms_x[4] += now_ms() - t3;
             }
         }
+    PT(OTHER, Mh2PTime::NONE);
     double tr2 = g->costs ? now_ms() : 0;
     I.end_speculation();
     if (g->textures)
@@ -1530,6 +1565,7 @@ uint64_t vsync_rf(Mid &m, uint32_t field, int readback)
     regs_restore(I, saved);
     idle_if_serial(I);
     s_b_inside = false;
+    PT(END, Mh2PTime::NONE);
     if (g->costs)
     {
         g->ms_spec_begin += tr1 - tr0;
@@ -1541,6 +1577,7 @@ uint64_t vsync_rf(Mid &m, uint32_t field, int readback)
         /* the wait by picture: the worker was started for every picture; it is waited for before the step is remembered, and the step's pass data is done with */
         if (m.vw->wait_plan())
             m.vw->wait(n - 1);
+        PT(WORKER, Mh2PTime::NONE);
         piclog(m, n, pw_st);
         th_finish(m);
         m.pw_steps++;
@@ -1600,9 +1637,9 @@ uint64_t vsync_rf(Mid &m, uint32_t field, int readback)
                     m.pw_b_steps = 0;
                     m.pw_b_len = m.pw_letgo ? m.pw_letgo << std::min<uint32_t>(m.pw_giveups - 1, 10) : 0;
                     if (m.pw_b_len)
-                        mid_log("the pass's moments were late after the first in %d of 32 steps: in-between pictures from B for %u steps (give-up %u)", nl, m.pw_b_len, m.pw_giveups);
+                        mid_log("the pass's moments were late after the first in %d of 32 steps: in-between frames from B for %u steps (give-up %u)", nl, m.pw_b_len, m.pw_giveups);
                     else
-                        mid_log("the pass's moments were late after the first in %d of 32 steps: in-between pictures from B at this rate from here", nl);
+                        mid_log("the pass's moments were late after the first in %d of 32 steps: in-between frames from B at this rate from here", nl);
                 }
             }
         }
@@ -1635,17 +1672,23 @@ uint64_t vsync_rf(Mid &m, uint32_t field, int readback)
             m.ph_max = 0;
             m.pw_hist = 0;
             m.pw_n = 0;
-            mid_log("in-between pictures from the pass again after %u steps from B (give-up %u): the next give-up waits %u", m.pw_b_steps, m.pw_giveups, m.pw_letgo << std::min<uint32_t>(m.pw_giveups, 10));
+            mid_log("in-between frames from the pass again after %u steps from B (give-up %u): the next give-up waits %u", m.pw_b_steps, m.pw_giveups, m.pw_letgo << std::min<uint32_t>(m.pw_giveups, 10));
             m.pw_b_steps = 0;
         }
     }
+    PT(FIN, Mh2PTime::NONE);
     mid_remember(m, seg);   /* the worker has made every picture it was to: the plan is not read again */
     m.tainted = false;
+    PT(REMEMBER, Mh2PTime::NONE);
     double tc0 = g->costs ? now_ms() : 0;
-    mid_feed(m, seg);   /* the real chain, for good */
-    I.flush();
-    I.vsync(make_vsync_info(field));
-    idle_if_serial(I);
+    {
+        mid_feed(m, seg);   /* the real chain, for good */
+        PT(FEED, Mh2PTime::GOOD);
+        I.flush();
+        I.vsync(make_vsync_info(field));
+        idle_if_serial(I);
+        PT(SCAN, Mh2PTime::GOOD);
+    }
     {
         static FILE *mh = DEV_ENV("MH2GS_MIDHASH") ? fopen(DEV_ENV("MH2GS_MIDHASH"), "w") : nullptr;
         static uint64_t chain_no = 0;
@@ -1666,6 +1709,8 @@ uint64_t vsync_rf(Mid &m, uint32_t field, int readback)
         m.mid_id = m.mid_ids[0];
     else
         m.mid_ids.clear();
+    PT(OTHER, Mh2PTime::NONE);
+    PT_END();
     return id;
 }
 
@@ -2093,6 +2138,7 @@ static int th_moment_try(Mid &m, uint32_t al, Mh2Interp::Step &out, bool &skip)
         add_window(wi);
     return 1;
 }
+
 
 /* The step's pass data is done with (after its last picture): what th_assemble does at its end. */
 static void th_finish(Mid &m)
@@ -2545,6 +2591,53 @@ extern "C" MH2GS_API void mh2gs_interp_stop(void)
     g->interp_state = 3;
 }
 
+extern "C" MH2GS_API int mh2gs_interp_resume(void)
+{
+    if (!g || !g->mid || g->mid->active || g->interp_state != 3)
+        return 0;
+    Mid &m = *g->mid;
+    /* begun anew at the next real step: the give-up gave what the interval held to the renderer (b_release), and nothing was captured or fed
+     * to the second renderer since; the chain, the plan and the pictures of before are dropped, the pass phases' counts kept */
+    m.cap.reset();
+    m.seg.clear();
+    m.prev.clear();
+    m.prev_idx.clear();
+    m.q.clear();
+    m.have_prev = false;
+    m.planned = false;
+    m.tainted = false;
+    m.ready = false;
+    m.mid_id = 0;
+    m.test_mid = 0;
+    m.prevpic.clear();
+    m.late_hist = 0;
+    m.late_n = 0;
+    {
+        std::lock_guard<std::mutex> lk(m.th_mx);
+        /* the pass thread's step of before (its windows' serials and places) and the records it kept meanwhile (mh2gs_pass2 is not held by
+         * the give-up): none of them is waited for or read again */
+        m.th_serials.clear();
+        m.th_marks.clear();
+        if (!m.pwin.empty())
+        {
+            m.pfloor = std::max(m.pfloor, m.pwin.rbegin()->first);
+            pass2_erase(m, m.pwin.begin(), m.pwin.end());
+        }
+        m.alt.clear();
+        m.alt_x.clear();
+        m.alt_done.clear();
+        m.alt_done_x.clear();
+        m.alt_nm = m.alt_nm_done = 1;
+        m.alt_mo = 0;
+        m.alt_windows = m.alt_ok_windows = 0;
+        m.alt_use = m.alt_bad = m.alt_real = m.alt_in = false;
+    }
+    m.th_pending = false;
+    m.active = true;
+    g->interp_state = 1;
+    return 1;
+}
+
 extern "C" MH2GS_API void mh2gs_pass(uint32_t kind, uint32_t arg, const void *data, size_t bytes)
 {
     if (!g || !g->mid || !g->mid->active || !g->mid->alt_on)
@@ -2827,10 +2920,10 @@ extern "C" MH2GS_API void mh2gs_camera(const float *m)
         g->mid->cap.camera(m);
 }
 
-extern "C" MH2GS_API void mh2gs_model(uint32_t handle, uint32_t flags, uint32_t prog, const float *world, const float *cam, uint32_t site)
+extern "C" MH2GS_API void mh2gs_model(uint32_t handle, uint32_t flags, uint32_t prog, const float *world, const float *cam, uint32_t site, uint32_t owner)
 {
     if (g && g->mid && g->mid->active && (handle ? (world && cam) : true))   /* handle 0: the end of a labelled run (no matrix) */
-        g->mid->cap.model(handle, flags, prog, world, cam, site);
+        g->mid->cap.model(handle, flags, prog, world, cam, site, owner);
 }
 
 extern "C" MH2GS_API void mh2gs_anchor(uint32_t id, const float *point, const float *cam)
@@ -3122,7 +3215,7 @@ extern "C" MH2GS_API void mh2gs_shutdown(void)
                 for (int j = 0; j < 5; j++)
                     tot[j] += g->mid->src_n[k][j];
             const uint64_t all = tot[0] + tot[1] + tot[2] + tot[3] + tot[4];
-            mid_log("frame rate: in-between pictures by source: %llu from the pass (%.1f %%), %llu B's for a late moment, %llu B's for no moment, %llu not made, %llu B's by choice; give-ups %u, steps in B's phase %llu",
+            mid_log("frame rate: in-between frames by source: %llu from the pass (%.1f %%), %llu B's for a late moment, %llu B's for no moment, %llu not made, %llu B's by choice; give-ups %u, steps in B's phase %llu",
                     (unsigned long long)tot[0], all ? 100.0 * double(tot[0]) / double(all) : 0.0, (unsigned long long)tot[1], (unsigned long long)tot[2], (unsigned long long)tot[3],
                     (unsigned long long)tot[4], g->mid->pw_giveups, (unsigned long long)g->mid->pw_b_total);
         }

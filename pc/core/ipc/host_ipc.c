@@ -433,7 +433,7 @@ void Ipc_GsCamera(const float m[32])
 #define MODEL_PROBE 32u
 #define MODEL_LIFE 8u
 typedef struct {
-    unsigned int top, last, handle, flags, prog, gen, used, site, mask;
+    unsigned int top, last, handle, flags, prog, gen, used, site, mask, owner;
     float world[16];
     float cam[32];
     float vp[16];
@@ -508,7 +508,7 @@ void Ipc_GsPlanUsed(unsigned int vblank)
 }
 
 void Ipc_GsModelSet(unsigned int top, unsigned int last, unsigned int handle, unsigned int flags, unsigned int prog, const float *world, const float *cam, unsigned int site, const float *vp,
-                    unsigned int mask)
+                    unsigned int mask, unsigned int owner)
 {
     if (!Pal_GsLabels)
         return;
@@ -522,6 +522,7 @@ void Ipc_GsModelSet(unsigned int top, unsigned int last, unsigned int handle, un
     use->prog = prog;
     use->site = site;
     use->mask = mask;
+    use->owner = owner;
     use->gen = sGen;
     use->used = 0;
     memcpy(use->world, world, sizeof(use->world));
@@ -762,6 +763,7 @@ int Ipc_GsModelTag(unsigned int taddr, IpcLabel *out)
                 out->prog = e->prog;
                 out->site = e->site;
                 out->mask = e->mask;
+                out->owner = e->owner;
                 memcpy(out->world, e->world, sizeof(out->world));
                 memcpy(out->cam, e->cam, sizeof(out->cam));
                 memcpy(out->vp, e->vp, sizeof(out->vp));
@@ -775,6 +777,7 @@ int Ipc_GsModelTag(unsigned int taddr, IpcLabel *out)
                 m.top = e->top;
                 m.last = e->last;
                 m.site = e->site;
+                m.owner = e->owner;
                 memcpy(m.world, e->world, sizeof(m.world));
                 memcpy(m.cam, e->cam, sizeof(m.cam));
                 put(MH2IPC_REC_MODEL, e->handle, e->flags, &m, sizeof(m), NULL, 0);

@@ -43,6 +43,7 @@
 #include "vec_math.h"
 #include "em_chameleos.h"
 #include "em_kind38.h"
+#include "pal.h"
 /* The game built this file at optimization level 4. */
 #pragma optimization_level 4
 /* prototypes of callees */
@@ -1435,12 +1436,14 @@ void ThunderSpark_DrawPart(DrawSlot *node)
                 Mtx_Concat3x3(mtx, gCamYawMtx);
                 break;
             }
+            PC_GS_OWNER_ANEW(node, obj->type == SPARK_KHEZU_DISCHARGE && part->look != 0 ? obj->timer : -1);
             if (part->sorted != SPARK_DRAW_ADD) {
                 Effect_DrawModel(mesh, mtx, color, flags, materials);
             } else {
                 Gs_SetState(RS_COLOR2, color);
                 Effect_DrawModelAdd(mesh, mtx, materials);
             }
+            PC_GS_OWNER_END();
             Gs_SetState(RS_ZWRITE, 1);
             break;
         }

@@ -300,4 +300,8 @@ u8 EmKhezu_UpdateCurves(Em *em);
 u8 EmKhezu_NearestCeilingPoint(Em *em, f32 *out);
 s32 EmKhezu_InSpecialArea(u16 area);
 
+
+
+
+
 #endif /* EM_KHEZU_H */

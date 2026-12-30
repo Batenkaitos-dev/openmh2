@@ -75,12 +75,44 @@ int hfr_plan_half(double b_ns, uint16_t *alpha, double *tau)
 
 int hfr_step_down(int rate, double refresh_hz)
 {
-    if (rate >= 144) {
+#ifdef HFR_DOWN_OLD
+    if (rate >= 144) {   /* (the unit test's control) the rule before: 144, 120, 60, 30 */
         if (hfr_divider(refresh_hz, 120) == hfr_divider(refresh_hz, 144))
             return 60;
         return 120;
     }
     return rate > 60 ? 60 : 30;
+#else
+    if (rate <= 60)
+        return 30;
+    if (refresh_hz > 0) {
+        /* one picture every N refreshes, N the smallest that leaves HFR_DOWN_NUM / HFR_DOWN_DEN of the pictures at the most */
+        const int d = hfr_divider(refresh_hz, rate);
+        const int n = (HFR_DOWN_DEN * d + HFR_DOWN_NUM - 1) / HFR_DOWN_NUM;
+        const int nr = (int)floor(refresh_hz / (double)n + 0.5);
+        if (nr > 60 && nr < rate)
+            return nr;
+    }
+    return 60;
+#endif
+}
+
+int hfr_step_up(int rate, int asked, double refresh_hz)
+{
+#ifdef HFR_DOWN_OLD
+    (void)rate;   /* (the unit test's control) the rule before: straight to the rate asked */
+    (void)refresh_hz;
+    return asked;
+#else
+    int r = asked;
+    for (int i = 0; i < 16 && r > rate; i++) {
+        const int nx = hfr_step_down(r, refresh_hz);
+        if (nx <= rate)
+            break;
+        r = nx;
+    }
+    return r;
+#endif
 }
 
 void hfr_back_down(HfrBack *b)
@@ -110,6 +142,48 @@ int hfr_back_window(HfrBack *b, int rate, int asked, int nl)
         return 0;
     b->clean = 0;
     return asked;
+#endif
+}
+
+void hfr_back30_fall(HfrBack30 *b)
+{
+    int d = b->falls < HFR_UP_DOUBLINGS ? b->falls : HFR_UP_DOUBLINGS;
+    b->falls++;
+    b->records = 0;
+    b->windows = 0;
+    b->need = (uint32_t)HFR_UP_WINDOWS << d;
+}
+
+int hfr_back30_vsync(HfrBack30 *b, int asked)
+{
+#ifdef HFR_BACK30_OLD
+    (void)b;   /* the rule before: a fall to 30 is for the rest of the run */
+    (void)asked;
+    return 0;
+#else
+    if (!b->need || asked < 60)
+        return 0;
+    if (++b->records < HFR_BACK30_RECORDS)
+        return 0;
+    b->records = 0;
+    if (++b->windows < b->need)
+        return 0;
+    b->windows = 0;
+    b->need = 0;   /* the next fall asks again */
+    return 60;
+#endif
+}
+
+int hfr_refresh_due(double now_ns, double t_check_ns, double refresh_ns, uint32_t disp, uint32_t disp_last)
+{
+    if (refresh_ns <= 0 || now_ns >= t_check_ns)
+        return 1;
+#ifdef HFR_REFRESH_OLD
+    (void)disp;
+    (void)disp_last;
+    return 0;
+#else
+    return disp != disp_last;
 #endif
 }
 
@@ -209,3 +283,62 @@ int hfr_queue_take(uint64_t tau, uint64_t shown_tau)
     return 1;
 }
 #endif
+
+int hfr_overdue_drop(double now_ns, double tau_ns, double newer_tau_ns)
+{
+#ifdef HFR_LATE_OLD
+    (void)newer_tau_ns;
+    return now_ns >= tau_ns + HFR_OVERDUE_NS;
+#else
+    return now_ns >= tau_ns + HFR_OVERDUE_NS && newer_tau_ns > tau_ns;
+#endif
+}
+
+int hfr_wait_due(double now_ns, double begun_ns, int stuck)
+{
+#ifdef HFR_LATE_OLD
+    (void)now_ns;
+    (void)begun_ns;
+    (void)stuck;
+    return 0;
+#else
+#ifdef HFR_STUCK_OLD
+    stuck = 0;   /* (the control: a dead card is waited for at every step) */
+#endif
+    return !stuck && now_ns - begun_ns >= HFR_WAIT_NS;
+#endif
+}
+
+void hfr_slow_skip(HfrSlow *s)
+{
+    s->n = 0;
+    s->slow = 0;
+}
+
+void hfr_slow_hold(HfrSlow *s)
+{
+    hfr_slow_skip(s);
+    s->hold = HFR_SLOW_HOLD;
+}
+
+int hfr_slow_pic(HfrSlow *s, int slow, int rate)
+{
+#ifdef HFR_SLOW_OLD
+    (void)s;
+    (void)slow;
+    (void)rate;
+    return 0;
+#else
+    if (s->hold) {
+        s->hold--;
+        return 0;
+    }
+    s->n++;
+    s->slow += slow != 0;
+    if (s->n < (uint32_t)rate)
+        return 0;
+    const int down = s->slow * 4 >= s->n * 3;
+    hfr_slow_skip(s);
+    return down;
+#endif
+}

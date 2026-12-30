@@ -20,6 +20,7 @@
  * the plain string format (gArenaStrFmt).
  */
 #include "common.h"
+#include "content_map.h"
 #include "lobby_text.h"
 #include "item.h"
 #include "scene.h"
@@ -1212,7 +1213,7 @@ void ArenaCup_DrawHeldQuest(ArenaCupMenu *cup, s16 x, s16 y)
         Quest_DrawArenaTeams(x - 20, y + 6, gLobby->players, gLobbyLevel2Sel - 1);
     } else {
         memset(offs, 0, sizeof(offs));
-        mapId = gMapGroupMapIds[Map_Group(quest->map) * 2];
+        mapId = gMapGroupMapIds[MAP_LIKE(Map_Group(quest->map)) * 2];   /* a pack map's sheet takes its like map's frame: the table holds the game's groups only */
         Menu_DrawQuestSheet(x - 40, y - 10, 320, 360, offs, 0, mapId, -1);
         Quest_DrawOverview(x, y, quest);
     }

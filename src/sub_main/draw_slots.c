@@ -32,6 +32,7 @@
 #include "libc.h"
 #include "engine_util.h"
 #include "vec_math.h"
+#include "pal.h"
 
 extern DrawSlot gHudDrawHooks[4];
 extern DrawSlot gDrawSlotsB[256];
@@ -334,7 +335,9 @@ void Task_RunList(u32 *list)
         if (list == NULL) {
             break;
         }
+        PC_GS_OWNER(list);
         ((DrawSlot *)list)->draw((DrawSlot *)list);
+        PC_GS_OWNER_END();
     }
 }
 

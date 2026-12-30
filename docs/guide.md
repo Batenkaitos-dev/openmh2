@@ -110,7 +110,7 @@ can leave any step (**Set up later**) and come back to it the next time you star
 
 1. **Your game files.** The launcher looks for your copy of the game next to `mh2`, in the folder above it and in the
    folder `MH2_ORIG_DIR` names, and offers what it finds. You can also choose a disc image or a folder yourself.
-2. **Making the game archive.** This is a copy of your disc in one file. It needs 2.7 GB of free space, and the launcher
+2. **Creating the game archive.** This is a copy of your disc in one file. It needs 2.7 GB of free space, and the launcher
    shows how much you have. It checks each file against the NTSC-J disc first, and names any file that doesn't match.
    **Cancel** stops the work and removes the half-written file. At the end it times the game's movies, once. From now on
    the game runs from the archive, and you can put your disc away.
@@ -144,22 +144,22 @@ belong to your system, so you need the mouse or the keyboard there, once, when y
 
 | Page | What it has |
 |---|---|
-| **Home** | **Play**, the pages below, **Skip this screen next time** (turn it on to go straight into the game) and **Quit**. In a release it also has **Build the game**, which shows whether the game is built. If something is wrong with the game archive, a line at the top says so |
-| **Game archive** | where your archive is, its size and your free space; **Make the archive from a disc image...** or **from a folder...**; choose another archive; **Make the movie table** (shown only when the table is missing) |
+| **Home** | **Play**, the pages below, **Skip launcher** (turn it on to go straight into the game) and **Quit**. In a release it also has **Build the game**, which shows whether the game is built. If something is wrong with the game archive, a line at the top says so |
+| **Game archive** | where your archive is, its size and your free space; **Create from disc image...** or **Create from folder...**; choose another archive; **Create movie table** (shown only when the table is missing) |
 | **Memory cards** | the card in each slot, the cards in the folder, **New card...**, **Import cards from an earlier version...**, open the memory cards folder |
-| **Graphics** | anti-aliasing, high resolution, frames per second, picture scaling and its sharpness, fullscreen, V-Sync, mute, saving and using textures |
-| **Game** | widescreen, Offline Dundorma, **Frontier controls**, fast loading, keyboard typing, the save states folder, and four pages: the Japanese keyboard's keys, **Cameras** (the free camera, and **Camera settings** for the camera on the right stick), the save state, pause and speed keys, and **Controller** (the gamepad you play with, **Left stick in menus**, and what the buttons do) |
-| **Content** | your texture packs: which ones are on and in what order, and how much memory they may use. Below the list, **Translation pack** chooses a translation (**Off**, or a folder of `text_packs`; Left and Right), **This pack** says whether the game accepts it, and **Open the translation packs folder** opens where they go. [Translation packs](#translation-packs), below, has the rest |
+| **Graphics** | anti-aliasing, high resolution, frames per second, image scaling and its sharpness, fullscreen, V-Sync, mute, saving and using textures |
+| **Game** | widescreen, **Widescreen HUD** (grey while widescreen is off), Offline Dundorma, **Frontier controls**, fast loading, keyboard text input, the save states folder, and four pages: the Japanese keyboard's keys, **Cameras** (the free camera, and **Camera settings** for the camera on the right stick), the save state, pause and speed keys, and **Controller** (the gamepad you play with, **Left stick in menus**, and what the buttons do) |
+| **Content** | your texture packs: which ones are on and in what order, and how much memory they may use. Below the list, **Translation pack** chooses a translation (**Off**, or a folder of `text_packs`; Left and Right), **Pack check** says whether the game accepts it, and **Open translation packs folder** opens where they go. [Translation packs](#translation-packs), below, has the rest |
 | **Folders and logs** | open the user data folder and the logs folder, show the last log, and see where your photos and settings are saved |
 
 When you have changed something on the Graphics, Game, Camera settings or Controller page, **Defaults** appears at the
 end of it and puts the page back to normal.
 
-Your changes are saved in `mh2.ini` when you press **Play**, or when you answer **Yes** to "Save the changes?" as you
+Your changes are saved in `mh2.ini` when you press **Play**, or when you answer **Yes** to "Save changes?" as you
 quit. Only the lines you changed are touched, so your own comments and lines stay. A setting you gave on the command line
 (`--ssaa 8`) is shown with "(command line)". It counts for this start only, and the file keeps what it had.
 
-If you turned on **Skip this screen next time** and want the launcher back, start `mh2` with `--launcher`, or hold
+If you turned on **Skip launcher** and want the launcher back, start `mh2` with `--launcher`, or hold
 **Shift** while it starts (Windows). It also opens by itself when the game can't start without it, because the game
 archive or its movie table is missing or doesn't suit this version.
 
@@ -239,10 +239,10 @@ to the program, OpenMH2 uses that one, and otherwise the one in the user data fo
 | `cards`, `card1`, `card2` | the memory cards (section 5) |
 | `launcher = off` | start the game without the launcher |
 | `fullscreen`, `vsync = auto/on/off`, `mute` | the window and the sound (vsync auto: on in fullscreen only) |
-| `ssaa`, `hires`, `fps`, `scaling`, `sharpness`, `widescreen`, `offline_hub` | graphics and game options (below) |
+| `ssaa`, `hires`, `fps`, `scaling`, `sharpness`, `widescreen`, `widescreen_hud`, `offline_hub` | graphics and game options (below) |
 | `texture_dump`, `texture_packs`, `textures`, `texture_cache_mb`, `texture_preload`, `pack.NAME` | textures (below) |
 | `text_pack = off` | a translation: the name of a folder in `text_packs` in the user data folder, with the translation's files and text (a save state made with a pack loads only with that pack). [The translation pack guide](translation-packs.md) is for making one: the tools' commands, the pack's files, every message the checker prints, and the limits |
-| `usb_keyboard`, `usb_keyboard_toggle`, `usb_key_*` | keyboard typing (below) |
+| `usb_keyboard`, `usb_keyboard_toggle`, `usb_key_*` | keyboard text input (below) |
 | `states`, `state_key_*` | save states |
 | `fast_loading`, `fast_forward_cap`, `pace_key_*` | speed and pause (below) |
 | `freecam_*`, `pictures` | the free camera and photo mode (below) |
@@ -258,18 +258,24 @@ to 30, with no other extra on, and you see and play the game exactly as on the P
 and does nothing until you press it.
 
 **Anti-aliasing and high resolution.** These make the picture nicer and never change how the game plays. Anti-aliasing
-(`ssaa = 2`, `4`, `8` or `16`; 1 is off) smooths out jagged edges. High resolution (`hires = on`) draws the game at twice
-its original width and height (1280x896), which looks sharper in a large window, and brings at least 4x anti-aliasing
-with it. Both ask more of your graphics card: 4x suits most cards, while 16x and high resolution want a recent one. If
-your card can't manage what you chose, OpenMH2 goes on without anti-aliasing and says so in the log. Movies stay as
-they are.
+(`ssaa = 2`, `4`, `8` or `16`; 1 is off) smooths out jagged edges. High resolution draws the game in more detail, which
+looks sharper in a large window:
+
+- 2x (`hires = on`) is twice the original width and height (1280x896), and turns anti-aliasing up to at least 4x.
+- 4x (`hires = 4`) is four times the original width and height (2560x1792), and turns anti-aliasing up to 16x. It needs a
+  strong graphics card, and a few hundred MB more memory on the card and on your PC.
+
+Both settings ask more of your graphics card: 4x anti-aliasing suits most cards, while 16x and high resolution want a recent
+one. At 120 and 144 frames per second, a high setting can bring the frame rate down. If your card can't make the 4x picture,
+OpenMH2 tries 2x, and if it can't manage that either, it goes on without both and says so in the log. When you turn high
+resolution off again, anti-aliasing stays where it was turned up to, so check that row too. Movies stay as they are.
 
 **Frames per second** (`fps = 30`, `60`, `120` or `144`; the Graphics page). The game itself always takes 30 steps a
-second, as on the PS2. At 60, 120 or 144, OpenMH2 draws extra pictures between those steps, so movement looks smoother
+second, as on the PS2. At 60, 120 or 144, OpenMH2 draws extra frames between those steps, so movement looks smoother
 and the game plays just the same. 60 is the default, and 30 is the game's own picture. On a PC with fewer than 8
 processor threads, 120 and 144 run at 60. If your PC falls behind, OpenMH2 goes down to a lower rate by itself.
 
-**Picture scaling** (`scaling = smooth`, `sharp` or `whole`, and `sharpness = low`, `medium` or `high`; the Graphics page).
+**Image scaling** (`scaling = smooth`, `sharp` or `whole`, and `sharpness = low`, `medium` or `high`; the Graphics page).
 The game's picture is small by today's standards, so it is stretched to fit your screen. This setting is about how.
 
 - `smooth`, the default, is soft and fills the window.
@@ -277,11 +283,17 @@ The game's picture is small by today's standards, so it is stretched to fit your
   halo along hard edges. It uses a little processor time.
 - `whole` makes each of the game's pixels a crisp square, with nothing blurred. The picture can then only grow in whole
   steps, so it has black borders (at 4:3, it is three times the original on a 1440p screen and four times on a 4K one).
-  With high resolution on, the steps are twice as large, so on a 1440p screen the picture is smaller than with `smooth`.
+  With high resolution on, the steps are two or four times as large, so the picture can be smaller than with `smooth`. If
+  not even one step fits your screen, you get the `smooth` picture.
 
 **Widescreen** (`widescreen = on`, the Game page). The game fills a 16:9 screen, and you see a third more of the world to
 the sides. The HUD, menus and text keep their shape, and movies stay 4:3 with black bars. Widescreen changes what the
 game's camera sees, so a save state made with it only loads with it.
+
+**Widescreen HUD** (`widescreen_hud = centered` or `corners`, or `--widescreen-hud corners`; the Game page). With widescreen on,
+`corners` moves the clock, the gauges, the map and the item box out to the corners of the screen. `centered`, the default,
+keeps them closer to the middle, where a 4:3 screen has them. Menus and messages stay in the middle either way. It only
+changes the picture, never how the game plays.
 
 **Offline Dundorma** (`offline_hub = on`, or `--offline-hub`; the Game page). Visit Dundorma, the online town, without an
 internet connection. You can take its online quests and earn Hunter Rank, awards and rewards, saved to your memory card
@@ -338,24 +350,24 @@ To make a pack:
 **Translation packs** (`text_pack = off`, the Content page). A translation pack is a folder that replaces the game's text
 (the dialogue, the quests, the menus). OpenMH2 comes with none: it gives you the tools to make one, and
 [the translation pack guide](translation-packs.md) says how. To use a pack, put its folder in the `text_packs` folder of the
-user data folder (the Content page's **Open the translation packs folder** opens it, and makes it when it is not there).
+user data folder (the Content page's **Open translation packs folder** opens it, and makes it when it is not there).
 On the Content page, below the texture packs, **Translation pack** then lists **Off** and each folder of `text_packs`,
 by the name in the folder's `pack.ini` (the folder's own name when it has none). Left and Right choose, and **Enter**
 goes on to the next choice and round to **Off**. The choice is written to `mh2.ini` as `text_pack = NAME` when you press
-**Play**, or answer **Yes** to "Save the changes?".
+**Play**, or answer **Yes** to "Save changes?".
 
-- **This pack** shows under the choice and says whether the game accepts the pack. It is the check the game makes when it
+- **Pack check** shows under the choice and says whether the game accepts the pack. It is the check the game makes when it
   starts, made without starting it: the pack's `pack.ini`, its character map, its text table (`text.tsv`) and its
   files. When the game refuses the pack, the line at the bottom says why, Home's Content row says "translation
   refused", and **Play** stops with the same words until you choose another pack, or **Off**.
 - With no folder in `text_packs`, the row says "none installed".
-- A folder whose name `mh2.ini` cannot hold (a `#` or `;` in it, or spaces at either end) is not listed: **Folders not
+- A folder whose name `mh2.ini` cannot hold (a `#` or `;` in it, or spaces at either end) is not listed: **Packs not
   listed** counts them. Rename the folder to choose it.
 - A pack given on the command line (`--text-pack NAME`) shows "(command line)" and is not changed here. `text_pack` can
   also be a path to a pack's folder; the row then shows the path.
 - A save state made with a pack loads only with the same pack (section 5, "Save states").
 
-**Keyboard typing** (`usb_keyboard = on`, the Game page). On the PS2, you could plug in a USB keyboard for names and chat,
+**Keyboard text input** (`usb_keyboard = on`, the Game page). On the PS2, you could plug in a USB keyboard for names and chat,
 and this option lets your own keyboard play that part. As you type, romaji becomes kana, Space and the arrow keys convert,
 and Return accepts.
 
@@ -382,7 +394,7 @@ Game page's Save state, pause and speed keys page.
   keeps going while you hold it. On a laptop with no Pause key, set another one with `pace_key_pause` in `mh2.ini`.
 
 **The camera on the right stick.** In the original, the D-pad turns the camera: left and right turn it, up and down move
-it between four heights, and L1 swings it behind your hunter. **Camera on the right stick** (`camera_stick`) lets a
+it between four heights, and L1 swings it behind your hunter. **Right stick camera** (`camera_stick`) lets a
 gamepad's stick do the same. It is on the Camera settings page: Game, then Cameras, then Camera settings.
 
 The game already attacks with the right stick, so you choose when the stick is the camera:
@@ -432,6 +444,7 @@ game's camera is, and the game goes on around it.
 - `Z X` zoom, and `R` goes back to the game's view.
 - `Tab` gives the controller back to the game (and takes it again).
 - `Space` freezes the game while the camera still flies, and `.` moves it forward one frame.
+- `H` hides the HUD, and shows it again.
 - `P` takes a photo, and `Escape` or `F9` leaves.
 
 With a gamepad, the left stick flies, the right stick looks around, L2 and R2 go down and up, and L1 and R1 change the
@@ -441,7 +454,7 @@ together (L3 and R3). The game then feels a press of just one stick a tiny momen
 While you fly, the game gets no button presses. Set `freecam_game_input = pad` to keep playing with your gamepad while the
 keyboard and mouse fly the camera. `freecam_speed` is how fast it flies (normally 400). Most of the keys can be changed in
 `mh2.ini` (`freecam_key_...`; `mh2 --help` lists them). Your photos are PNG files in the `pictures` folder, at the size
-you play at, named by date and time (`MH2-YYYYMMDD-HHMMSS.png`). Hiding the HUD with `H` does nothing yet.
+you play at, named by date and time (`MH2-YYYYMMDD-HHMMSS.png`).
 
 It works in the village and in hunts; in menus the game gets its controller back by itself. Flying around doesn't change
 your game, though a pause during a loading screen can shift the quest clock by a fraction of a second. Some things are only
@@ -469,18 +482,18 @@ session).
 
 1. **Read the log.** The launcher's Folders and logs page shows the last one, and `mh2.log` is in the user data folder.
    It says what OpenMH2 started with (the settings, the graphics card, the game archive) and why it stopped.
-2. **The launcher says the game archive is missing, or not valid for this version.** Open the Game archive page and use
-   **Make the archive from a disc image** or **from a folder**. If it names a file that doesn't match, your copy is
+2. **The launcher says the game archive is missing, or doesn't work with this version.** Open the Game archive page and use
+   **Create from disc image** or **Create from folder**. If it names a file that doesn't match, your copy is
    another version or is damaged: only the NTSC-J v1.04 disc works. If it says the movie table is missing, see item 5.
-3. **"The game is not built yet", or the build fails** (releases). Choose **Build the game** on the Home page. If it
-   fails, use **Try again** or **Open the logs folder**. The usual reasons are a full disk (it needs about 2.5 GB while it
+3. **"The game isn't built yet", or the build fails** (releases). Choose **Build the game** on the Home page. If it
+   fails, use **Try again** or **Open logs folder**. The usual reasons are a full disk (it needs about 2.5 GB while it
    runs) and a virus scanner that blocks the programs in the `kit` folder. Allow the folder and try again.
 4. **"mh2-core could not be started".** The game itself, `mh2-core`, isn't where `mh2` looks for it. In a release, build
    the game from the launcher. From a source build, build the core (section 2) and put `mh2-core` next to `mh2`.
    (`--core PATH` names it elsewhere, but it makes the run an automated one: no launcher, and it stops unless you
    also name a cards folder, as in `--core PATH --set cards=FOLDER`.)
 5. **The movies don't play, or the movie table is missing.** `mh2movie` and FFmpeg's libraries must be next to `mh2`, as
-   they were in the download. Then use **Make the movie table** on the Game archive page.
+   they were in the download. Then use **Create movie table** on the Game archive page.
 6. **A black window, or the game runs slowly.** Turn anti-aliasing down and high resolution off, and update your graphics
    driver (it needs Vulkan 1.2). If the graphics can't start at all, the log says "running without graphics". On a PC with
    no working graphics driver but a software Vulkan device (Mesa's lavapipe, for instance), the environment variable
@@ -492,7 +505,7 @@ session).
    found", see "Your gamepad and the menus" in section 5.
 9. **A save state won't load.** The line on the screen says why: another version, or another setting. Put the setting
    back, or make a new save state.
-10. **A translation pack is refused.** The Content page's **This pack** says "the game refuses it", and the line at the
+10. **A translation pack is refused.** The Content page's **Pack check** says "not usable", and the line at the
    bottom says why: a `pack.ini` that is not well-formed, a character map that is not there, a line of `text.tsv`
    (it names the line), or a file that cannot be read. Fix the file, or choose another pack, or **Off**. The author's
    tool `textpack.py check PACK` says every fault at once ([the translation pack guide](translation-packs.md), section 3.4).

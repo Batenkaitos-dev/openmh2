@@ -42,6 +42,7 @@
 #include "window.h"
 #include "chat_log.h"
 #include "em.h"
+#include "content_empak.h"
 #include "player.h"
 #include "quest.h"
 #include "sprite.h"
@@ -70,6 +71,7 @@
 #include "chat_box.h"
 #include "sprite_queue.h"
 #include "box_menu.h"
+#include "content_map.h"
 #include "camera.h"
 #include "game_menu.h"
 #include "kbd.h"
@@ -353,7 +355,12 @@ void ItemHud_Update(void)
             case 0:
                 if (Game_PauseState() == 0 && pl->itemSelect == 0 && pl->tradeMsgTimer == 0 && Field_ControlEnabled() == 1) {
                     hotkey = Kbd_ActHotkeys();
+
+
+
+
                     if ((btn & PAD_TRIANGLE) || hotkey == 1) {
+
                         if (Player_Status7Active(pl) != 0) {
                             Sound_PlaySeFlat(0, SE_SYS_REFUSE, 0);
                         } else {
@@ -1840,7 +1847,7 @@ void QuestMenu_DrawPage(void)
         Font_SetPos(*offset + 449, 162);
         Text_Draw(QuestInfo_Get(6));
         Font_SetPos(*offset + 449, 182);
-        Text_Draw(gStageNames[gQuestInfo->map]);
+        Text_Draw(MAP_AT(MT_NAME, gStageNames, gQuestInfo->map));   /* a pack map's own stage name */
         Font_SetPos(*offset + 359, 242);
         Text_Draw(QuestInfo_Get(7));
         break;
@@ -4936,7 +4943,7 @@ void Map_DrawMonsterIcon(Em *em, f32 x, f32 y, f32 scale)
     s16 uRight;
     u8 icon;
 
-    icon = gMapIconKinds[em->type];
+    icon = EM_KIND_ROW(gMapIconKinds, em->type);
     if (icon == MAP_ICON_NONE) {
         return;
     }
@@ -5223,9 +5230,9 @@ void Map_DrawArea(f32 x, s16 y, f32 scale)
     sprite.color = 0xDEFFFFFF;
     Sprite_Draw((struct Sprite *)&sprite);
     if (Quest_IsVersus() != 1) {
-        if (gHudState->mapHalf == (u8)Map_GetHalf(gScene.map, gScene.campArea)) {
-            posX = scaleX * gMapDrawScales[gScene.map][0];
-            posY = scaleZ * gMapDrawScales[gScene.map][1];
+        if (gHudState->mapHalf == (u8)Map_GetHalf(gScene.map, CAMP_AREA())) {
+            posX = scaleX * gMapDrawScales[MAP_LIKE(gScene.map)][0];
+            posY = scaleZ * gMapDrawScales[MAP_LIKE(gScene.map)][1];
             Map_DrawMarker(x + posX, y + posY);
         }
     }
@@ -5290,8 +5297,13 @@ s32 Map_GetPosition(f32 *x, f32 *y, s32 id)
 
     Map_GetPoint(x, y, &z, id);
     if (z != 0.0f) {
+
+
+
+
         *x = 0.003125f * *x * gMapScales[D_006ADCE0 + D_006ADCE0];
         *y = 0.003125f * *y * D_00430EA4[D_006ADCE0 + D_006ADCE0];
+
         return 1;
     }
     area = Stage_GetAreaRecord(id);
@@ -5420,10 +5432,10 @@ void Map_DrawZoomed(f32 x, s16 y)
     }
     Sprite_Draw((struct Sprite *)&sprite);
     if (Quest_IsVersus() != 1) {
-        if (gHudState->mapHalf == (u8)Map_GetHalf(gScene.map, gScene.campArea)) {
-            relU = 240.0f * (gHudState->mapScaleX * gMapDrawScales[gScene.map][0]) - viewU;
+        if (gHudState->mapHalf == (u8)Map_GetHalf(gScene.map, CAMP_AREA())) {
+            relU = 240.0f * (gHudState->mapScaleX * gMapDrawScales[MAP_LIKE(gScene.map)][0]) - viewU;
             if (relU >= 0.0f && relU <= 44.8f) {
-                relV = 240.0f * (gHudState->mapScaleZ * gMapDrawScales[gScene.map][1]) - viewV;
+                relV = 240.0f * (gHudState->mapScaleZ * gMapDrawScales[MAP_LIKE(gScene.map)][1]) - viewV;
                 if (relV >= 0.0f && relV <= 44.8f) {
                     iconX = x + 0.75f * (5.0f * relU);
                     iconY = y + 0.75f * (5.0f * relV);
@@ -5482,7 +5494,7 @@ void Hud_DrawMap(void)
     }
     y = gChatInputMode == 0 ? 60 : 182;
     if (gHudState->mapZoomed == 0) {
-        Map_DrawArea(400.0f + gMapAreaOffsetX[gScene.map], y + gMapAreaOffsetY[gScene.map], 0.7f);
+        Map_DrawArea(400.0f + gMapAreaOffsetX[MAP_LIKE(gScene.map)], y + gMapAreaOffsetY[MAP_LIKE(gScene.map)], 0.7f);
         Hud_DrawGlowEffect();
     } else {
         Map_DrawZoomed(456.0f, y);
@@ -7229,6 +7241,66 @@ void Hud_DrawWeaponBox(void)
         }
         Sprite_DrawList((Sprite *)gLongSwordGaugeSprites, 8);
         break;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     case 8:
         Hud_DrawHornNotes(pl);
     default:
@@ -8128,6 +8200,7 @@ void Hud_DrawLayer1(void)
     if (Game_PauseState() == 0) {
         Hud_DrawAimView();
         if (gHudState->hidden == 0) {
+            PC_HUD_CORNER(PAL_HUD_LEFT);
             Hud_DrawClock();
             weapon = gHudState->player->weaponType;
             switch (weapon) {
@@ -8136,7 +8209,9 @@ void Hud_DrawLayer1(void)
                 break;
             case WEAPON_HEAVY_BOWGUN:
             case WEAPON_LIGHT_BOWGUN:
+                PC_HUD_CORNER(gHudState->aimKind == 0 ? PAL_HUD_NONE : PAL_HUD_LEFT);
                 Hud_DrawBowgun();
+                PC_HUD_CORNER_END();
                 break;
             case WEAPON_GUNLANCE:
                 Hud_DrawBowgun();
@@ -8146,6 +8221,7 @@ void Hud_DrawLayer1(void)
                 break;
             }
             Hud_DrawPartyStatus();
+            PC_HUD_CORNER_END();
             Hud_DrawPlayerNames();
         } else if (gHudState->aimKind == 0) {
             Hud_DrawBowgun();
@@ -8171,7 +8247,9 @@ void Hud_DrawLayer2(void)
         MsgEvent_DrawPopup();
     } else if (gChatInputMode != 0) {
         Chat_DrawHudLog();
+        PC_HUD_CORNER(PAL_HUD_RIGHT);
         Hud_DrawMap();
+        PC_HUD_CORNER_END();
     } else if (gHudState->dropState != DROP_NONE) {
         Hud_DrawItemWindow();
     } else if (gHudState->mode != 0) {
@@ -8179,8 +8257,10 @@ void Hud_DrawLayer2(void)
     } else {
         pl = gHudState->player;
         if ((pl->deliveryOpen | (pl->supplyBoxOpen | pl->deliveryMenu)) == 0) {
+            PC_HUD_CORNER(PAL_HUD_RIGHT);
             Hud_DrawMap();
             Hud_DrawPouchItem();
+            PC_HUD_CORNER_END();
         }
     }
     Hud_RestoreGsState();
@@ -8195,7 +8275,9 @@ void Hud_DrawLayer3(void)
     Text_SetSize(2);
     Font_SetPal(0);
     if (gHudState->popupOpen == 0) {
+        PC_HUD_CORNER(PAL_HUD_RIGHT);
         Hud_DrawButtonIcons();
+        PC_HUD_CORNER_END();
         if (gChatInputMode == 0 && gHudState->dropState == DROP_NONE && gHudState->mode == 0) {
             SupplyBox_Draw();
             TentMenu_Draw();
@@ -8575,7 +8657,7 @@ void QuestMenu_DrawBestRecord(s16 x)
     Font_SetPos(x + 449, 142);
     Text_Draw(QuestInfo_Get(6));
     Font_SetPos(x + 449, 162);
-    Text_Draw(gStageNames[gQuestInfo->map]);
+    Text_Draw(MAP_AT(MT_NAME, gStageNames, gQuestInfo->map));   /* a pack map's own stage name */
     Font_SetPos(x + 485, 182);
     if (Save_IsQuestCleared(quest) == 0) {
         Text_Draw(gDojoNoRecordText[0]);

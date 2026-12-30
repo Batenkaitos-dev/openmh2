@@ -22,6 +22,7 @@
  * LobbyTown_MovieDone.
  */
 #include "common.h"
+#include "content_map.h"
 #include "lobby_text.h"
 #include "lobby_state.h"
 #include "lobby_globals.h"
@@ -422,11 +423,11 @@ void ElderForecast_DrawPanel(u16 *quests, s16 x, s16 y, s32 season, s32 isPm)
             info = Quest_GetDiscInfo(*quests);
             stage = Map_Group(info->map);
             if ((info->flags & QUEST_FLAG_DAY) && (info->flags & QUEST_FLAG_DAY_AND_NIGHT)) {
-                Text_PrintfColored(gElderPlaceFmt, gStageNames[stage], gLobbyWords[LOBBY_WORD_MID_DOT], gElderForecastTexts[ELDER_FORECAST_DAY_NIGHT]);
+                Text_PrintfColored(gElderPlaceFmt, MAP_AT(MT_NAME, gStageNames, stage), gLobbyWords[LOBBY_WORD_MID_DOT], gElderForecastTexts[ELDER_FORECAST_DAY_NIGHT]);
             } else if (info->flags & QUEST_FLAG_DAY) {
-                Text_PrintfColored(gElderPlaceFmt, gStageNames[stage], gLobbyWords[LOBBY_WORD_MID_DOT], gElderForecastTexts[ELDER_FORECAST_DAY]);
+                Text_PrintfColored(gElderPlaceFmt, MAP_AT(MT_NAME, gStageNames, stage), gLobbyWords[LOBBY_WORD_MID_DOT], gElderForecastTexts[ELDER_FORECAST_DAY]);
             } else {
-                Text_PrintfColored(gElderPlaceFmt, gStageNames[stage], gLobbyWords[LOBBY_WORD_MID_DOT], gElderForecastTexts[ELDER_FORECAST_NIGHT]);
+                Text_PrintfColored(gElderPlaceFmt, MAP_AT(MT_NAME, gStageNames, stage), gLobbyWords[LOBBY_WORD_MID_DOT], gElderForecastTexts[ELDER_FORECAST_NIGHT]);
             }
         } else {
             Text_PrintfColored(gElderForecastTexts[ELDER_FORECAST_NO_TIME]);
@@ -472,12 +473,12 @@ void ElderForecast_DrawQuest(ElderForecastMenu *menu, s16 x, s16 y)
         if (menu->events[i] == 0) {
             break;
         }
-        tabs[i] = Map_Group(Quest_GetDiscInfo(menu->events[i])->map);
+        tabs[i] = Map_Group(MAP_LIKE(Quest_GetDiscInfo(menu->events[i])->map));   /* a pack map's tab takes its like map's colour */
         if (i == menu->eventSel) {
             tabs[i] = -tabs[i];
         }
     }
-    mapId = gMapGroupMapIds[Map_Group(info->map)][0];
+    mapId = MAP_AT(MT_FRAME, gMapGroupMapIds, Map_Group(info->map))[0];
     Menu_DrawQuestSheet(x - 20, y - 14, 320, 360, tabs, menu->eventSel, mapId, menu->season);
     Font_SetColor(0x80101010);
     Menu_DrawPageNum(x + 210, y += 5, menu->page, ELDER_PAGES, 1);

@@ -10,6 +10,7 @@
  * callbacks here.
  */
 #include "common.h"
+#include "content_map.h"
 #include "syssettings.h"
 #include "em.h"
 #include "shadow.h"
@@ -277,9 +278,27 @@ void GmLoad_LoadEmData(s32 kind, s32 idx)
     u32 *tail;
     u8 *start;
 
+
+
+
     buf = gSysSettings.loadBuf;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     id = gGmKindFileLists[kind];
     id += idx;
+
     base = gSaveBuf + 4096;
     if (*id != -1) {
         used = gGmLoadEmDataUsed;

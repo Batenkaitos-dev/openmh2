@@ -14,6 +14,7 @@
 #include "area_anim.h"
 #include "bgm.h"
 #include "chat_box.h"
+#include "content_map.h"
 #include "box_menu.h"
 #include "camera.h"
 #include "game_menu.h"
@@ -99,8 +100,8 @@ void *Hud_Init(void)
     Chat_PickSendTarget();
     gChatWinHold = 0;
     Chat_ShowWindows();
-    gHudState->mapScaleX = 1.0f / gMapScales[gScene.map][0];
-    gHudState->mapScaleZ = 1.0f / gMapScales[gScene.map][1];
+    gHudState->mapScaleX = 1.0f / gMapScales[MAP_LIKE(gScene.map)][0];
+    gHudState->mapScaleZ = 1.0f / gMapScales[MAP_LIKE(gScene.map)][1];
     gHudState->pingTimer[3] = -1;
     gHudState->pingTimer[2] = -1;
     gHudState->pingTimer[1] = -1;

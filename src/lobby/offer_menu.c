@@ -15,6 +15,7 @@
  * lines the forge, workshop and combination menus draw.
  */
 #include "common.h"
+#include "content_map.h"
 #include "lobby_text.h"
 #include "stageobj.h"
 #include "lobby_state.h"
@@ -990,7 +991,7 @@ void OfferMenu_DrawQuest(s16 x, s16 y)
     info = Quest_GetDiscInfo(menu->quests[menu->cur]);
     for (i = 0; i < OFFER_MENU_ENTRIES + 1; i++) {
         /* read as unsigned: the game's code loads the labels with lhu */
-        tabLabels[i] = *(u16 *)&menu->questTabs[i];
+        tabLabels[i] = MAP_LIKE(*(u16 *)&menu->questTabs[i]);   /* a pack map's tab takes its like map's colour (the sheet's frame above is the pack's own) */
         if (menu->cur == i) {
             tabLabels[i] = -tabLabels[i];
         }
@@ -998,7 +999,7 @@ void OfferMenu_DrawQuest(s16 x, s16 y)
     Font_SetSpacing(22, 22);
     Menu_DrawLabelBar(280, 18, 180, 0xFF106060, gOfferMenuTexts[OFFER_TEXT_QUEST_ORDER], 2, 1);
     Menu_DrawMoney(480, 16, 0);
-    Menu_DrawQuestSheet(x, y, 340, 360, tabLabels, menu->cur, gMapGroupMapIds[(u16)menu->questTabs[menu->cur]][0], -2);
+    Menu_DrawQuestSheet(x, y, 340, 360, tabLabels, menu->cur, MAP_AT(MT_FRAME, gMapGroupMapIds, (u16)menu->questTabs[menu->cur])[0], -2);
     Font_SetSpacing(18, 18);
     Font_SetColor(0x80101010);
     Font_SetColor(0x80101010);

@@ -97,6 +97,22 @@
 #define SNDLOAD_EM_HEAD     0xB4800 /* the monsters' staged bank headers */
 #define SNDLOAD_EM_BODY     0xD4800 /* and sample data */
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* gBgmId: the music playing; this value when none is. */
 #define BGM_NONE 0xFF
 

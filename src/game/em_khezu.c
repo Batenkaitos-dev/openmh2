@@ -35,6 +35,11 @@
 #include "vec_math.h"
 #include "em_script.h"
 #include "hud.h"
+#include "content_area.h"
+#include "content_map.h"
+
+
+
 /* The functions this file calls */
 u16 Area_IdForCurrentTime(u16);
 
@@ -2177,7 +2182,7 @@ void EmKhezu_RiseToAreaHeight(Em *em, EmWork *work)
                 em->velY += 0.75f;
             }
         }
-        if (!(em->posY < gAreaGroundY[em->area])) {
+        if (!(em->posY < AREA_AT(AT_GROUNDY, gAreaGroundY, em->area))) {
             em->step++;
             Player_ClearVelocity(em);
         }
@@ -3680,6 +3685,27 @@ void EmKhezu_DownedGetUp(Em *em)
     }
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * KHEZU_REACT_HOLD2: held by the second hold: flinches for 52 frames (root
  * motion off), then lies for Em.timer frames and
@@ -4304,7 +4330,7 @@ void EmKhezu_Reappear(Em *em, EmWork *work)
     switch (em->step) {
     case 0:
         if (QuestEm_CanAppear(em) == 1) {
-            em->posY = gAreaGroundY[em->area];
+            em->posY = AREA_AT(AT_GROUNDY, gAreaGroundY, em->area);
             em->stance = EM_STANCE_AIR;
             EmKhezu_ChangeState(em, EM_GROUP_FLY, KHEZU_FLY_LAND, EM_SYNC_LOCAL);
             break;
@@ -4637,6 +4663,11 @@ void EmKhezu_RunReactState(Em *em, EmWork *work)
     case KHEZU_REACT_STATUS1_DOWNED_END:
         EmKhezu_DownedGetUp(em);
         break;
+
+
+
+
+
     case KHEZU_REACT_HOLD2:
         EmKhezu_Hold2(em);
         break;
@@ -4941,6 +4972,11 @@ void EmKhezu_Update(Em *em)
         Em_ResetKindTimer(em);
         EmKhezu_ChangeState(em, EM_GROUP_REACT, KHEZU_REACT_HOLD2, EM_SYNC_OWNER);
         break;
+
+
+
+
+
     }
     if (em->parts[0].state >= 2 && em->parts[6].state >= 2) {
         Em_BreakPart(em, 1);

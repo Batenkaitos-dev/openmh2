@@ -64,6 +64,8 @@
 #include "cam_areas.h"
 #include "cam_helpers.h"
 #include "cam_shake.h"
+#include "content_map.h"
+#include "content_area.h"
 
 /* The walls each player touches (WallContact): Player_TurnAlongWall and
  * Player_TurnAlongWallSide turn the player a quarter turn off the first one. */
@@ -94,6 +96,7 @@ extern WeaponMotion gDrawMovingMotions[];
  * records for the types 0 to 10 are Dos's tables to the value). With
  * the content core off every macro is the table's own element.
  */
+
 
 
 
@@ -1223,6 +1226,64 @@ s32 Player_CrouchInput(Player *pl)
     }
     return 0;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -3245,7 +3306,11 @@ void Player_StateThrowItem(Player *pl, s32 variant)
 {
     s8 kind;
     u8 nouse;
+
+
+
     u8 k;
+
 
     switch (pl->step) {
     case 0:
@@ -3358,12 +3423,12 @@ void Player_StateThrowItem(Player *pl, s32 variant)
                 break;
             case 2:
                 if (Player_IsLocal(pl) == 1 && Quest_PhaseIsOver(1) == 0) {
-                    k = gScene.campArea;
+                    k = CAMP_AREA();
                     pl->areaMoveState = PL_AREA_MOVE_ENTER;
-                    pl->startPos[0] = gStartPos[k][0];
-                    pl->startPos[1] = gStartPos[k][1];
-                    pl->startPos[2] = gStartPos[k][2];
-                    pl->startAngle = gStartAngle[k];
+                    pl->startPos[0] = AREA_AT(AT_STARTPOS, gStartPos, k)[0];
+                    pl->startPos[1] = AREA_AT(AT_STARTPOS, gStartPos, k)[1];
+                    pl->startPos[2] = AREA_AT(AT_STARTPOS, gStartPos, k)[2];
+                    pl->startAngle = AREA_AT(AT_STARTANGLE, gStartAngle, k);
                     pl->nextArea = k;
                     Player_AddSpawnOffset(pl, pl->startPos, pl->startAngle);
                     pl->noHitTimer = 5;
@@ -7223,6 +7288,251 @@ void Player_StateSharedAttack(Player *pl, s32 unused)
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * Runs the handler of the player's state in PL_GROUP_WEAPON:
  * PL_WPN_SHARED_ATTACK goes to Player_StateSharedAttack, any other state to
@@ -7233,6 +7543,12 @@ void Player_RunWeaponState(Player *pl)
 {
     pl->unk310 = 0;
     if (pl->state == 99) {
+
+
+
+
+
+
         Player_StateSharedAttack(pl, 0);
     } else {
         switch (pl->weaponType) {
@@ -8935,7 +9251,11 @@ void Player_StateFaint(Player *pl, s32 variant)
 {
     s8 noPenalty;
     s8 result;
+
+
+
     u8 k;
+
 
     pl->noPushTimer = 10;
     Player_ResetAim(pl);
@@ -9057,14 +9377,14 @@ void Player_StateFaint(Player *pl, s32 variant)
                 pl->areaMoveState = PL_AREA_MOVE_RESPAWN;
                 break;
             default:
-                k = gScene.campArea;
+                k = CAMP_AREA();
                 pl->areaMoveState = PL_AREA_MOVE_CART;
                 break;
             }
-            pl->startPos[0] = gStartPos[k][0];
-            pl->startPos[1] = gStartPos[k][1];
-            pl->startPos[2] = gStartPos[k][2];
-            pl->startAngle = gStartAngle[k];
+            pl->startPos[0] = AREA_AT(AT_STARTPOS, gStartPos, k)[0];
+            pl->startPos[1] = AREA_AT(AT_STARTPOS, gStartPos, k)[1];
+            pl->startPos[2] = AREA_AT(AT_STARTPOS, gStartPos, k)[2];
+            pl->startAngle = AREA_AT(AT_STARTANGLE, gStartAngle, k);
             pl->nextArea = k;
             QSync_SendPlayer(pl, QSYNC_PL_FAINT_TO_CAMP, 0);
         }
@@ -10618,7 +10938,31 @@ void Player_Update(Player *pl)
 
 
 
+
+
+
+
+
+
+
+
+
+
     }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     Player_CheckPointMessages((u8 *) pl);
     pl->prevFreeState = pl->freeState;
     if (pl->weaponOut == 0) {
@@ -10783,6 +11127,9 @@ void Player_Update(Player *pl)
             QSync_SendPlayer(pl, QSYNC_PL_POS, 0);
         }
     }
+
+
+
 }
 
 /*

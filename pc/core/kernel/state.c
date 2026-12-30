@@ -32,6 +32,7 @@
 #include "pal_fpmodel.h"
 #include "pal_freecam.h"
 #include "pal_modcam.h"
+#include "content_area.h"
 #include "io/io.h"
 
 #define PAGE 4096u
@@ -829,6 +830,9 @@ static void LoadMain(void *arg)
     if (why) {
         Pal_Fatal("state: the memory was damaged after the load began");
     }
+
+
+
     for (i = 0; i < (u32)sNumOwners; i++) {
         const StSection *os = FindSection(h, sOwners[i]->tag);
         u8 *d = OpenSection(os);
@@ -940,6 +944,9 @@ static void MemLoadMain(void *arg)
     if (why) {
         Pal_Fatal("state: the pause's snapshot was damaged");
     }
+
+
+
     if (sMemWithGs && sHost && sHost->set && sMemGs.n) {
         if (sHost->set(sMemGs.p, sMemGs.n) != 0) {
             Pal_Fatal("state: the renderer's part could not be put back");

@@ -20,6 +20,10 @@
 #include "area.h"
 #include "lobby_npc.h"
 
+
+
+
+
 /* Creates pl's lock-on mark, a stage object of kind STAGEOBJ_KIND_LOCK_ON_MARK that
  * LockOnMark_Update runs, when pl is in the current area. */
 void LockOnMark_Spawn(Player *pl)
@@ -119,7 +123,18 @@ void LockOnMark_Run(StageObj *mark)
         }
         bob = 4.0f * Math_Sin(6.2831855f * (u16)(mark->timer << 10) / 65536.0f);
         mark->node->pos[0] = npc->posX;
+
+
+
+
+
+
+
+
+
+
         mark->node->pos[1] = bob + (npc->posY + gLockOnMarkHeights[heightIdx]);
+
         mark->node->pos[2] = npc->posZ;
         if (gScene.inLobby != 0) {
             if (LobbyTime_IsAm() == 0) {
@@ -190,8 +205,19 @@ void LockOnMark_Draw(DrawSlot *drawSlot)
     model = &set->matSets[matSet];
     mats = set->mats;
     Mtx_Scale(m[0], 7.0f, 7.0f, 7.0f);
+
+
+
+
+
+
+
     Mtx_RotateY(m[0], 6.2831855f * (mark->timer << 8) / 65536.0f);
+
     Mtx_SetTrans(m[0], drawSlot->pos[0], drawSlot->pos[1], drawSlot->pos[2]);
+
+
+
     Gs_SetState(RS_COLOR2, gLockOnMarkColors[npc->bowgunReady]);
     Effect_DrawModelAdd(model, m[0], mats);
 }

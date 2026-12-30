@@ -40,8 +40,10 @@ extern ModelEntry gModelPool[];
 
 
 
+
 #define DRAW_POOL gModelPool
 #define DRAW_COUNT DRAW_MODEL_COUNT
+#define DRAW_FREE_BOUND DRAW_MODEL_COUNT
 
 /* A ModelMat per render state, RS_MATERIAL(0) to RS_MATERIAL(31). */
 extern ModelMat gRsMaterials[];
@@ -324,6 +326,7 @@ void Model_BuildVifPackets(MeshDesc *mesh, ModelEntry *entry)
     prim = gVu1GifInfos[info->gifInfo].prim;
     regs = gVu1GifInfos[info->gifInfo].regs;
     nreg = gVu1GifInfos[info->gifInfo].nreg;
+
 
 
 
@@ -1242,6 +1245,24 @@ s32 Model_Draw(u32 handle, s32 flags)
         }
         Model_BuildPartPackets(entry, entry->partCount, entry->progInfo->pktKind, (s32)pkt, entry->mat);
     }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     end = pkt + entry->partCount * gModelPktSteps[entry->progInfo->pktKind];
     gSysWork.vu1Size = (u32)(entry->progInfo->codeEnd - entry->progInfo->codeStart) >> 3;
     top = entry->progInfo->build(entry, (u32)(entry->progInfo->start - entry->progInfo->codeStart) >> 3, pkt);
@@ -1295,7 +1316,7 @@ s32 Model_FreeHandle(u32 handle)
     if (handle == 0) {
         return 0;
     }
-    if (handle > 384) {
+    if (handle > DRAW_FREE_BOUND) {
         return 0;
     }
     if (entry->used == 0) {

@@ -329,4 +329,8 @@ void EmHermitaur_MotionEffects(Em *em, EmWork *work);
 s32 EmHermitaur_SprayBoosted(Em *em);
 s32 EmHermitaur_AreaHasCeiling(u16 area);
 
+
+
+
+
 #endif /* EM_HERMITAUR_H */

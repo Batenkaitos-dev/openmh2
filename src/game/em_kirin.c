@@ -28,6 +28,9 @@
 #include "part_effects.h"
 #include "vec_math.h"
 #include "em_script.h"
+
+
+
 /* prototypes of callees */
 void EmRangedAttack_CreateAtBone(Em *, s32, s32, s32, s32, s32);
 /* unit's own declaration: declared here as the callers use it; with the definition's void (Em *em, s32 group, s32 state, u8 mode), the calls in EmDrome_ChangeState, EmDrome_SetIdleState and others compile differently */
@@ -305,6 +308,11 @@ void EmKirin_Update(Em *em)
     case EM_DMG_ATTACK5_FLINCH:
     case EM_DMG_ATTACK13:
         break;
+
+
+
+
+
     case EM_DMG_KILLED:
     case EM_DMG_DEAD:
         em->rotY = em->hitAngle + 0x7FFF + 1;
@@ -1543,6 +1551,25 @@ void EmKirin_KnockBack(Em *em, EmWork *work, s16 variant)
     }
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * Status 4 (EmKirin_ChangeState begins it): hit react EM_HIT_REACT_STATUS,
  * KIRIN_MOT_STATUS4, noReact 1, Em_RestartScript, the status 4 effect at
@@ -1617,6 +1644,11 @@ void EmKirin_RunReactState(Em *em, EmWork *work)
     case KIRIN_REACT_KNOCKBACK:
         EmKirin_KnockBack(em, work, 0);
         break;
+
+
+
+
+
     case KIRIN_REACT_STATUS4:
         EmKirin_Status4(em);
         break;

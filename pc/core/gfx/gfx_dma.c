@@ -74,6 +74,8 @@ static u32 SprBit(int ch, u32 addr)
     return addr;
 }
 
+#define CORNER_SEEN(addr, qwc, path) ((void)0)
+
 /* ---- the scratchpad's channels ---- */
 
 static void DmaSpr(int ch)
@@ -91,6 +93,7 @@ static void DmaSpr(int ch)
             id = (u32)(tag >> 28) & 7;
             addr = (u32)(tag >> 32) & 0x7FFFFFF0u;
             src = id == 0 || id == 3 || id == 4 ? addr : c[TADR] + 16; /* refe/ref/refs vs cnt/next/end */
+            CORNER_SEEN(src, qwc, 64);
             for (i = 0; i < qwc; i++)
                 memcpy(Pal_Spr + ((c[SADR] + i * 16) & (SPR_SIZE - 1)), Mem(src + i * 16), 16);
             c[SADR] = (c[SADR] + qwc * 16) & (SPR_SIZE - 1);
@@ -113,6 +116,7 @@ static void DmaSpr(int ch)
     if (mod != 0)
         rt_log_once("dma", 0x5100 + ch, "SPR DMA mode not supported");
     c[MADR] = SprBit(ch, c[MADR]) & 0x7FFFFFFFu; /* the original's kseg0: RAM at the offset */
+    CORNER_SEEN(c[MADR], ch == DMAC_TO_SPR ? c[QWC] : 0, 64);
     for (i = 0; i < c[QWC]; i++) {
         u8 *spr = Pal_Spr + ((c[SADR] + i * 16) & (SPR_SIZE - 1));
         if (ch == DMAC_TO_SPR)
@@ -129,6 +133,20 @@ static void DmaSpr(int ch)
 
 /* `qwc` quadwords at `addr` (memory, or the scratchpad if `spr`) to the
  * channel's peripheral, 64 at a time (the original's dma_sink). */
+static void DmaPut(int ch, const void *p, u32 n)
+{
+    if (gGfxPassOpen && (ch == DMAC_VIF1 || ch == DMAC_GIF))
+        Pass_Data(ch, p, n);
+    switch (ch) {
+    case DMAC_VIF0: vif_write(0, p, n); break;
+    case DMAC_VIF1: vif_write(1, p, n); break;
+    case DMAC_GIF: gif_path_write(3, p, n); break;
+    default:
+        rt_log_once("dma", 0x5400 + ch, "DMA data not processed");
+        break;
+    }
+}
+
 static void DmaSink(int ch, u32 addr, u32 qwc, int spr)
 {
     GPR buf[64];
@@ -142,33 +160,54 @@ static void DmaSink(int ch, u32 addr, u32 qwc, int spr)
         } else {
             p = Mem(addr & 0x7FFFFFF0u);
         }
-        if (gGfxPassOpen && (ch == DMAC_VIF1 || ch == DMAC_GIF))
-            Pass_Data(ch, p, n);
-        switch (ch) {
-        case DMAC_VIF0: vif_write(0, p, n); break;
-        case DMAC_VIF1: vif_write(1, p, n); break;
-        case DMAC_GIF: gif_path_write(3, p, n); break;
-        default:
-            rt_log_once("dma", 0x5400 + ch, "DMA data not processed");
-            break;
-        }
+        DmaPut(ch, p, n);
         addr += n * 16;
         qwc -= n;
     }
 }
 
+/* The HUD's corner labels (pc/core/pal_hud.c, --hud-corners): the next labelled packet's data in a transfer, and its bytes handed on
+ * moved (a copy) or as they are. */
+s32 Pal_HudCornerNext(u32 from, u32 end, u32 *at, u32 *qwc);
+const void *Pal_HudCornerMove(const void *p, u32 n, void *buf);
+s32 Pal_HudHideNext(u32 from, u32 end, u32 *at, u32 *qwc);
+
 /* DmaSink for a chain's data, which cuts the transfer at the edges of the 2D packets that an anchored element queued (the labels of PC_GS_ANCHOR; VIF1 only): the
  * ring gets MH2IPC_REC_ANCHOR before such a packet's data and after it, so the renderer knows which GIF data is the element's. The VIF takes the same words in the
- * same order (it takes them 64 quadwords at a time in any case); with no label (a release build has none) it is DmaSink. */
+ * same order (it takes them 64 quadwords at a time in any case); with no label (a release build has none) it is DmaSink.
+ * It also cuts the transfer at the HUD's corner labels (pal_hud.c): such a packet's data goes on as one piece, moved in a copy when
+ * its bytes are the label's, so the pass and the VIF get the same moved bytes and the game's memory is not written. Each turn takes
+ * the lower of the next anchor label and the next corner label; when both start at the same quadword the anchor's is taken (an
+ * anchored element is placed from its 3D point and stays). With no corner label (the option off) the loop is the anchors' alone. */
 static void DmaSinkL(int ch, u32 addr, u32 qwc, int spr)
 {
-    u32 at, n;
+    u32 at = 0, n = 0, cat, cn;
+    GPR cbuf[64];
     if (ch != DMAC_VIF1 || spr) {
+        CORNER_SEEN(addr, spr ? 0 : qwc, 2);
         DmaSink(ch, addr, qwc, spr);
         return;
     }
-    while (qwc && Ipc_GsAnchorNext(addr & 0x0FFFFFF0u, (addr & 0x0FFFFFF0u) + qwc * 16, &at, &n)) {
-        u32 lead = (at - (addr & 0x0FFFFFF0u)) / 16;
+    while (qwc) {
+        const u32 from = addr & 0x0FFFFFF0u, end = from + qwc * 16;
+        const int a = Ipc_GsAnchorNext(from, end, &at, &n);
+        if (Pal_HudCornerNext(from, end, &cat, &cn) && (!a || cat < at)) {
+            u32 clead = (cat - from) / 16;
+            if (clead) {
+                DmaSink(ch, addr, clead, 0);
+                addr += clead * 16;
+                qwc -= clead;
+            }
+            if (cn > qwc)
+                cn = qwc;
+            DmaPut(ch, Pal_HudCornerMove(Mem(addr & 0x7FFFFFF0u), cn, cbuf), cn);
+            addr += cn * 16;
+            qwc -= cn;
+            continue;
+        }
+        if (!a)
+            break;
+        u32 lead = (at - from) / 16;
         if (lead) {
             DmaSink(ch, addr, lead, 0);
             addr += lead * 16;
@@ -177,10 +216,36 @@ static void DmaSinkL(int ch, u32 addr, u32 qwc, int spr)
         if (n > qwc)
             n = qwc;
         Ipc_GsAnchorBegin();
-        DmaSink(ch, addr, n, 0);
+        CORNER_SEEN(addr, n, 4);
+        {
+            /* The anchored element stays where its 3D point puts it, but a packet the freecam's pose hides (a hide label) is handed on hidden in
+             * a copy even inside the span: the rest of the span goes on as it is. */
+            u32 left = n, hat, hn;
+            while (left) {
+                const u32 f = addr & 0x0FFFFFF0u;
+                if (Pal_HudHideNext(f, f + left * 16, &hat, &hn)) {
+                    u32 hlead = (hat - f) / 16;
+                    if (hlead) {
+                        DmaSink(ch, addr, hlead, 0);
+                        addr += hlead * 16;
+                        qwc -= hlead;
+                        left -= hlead;
+                    }
+                    if (hn > left)
+                        hn = left;
+                    DmaPut(ch, Pal_HudCornerMove(Mem(addr & 0x7FFFFFF0u), hn, cbuf), hn);
+                    addr += hn * 16;
+                    qwc -= hn;
+                    left -= hn;
+                } else {
+                    DmaSink(ch, addr, left, 0);
+                    addr += left * 16;
+                    qwc -= left;
+                    left = 0;
+                }
+            }
+        }
         Ipc_GsAnchorEnd();
-        addr += n * 16;
-        qwc -= n;
     }
     if (qwc)
         DmaSink(ch, addr, qwc, 0);
@@ -221,6 +286,7 @@ static void DmaSourceChain(int ch)
     int tte = (c[CHCR] >> 6) & 1, tie = (c[CHCR] >> 7) & 1, guard;
     u32 asp = (c[CHCR] >> 4) & 3;
     if (c[QWC]) { /* data left from a previous tag (a resumed transfer) */
+        CORNER_SEEN(c[MADR], c[QWC], 8);
         DmaSink(ch, SprBit(ch, c[MADR]), c[QWC], 0);
         c[MADR] += c[QWC] * 16;
         c[QWC] = 0;
@@ -274,6 +340,7 @@ static void DmaSourceChain(int ch)
             break;
         case 5: /* call */
             c[MADR] = taddr + 16;
+            CORNER_SEEN(c[MADR], qwc, 16);
             DmaSink(ch, c[MADR], qwc, 0);
             c[MADR] += qwc * 16;
             if (asp < 2) {
@@ -287,6 +354,7 @@ static void DmaSourceChain(int ch)
             break;
         case 6: /* ret */
             c[MADR] = taddr + 16;
+            CORNER_SEEN(c[MADR], qwc, 16);
             DmaSink(ch, c[MADR], qwc, 0);
             c[MADR] += qwc * 16;
             if (asp > 0) {
@@ -298,6 +366,7 @@ static void DmaSourceChain(int ch)
             break;
         case 7: /* end */
             c[MADR] = taddr + 16;
+            CORNER_SEEN(c[MADR], qwc, 16);
             DmaSink(ch, c[MADR], qwc, 0);
             c[MADR] += qwc * 16;
             c[TADR] = taddr; /* stays on the end tag */
@@ -336,6 +405,7 @@ static void DmaRun(int ch)
             if (mod == 1 && ch != DMAC_FROM_IPU) {
                 DmaSourceChain(ch);
             } else {
+                CORNER_SEEN(c[MADR], c[QWC], 32);
                 DmaSink(ch, SprBit(ch, c[MADR]), c[QWC], 0);
                 c[MADR] += c[QWC] * 16;
                 c[QWC] = 0;

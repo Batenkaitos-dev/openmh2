@@ -162,4 +162,8 @@ void EmKirin_ChangeState(Em *em, u16 group, u16 state, u8 mode);
 void EmKirin_EndState(Em *em);
 void EmKirin_MotionEffects(Em *em, EmWork *work);
 
+
+
+
+
 #endif

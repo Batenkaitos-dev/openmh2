@@ -61,7 +61,7 @@ static int label_kept(void)
         world[i] = vp[i] = (float)i;
     for (int i = 0; i < 32; i++)
         cam[i] = (float)(100 + i);
-    Ipc_GsModelSet(0x1230, 0x1270, 77, 1, 2, world, cam, 0x4000, vp, 0x3fdu);
+    Ipc_GsModelSet(0x1230, 0x1270, 77, 1, 2, world, cam, 0x4000, vp, 0x3fdu, 0x5670u);
     memset(&lab, 0, sizeof(lab));
     if (!Ipc_GsModelTag(0x1230, &lab))
         return 0;
@@ -69,8 +69,16 @@ static int label_kept(void)
         FAIL("the label came back changed");
     if (lab.mask != 0x3fdu)
         FAIL("the label's bone mask came back changed");
+    if (lab.owner != 0x5670u)
+        FAIL("the label's owner came back changed");
     if (Ipc_GsModelTag(0x1230, &lab))
         FAIL("a label was found twice");
+    Ipc_GsModelSet(0x2230, 0x2270, 78, 1, 2, world, cam, 0x4000, vp, 0u, 0u);
+    memset(&lab, 0xff, sizeof(lab));
+    if (!Ipc_GsModelTag(0x2230, &lab))
+        FAIL("the label with no owner was not kept");
+    if (lab.handle != 78 || lab.owner != 0u)
+        FAIL("the label with no owner came back with one");
     return 1;
 }
 

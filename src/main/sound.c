@@ -95,9 +95,17 @@ void Sound_InitBuffers(void)
     for (i = 0; i < 16; i++) {
         gSndSeBufs[i] = seBuf;
         gSndBankBufs[i] = bankBuf;
+
+
+
+
         seBuf += gSndSeBufSizes[i];
         bankBuf += gSndBankBufSizes[i];
+
     }
+
+
+
 }
 
 /* Loads SpuMap.bin (file 0x1019D) and sets the master volume. */
@@ -201,6 +209,9 @@ s32 Sound_LoadBankFile(s32 data, s32 slot)
  * (built in out) and the staged sample data. */
 s32 Sound_LoadMergedBanks(SndFile *file, u8 *out, u32 slot)
 {
+
+
+
     Sound_SetSe(slot, (u8 *)file + file->seOffset, file->seSize);
 
 
@@ -208,6 +219,25 @@ s32 Sound_LoadMergedBanks(SndFile *file, u8 *out, u32 slot)
     Sound_SetBank(slot, out, Snd_MergeBanks(out, gSndStageHeads, gSndStageCount));
 
     Snd_UploadBank(slot, (u32)gSndStageBodyBase, Snd_GetBankBodySize(out), 0);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     return 0;
 }
 

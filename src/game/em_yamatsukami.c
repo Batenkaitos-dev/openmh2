@@ -40,6 +40,8 @@
 #include "vec_math.h"
 #include "em_kind38.h"
 #include "em_script.h"
+#include "content_area.h"
+#include "content_map.h"
 
 
 
@@ -1165,9 +1167,9 @@ void EmYamaTsukami_Start(Em *em)
     s16 maxHp;
 
     if (gQuest.stage == 0) {
-        em->posX = gStartPos[gScene.area * 3];
-        em->posY = gStartPos[gScene.area * 3 + 1];
-        em->posZ = gStartPos[gScene.area * 3 + 2];
+        em->posX = AREA_AT3(AT_STARTPOS, gStartPos, gScene.area, 0);
+        em->posY = AREA_AT3(AT_STARTPOS, gStartPos, gScene.area, 1);
+        em->posZ = AREA_AT3(AT_STARTPOS, gStartPos, gScene.area, 2);
     }
     if (em->type == EM_KIND_YAMA_TSUKAMI_B) {
         Area_DayId(em->area);

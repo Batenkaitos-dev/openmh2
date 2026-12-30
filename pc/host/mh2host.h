@@ -62,7 +62,7 @@ typedef struct HostConfig {
     /* The optional enhancements (off by default; they change the host's picture only, never the game's
      * state or the GS stream) */
     int ssaa;                  /* --ssaa N, ssaa = N: samples per pixel, 2, 4, 8 or 16; 0 or 1: off */
-    int hires;                 /* --hires, hires = on: a picture of twice the width and height (implies ssaa 4) */
+    int hires;                 /* --hires, hires = on: a picture of twice the width and height (implies ssaa 4); hires = 4: four times (ssaa 16) */
     int fps;                   /* --fps N, fps = N: 0 (not set) or 30: the game's own pictures; 60, 120 or 144: pictures made between them (mh2gs, gs.c, present.c); --fps60 and fps60 = on are 60 */
     /* Textures (off by default; the renderer's picture only): the textures the game draws are written to
      * <textures>/dump (--texture-dump, texture_dump = on) and replaced by the files in <textures>/packs
@@ -216,6 +216,7 @@ void input_event(const SDL_Event *e);
  * motors from the core. */
 void input_update(void);
 void camstick_reset(void);
+void camstick_apply_at(Mh2IpcPad *pad, uint64_t vb);   /* the same, for the pad of VBlank vb */
 void camstick_apply(Mh2IpcPad *pad);   /* the camera on the right stick: the stick as the D-pad the game reads (camstick.c) */
 void input_shutdown(void);
 SDL_Gamepad *input_gamepad(void);   /* the open gamepad, or NULL */
@@ -299,6 +300,7 @@ const char *play_stamp(void);      /* session_YYYYMMDD-HHMMSS: the session's sta
 int play_log_open(const char *path);
 void play_console_detach(void);   /* play on Windows: lets go of a console that is mh2's alone */
 void play_log_close(void);         /* at the end, after the core: drains and closes the log */
+void play_log_words(char *line);   /* a line of mh2's own without the folders in it, once a release has let go of its console */
 void *play_log_handle(void);       /* Windows: the log pipe's handle for the core (process.c); else NULL */
 const char *play_log_path(void);   /* the log file, or NULL */
 void present_leave_fullscreen(void);

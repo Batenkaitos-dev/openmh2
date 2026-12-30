@@ -35,6 +35,7 @@
 #include "overlay.h"
 #include "render_state.h"
 #include "area_draw.h"
+#include "content_map.h"
 #include "pad.h"
 #include "arm_wrestling.h"
 #include "bird_flock.h"
@@ -930,12 +931,17 @@ s16 Area_MonsterState(u16 area)
 
 s16 Area_Temperature(u16 area)
 {
-    return gAreaTemperatures[area];
+    return AREA_AT(AT_TEMP, gAreaTemperatures, area);
 }
 
 /* The day map of a night map (gMapDayIds); any other map is its own. */
 u16 Map_DayId(u16 map)
 {
+
+
+
+
+
     u16 dayMap = gMapDayIds[map];
 
     if (dayMap != 0xFFFF) {
@@ -971,7 +977,7 @@ s32 Area_IsDay(u16 area)
 {
     if (area == AREA_NONE) {
         return 1;
-    } else if (gAreaTimeOfDay[area] == AREA_TIME_NIGHT) {
+    } else if (AREA_AT(AT_TIMEOFDAY, gAreaTimeOfDay, area) == AREA_TIME_NIGHT) {
         return 0;
     } else {
         return 1;
@@ -986,7 +992,7 @@ u16 Area_OtherTimeId(u16 area)
     if (area == AREA_NONE) {
         return AREA_NONE;
     }
-    otherId = gAreaOtherTime[area];
+    otherId = AREA_AT(AT_OTHERTIME, gAreaOtherTime, area);
     if (otherId != AREA_NONE) {
         return otherId;
     }
@@ -1014,7 +1020,7 @@ u16 Area_IdForCurrentTime(u16 area)
         return AREA_NONE;
     }
     daytime = gScene.inLobby == 0 ? Daytime_Get() : 0;
-    if (daytime != gAreaTimeOfDay[area]) {
+    if (daytime != AREA_AT(AT_TIMEOFDAY, gAreaTimeOfDay, area)) {
         return Area_OtherTimeId(area);
     }
     return area;
@@ -1024,6 +1030,13 @@ u16 Area_IdForCurrentTime(u16 area)
 u16 Map_AreaIndex(u16 map, u16 area)
 {
     s16 i;
+
+
+
+
+
+
+
 
     for (i = 0; i < gMapAreaCount[map]; i++) {
         if (area == gMapAreas[map][i]) {
@@ -1036,6 +1049,12 @@ u16 Map_AreaIndex(u16 map, u16 area)
 /* The area id at index i of a map's list; AREA_NONE for no map or no index. */
 u16 Map_AreaAt(u16 map, u16 index)
 {
+
+
+
+
+
+
     if (map != 0xFFFF && index != AREA_INDEX_NONE) {
         return gMapAreas[map][index];
     }

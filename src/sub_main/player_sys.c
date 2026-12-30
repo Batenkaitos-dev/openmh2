@@ -48,6 +48,8 @@
 
 
 
+#include "content_map.h"
+#include "content_area.h"
 
 /* The player system's state (gPlayerSys, 16 bytes). */
 typedef struct PlayerSys {
@@ -386,10 +388,10 @@ void Player_Reset(Player *pl)
                 pl->pos[2] += out[2];
             }
         } else {
-            pl->pos[0] = gStartPos[gScene.area].x;
-            pl->pos[1] = gStartPos[gScene.area].y;
-            pl->pos[2] = gStartPos[gScene.area].z;
-            pl->rot[1] = gStartAngle[gScene.area];
+            pl->pos[0] = AREA_AT(AT_STARTPOS, gStartPos, gScene.area).x;
+            pl->pos[1] = AREA_AT(AT_STARTPOS, gStartPos, gScene.area).y;
+            pl->pos[2] = AREA_AT(AT_STARTPOS, gStartPos, gScene.area).z;
+            pl->rot[1] = AREA_AT(AT_STARTANGLE, gStartAngle, gScene.area);
             pl->rot[0] = 0;
             pl->rot[2] = 0;
             Mtx_FromAnglesXYZ(pl->rot, pl->rotMtx);
@@ -477,6 +479,7 @@ void Player_Reset(Player *pl)
 
 
 
+
         switch (pl->weaponType) {
         case WEAPON_GUNLANCE:
             switch (pl->bladeSpecial % 3) {
@@ -535,7 +538,11 @@ void Player_Reset(Player *pl)
         break;
     case PL_AREA_MOVE_CART:
     case PL_AREA_MOVE_RESPAWN:
-        if (pl->areaMoveState == PL_AREA_MOVE_CART) {
+        if (pl->areaMoveState == PL_AREA_MOVE_CART
+
+
+
+            ) {
             pl->pos[0] = gPlayerResetPos[gScene.map].x;
             pl->pos[1] = gPlayerResetPos[gScene.map].y;
             pl->pos[2] = gPlayerResetPos[gScene.map].z;

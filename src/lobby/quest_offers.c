@@ -13,6 +13,7 @@
  * QuestList_PickShown picks the quest board's quests from it.
  */
 #include "common.h"
+#include "content_map.h"
 #include "lobby_state.h"
 #include "save.h"
 #include "lobby_globals.h"
@@ -32,6 +33,7 @@
 #include "quest_order_terms.h"
 #include "rand.h"
 #include "libc.h"
+
 
 
 
@@ -63,6 +65,11 @@ extern u16 gQuestLists[QUEST_SETS][QUEST_SET_LEN];
  */
 s32 MapGroup_IsOpen(u16 map)
 {
+
+
+
+
+
     if (Game_RulesOnline() == 0) {
         switch (map) {
         case MAP_JUNGLE:
@@ -188,6 +195,7 @@ s32 Quest_CheckOrder(u16 id)
 
 
 
+
     season = LobbyWorld_GetSeason();
     isPm = LobbyTime_IsPm();
     if (gLobby->questPaid != 0) {
@@ -235,6 +243,9 @@ s32 Quest_IsOffered(u16 id, s32 listKind, s32 withMustOrder)
     if (Quest_MatchesSeasonTime(id, season, isPm) == 0) {
         return 0;
     }
+
+
+
 
 
 

@@ -64,6 +64,7 @@ static void HOST Main_Fatal(const char *msg)
     Ipc_Fatal(msg);
 }
 
+
 int main(int argc, char **argv)
 {
     u64 frames = 0;
@@ -125,6 +126,7 @@ int main(int argc, char **argv)
 
 
         { void Libsd_Option(int argc, char **argv, int i); Libsd_Option(argc, argv, i); }   /* --audio */
+        { s32 Pal_HudCornersOption(s32 argc, char **argv, s32 i); if (Pal_HudCornersOption(argc, argv, i)) { continue; } }   /* --hud-corners */
     }
     Pal_WidescreenStart();   /* the setting, once the options are read */
     Pal_FpuModelStart();     /* the float model: a saved session's, else the option's */

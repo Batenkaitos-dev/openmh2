@@ -9,6 +9,7 @@
 #include "common.h"
 #include "scene.h"
 #include "em.h"
+#include "content_empak.h"
 #include "player.h"
 #include "hud.h"
 #include "village_cond.h"
@@ -98,7 +99,7 @@ u8 Map_MonsterVisibility(Em *em)
     if (half != (u8)Map_GetHalf(gScene.map, em->area)) {
         return 0;
     }
-    iconKind = gMapIconKinds[em->type];
+    iconKind = EM_KIND_ROW(gMapIconKinds, em->type);
     if (iconKind == MAP_ICON_NONE || (iconKind & (MAP_ICON_DOT | MAP_ICON_DOT_LARGE)) == MAP_ICON_DOT) {
         if (em->painted != 0) {
             return 1;

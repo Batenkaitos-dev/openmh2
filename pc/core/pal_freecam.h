@@ -30,6 +30,12 @@ void Pal_FreecamSetPose(const PalFreecamPose *pose);
  */
 s32 Pal_FreecamGameCamera(f32 eye[3], f32 at[3], f32 *fov);
 
+
+
+
+
+
+
 /* 1 when the last field frame's draw was made from the freecam's view. */
 s32 Pal_FreecamActive(void);
 

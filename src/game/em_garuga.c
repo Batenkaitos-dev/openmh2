@@ -41,6 +41,11 @@
 #include "vec_math.h"
 #include "em_script.h"
 #include "hud.h"
+#include "content_area.h"
+#include "content_map.h"
+
+
+
 /* prototypes of callees */
 
 /* prototypes */
@@ -4608,6 +4613,27 @@ void EmGaruga_StunDownedEnd(Em *em, EmWork *work)
     }
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * GARUGA_REACT_HOLD2: held by the second hold (Em_SetHold2 every frame):
  * GARUGA_MOT_FLINCH_A without root motion (EM_FLAG_NO_ROOT_MOTION) to frame
@@ -5375,7 +5401,7 @@ void EmGaruga_Reappear(Em *em, EmWork *work)
     switch (em->step) {
     case 0:
         if (QuestEm_CanAppear(em) == 1) {
-            em->posY = gAreaGroundY[em->area];
+            em->posY = AREA_AT(AT_GROUNDY, gAreaGroundY, em->area);
             em->stance = EM_STANCE_AIR;
             EmGaruga_ChangeState(em, EM_GROUP_FLY, GARUGA_FLY_LAND, EM_SYNC_LOCAL);
             break;
@@ -5763,6 +5789,11 @@ void EmGaruga_RunReactState(Em *em, EmWork *work)
     case GARUGA_REACT_STUN_DOWNED_END:
         EmGaruga_StunDownedEnd(em, work);
         break;
+
+
+
+
+
     case GARUGA_REACT_HOLD2:
         EmGaruga_Hold2(em, work);
         
@@ -5906,6 +5937,11 @@ void EmGaruga_Update(Em *em)
         Em_ResetKindTimer(em);
         EmGaruga_ChangeState(em, EM_GROUP_REACT, GARUGA_REACT_HOLD2, EM_SYNC_OWNER);
         break;
+
+
+
+
+
     case EM_DMG_STATUS_IN_AIR:
         if (em->stateGroup != EM_GROUP_REACT || em->state != GARUGA_REACT_FALL) {
             EmGaruga_ChangeState(em, EM_GROUP_REACT, GARUGA_REACT_FALL, EM_SYNC_OWNER);

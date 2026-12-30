@@ -42,15 +42,25 @@ int hfr_plan(double b_ns, double ref_ns, double refresh_ns, int divider, uint16_
 /* 60 a second: the one in-between picture of the game frame, at half a step (alpha 128) and at the time b + P / 2. Returns 1. */
 int hfr_plan_half(double b_ns, uint16_t *alpha, double *tau);
 
-/* The step down when the card cannot keep up: 144 -> 120 -> 60 -> 30 (returned as 60 or 30 below). On a display where 120 would be
- * the same pictures as 144 (hfr_divider equal), 144 goes to 60. */
+/* The step down when the card cannot keep up. Above 60 the next rate is the display's own: one picture every N refreshes, N the smallest
+ * that takes a third of the pictures away or more (HFR_DOWN_NUM / HFR_DOWN_DEN of them are left at the most), as long as that is still more
+ * than 60 pictures a second: at 120 and 144 a display of 165 Hz (165 pictures a second) goes to 83 (82.5: every other refresh), one of 144 Hz
+ * to 72, one of 240 Hz (120 a second) to 80. Where the display has no such rate (60, 75 and 120 Hz) the step is to 60; from 60 it is to 30.
+ * The rate returned above 60 is the display's, rounded: hfr_divider gives N back from it. */
+#define HFR_DOWN_NUM 2
+#define HFR_DOWN_DEN 3
 int hfr_step_down(int rate, double refresh_hz);
 
+/* The step back up from RATE toward the rate asked: the lowest rate above RATE on hfr_step_down's way from the rate asked (30, 60, then the
+ * display's rates in between, then the rate asked), so the way up is the way down, one step at a time. */
+int hfr_step_up(int rate, int asked, double refresh_hz);
+
 /* The step back up after a step down: at the lower rate (60 or more, below the rate asked), a window of 32 pictures with 4 or more late
- * starts the count again, and HFR_UP_WINDOWS other windows in a row take the rate back to the rate asked. Each step down that comes
+ * starts the count again, and HFR_UP_WINDOWS other windows in a row take the rate one step up (hfr_step_up), where they are counted again
+ * until the rate asked. Each step down that comes
  * again doubles the windows asked, up to HFR_UP_DOUBLINGS times (at 60 a window is about half a second: 20 windows about 11 s, at most
- * 640 windows, about 6 min). hfr_back_down is called at each step down; hfr_back_window at each window, and returns the rate to step
- * up to, or 0. */
+ * 640 windows, about 6 min). hfr_back_down is called at each step down; hfr_back_window at each window, and returns the rate asked
+ * when the step up is due (the caller takes hfr_step_up's rate), or 0. */
 #define HFR_UP_WINDOWS 20
 #define HFR_UP_DOUBLINGS 5
 typedef struct HfrBack {
@@ -60,6 +70,58 @@ typedef struct HfrBack {
 } HfrBack;
 void hfr_back_down(HfrBack *b);
 int hfr_back_window(HfrBack *b, int rate, int asked, int nl);
+
+/* The way back from 30: after a fall to 30 (a step down from 60, or the renderer's give-up), and never with 30 asked, a window is counted for
+ * each HFR_BACK30_RECORDS VSync records at 30, and after the wait's windows the rate goes to 60, from where hfr_back_window goes on toward the
+ * rate asked. The falls to 30 are counted on their own (HfrBack counts the step downs at every rate): the first waits HFR_UP_WINDOWS windows
+ * (about 11 s), each further fall twice the one before, HFR_UP_DOUBLINGS times at most. hfr_back30_fall is called at each fall to 30;
+ * hfr_back30_vsync at each VSync record at 30, and returns 60 at the record that ends the wait's last window, else 0. */
+#define HFR_BACK30_RECORDS 32
+typedef struct HfrBack30 {
+    int falls;          /* the falls to 30 so far */
+    uint32_t records;   /* VSync records in the window being counted */
+    uint32_t windows;   /* windows counted since the last fall */
+    uint32_t need;      /* the windows asked before the way back (0: none asked) */
+} HfrBack30;
+void hfr_back30_fall(HfrBack30 *b);
+int hfr_back30_vsync(HfrBack30 *b, int asked);
+
+/* A card slower than the game's frames (4x on a small one). Each picture's copy is then finished long after its time, and three rules keep
+ * the window alive and take the rate down:
+ * - hfr_overdue_drop: a copy not finished HFR_OVERDUE_NS after its time is given up only when a newer picture was given to the window or
+ *   is finished (NEWER_TAU, that picture's time). Lateness alone throws nothing away. Built with HFR_LATE_OLD (the rule before: given up at
+ *   that age, always) the window stood still for good.
+ * - hfr_wait_due: a copy begun HFR_WAIT_NS ago is waited for before the next step's pictures are asked for. The library's ring of copies
+ *   waits for its oldest one and then uses its place again, so on a full card each copy would be finished and gone at the same moment. The
+ *   wait costs nothing (the ring would wait next), and it holds what the card has before it to HFR_WAIT_NS. HFR_LATE_OLD: never. A copy that
+ *   is not finished HFR_WAIT_MAX_NS later either is a card that finishes nothing (lost, or reset by the system): STUCK is set, and nothing
+ *   is waited for again until some copy is finished, so that the game does not crawl behind a dead card.
+ * - hfr_slow_pic: the step down that does not ask for a steady clock. The rule of 16 late in 32 counts only while the game is at real time,
+ *   for a time on the game's clock means nothing after a pause, in a fast-forward or at a hitch; but a card this slow takes the game off
+ *   real time for good, and no step ever came. Here a picture is slow by the card's own work: not finished HFR_SLOW_NS (a game frame)
+ *   after its copy began, or gone from the ring. A window is RATE pictures (about a second); three quarters of them slow: 1, step down. A
+ *   hiccup is shorter. hfr_slow_skip (the pause, a fast-forward, a loading screen) begins the window anew; hfr_slow_hold (the start, a
+ *   loaded state, the way back from 30) also leaves the first HFR_SLOW_HOLD pictures out. Built with HFR_SLOW_OLD: never. */
+#define HFR_OVERDUE_NS 50e6
+#define HFR_WAIT_NS 100e6
+#define HFR_WAIT_MAX_NS 250e6
+#define HFR_SLOW_NS 33.4e6
+#define HFR_SLOW_HOLD 120
+int hfr_overdue_drop(double now_ns, double tau_ns, double newer_tau_ns);
+int hfr_wait_due(double now_ns, double begun_ns, int stuck);
+typedef struct HfrSlow {
+    uint32_t n, slow;   /* the pictures of the window, and the slow ones among them */
+    uint32_t hold;      /* pictures still left out */
+} HfrSlow;
+void hfr_slow_skip(HfrSlow *s);
+void hfr_slow_hold(HfrSlow *s);
+int hfr_slow_pic(HfrSlow *s, int slow, int rate);
+
+/* The presenter's look at the display's refresh rate (present.c): due when no rate is read yet (refresh_ns 0), at t_check (a look every
+ * 2 s), and at once when the window's display (disp, SDL's display id) is not the one the last look read (disp_last): a window moved to
+ * a display of another rate takes that display's rate at the next picture. Built with HFR_REFRESH_OLD (the rule before: the 2 s look
+ * alone) the display is not compared. */
+int hfr_refresh_due(double now_ns, double t_check_ns, double refresh_ns, uint32_t disp, uint32_t disp_last);
 
 /* The frame rate a setting gives on a machine of CPUS logical processors: under 60 (0 is not set) it is 30; 60 is 60; above 60 (120, 144)
  * needs HFR_MIN_CPUS logical processors (the measured floor: the pass's five helpers held the in-between pictures at 120 and 144 on eight),

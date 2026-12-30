@@ -23,6 +23,7 @@
 #include "syssettings.h"
 #include "quest.h"
 #include "em.h"
+#include "content_empak.h"
 #include "scene.h"
 #include "area.h"
 #include "player.h"
@@ -3026,7 +3027,7 @@ void Em_CollideField(Em *em, u8 keep)
     sph = gPlayerBodySpheres;
     if (em->isEm) {
         if (gScene.inLobby == 0) {
-            sph = gEmWallSpheres[em->type];
+            sph = EM_KIND_ROW(gEmWallSpheres, em->type);
             if (em->sizePct >= 60 && em->sizePct <= 200) { /* percent */
                 sizeX = em->bodyScale;
                 sizeY = sizeX;

@@ -57,6 +57,12 @@
  *   statement runs as the game has it, and while the freecam's pose hides the stage its 2D packets draw nothing (in a field
  *   scene's draw only). Nothing on the PS2.
  */
+/* PC_HUD_CORNER(side) ... PC_HUD_CORNER_END(): the 2D packets queued between them (and the text runs made between them) are a HUD group's
+ * that widescreen's corner placement moves to the screen's left or right edge, in the picture only (pc/core/pal_hud.c). The pairs nest; an
+ * inner pair may say none. Nothing on the PS2 (the argument is not evaluated there). */
+#define PAL_HUD_NONE 0
+#define PAL_HUD_LEFT 1
+#define PAL_HUD_RIGHT 2
 #if PLATFORM_PS2
 #define PAL_POLL() ((void)0)
 #define PC_ASPECT() 1.4285715f
@@ -67,16 +73,23 @@
 #define PC_HUD_QUEUED(q, qwc) ((void)0)
 #define PC_HUD_PIVOT(x) ((void)0)
 #define PC_HUD_PIVOT_END() ((void)0)
+#define PC_HUD_CORNER(side) ((void)0)
+#define PC_HUD_CORNER_END() ((void)0)
 #define PC_FREECAM_FIELD(on) ((void)0)
 #define PC_FREECAM_BEGIN(objs) ((void)0)
 #define PC_FREECAM_END() ((void)0)
 #define PC_FREECAM_STAGE(stage)
+#define PC_SCENE_BEGIN()
+#define PC_SCENE_END()
 #define PC_TEXT(s) ((void)0)
 #define PC_LOADING_SCREEN(on) ((void)0)
 #define PC_GS_CAMERA(view, proj) ((void)0)
 #define PC_GS_MODEL(handle, top, end, flags, prog, world, mask) ((void)0)
 #define PC_GS_ANCHOR(id, point) ((void)0)
 #define PC_GS_ANCHOR_END() ((void)0)
+#define PC_GS_OWNER(slot) ((void)0)
+#define PC_GS_OWNER_ANEW(slot, step) ((void)0)
+#define PC_GS_OWNER_END() ((void)0)
 #define PC_GS_RUN_NEW(run) ((void)0)
 #define PC_GS_RUN(run) ((void)0)
 #define PC_GS_RUN_END() ((void)0)
@@ -102,6 +115,8 @@
 #define PC_HUD_QUEUED(q, qwc) Pal_HudQueued((q), (qwc))
 #define PC_HUD_PIVOT(x) Pal_HudPivot(x)
 #define PC_HUD_PIVOT_END() Pal_HudPivotEnd()
+#define PC_HUD_CORNER(side) Pal_HudCorner(side)
+#define PC_HUD_CORNER_END() Pal_HudCornerEnd()
 #define PC_FREECAM_FIELD(on) Pal_FreecamField(on)
 #define PC_FREECAM_BEGIN(objs) Pal_FreecamBegin(objs)
 #define PC_FREECAM_END() Pal_FreecamEnd()
@@ -115,6 +130,10 @@
 #define PC_CAM_BLEND(ctl, work, pl, distKind, offY, offZ) Pal_CamBlend((ctl), (work), (pl), (distKind), (offY), (offZ))
 #define PC_CAM_TILT_RESET(work) Pal_CamTiltReset(work)
 #define PC_CTL_TRACE(t, d, l, s) ((void)0)
+/* PC_SCENE_BEGIN() ... PC_SCENE_END(): the development builds' option --scene-off leaves the statements between them out (the scene's draws:
+ * pictures of the HUD alone over a flat background). A release and the PS2 have neither macro's text. */
+#define PC_SCENE_BEGIN()
+#define PC_SCENE_END()
 #define PC_CTL_STORE(t, d, l, s)              \
     do {                                      \
         PC_CTL_TRACE(t, d, l, s);             \
@@ -131,9 +150,12 @@ extern int Pal_GsLabels;
 #define PC_GS_MODEL(handle, top, end, flags, prog, world, mask) (Pal_GsLabels ? Pal_GsModel((handle), (top), (end), (flags), (prog), (world), (mask), __builtin_return_address(0)) : (void)0)
 #define PC_GS_ANCHOR(id, point) (Pal_GsLabels ? Pal_GsAnchor((id), (point)) : (void)0)
 #define PC_GS_ANCHOR_END() (Pal_GsLabels ? Pal_GsAnchorEnd() : (void)0)
-#define PC_GS_RUN_NEW(run) (Pal_GsLabels ? Pal_GsRunNew(run) : (void)0)
-#define PC_GS_RUN(run) (Pal_GsLabels ? Pal_GsRun(run) : (void)0)
-#define PC_GS_RUN_END() (Pal_GsLabels ? Pal_GsRunEnd() : (void)0)
+#define PC_GS_OWNER(slot) (Pal_GsLabels ? Pal_GsOwner(slot) : (void)0)
+#define PC_GS_OWNER_ANEW(slot, step) (Pal_GsLabels ? Pal_GsOwnerAnew((slot), (step)) : (void)0)
+#define PC_GS_OWNER_END() (Pal_GsLabels ? Pal_GsOwnerEnd() : (void)0)
+#define PC_GS_RUN_NEW(run) (Pal_HudRunNew(run), Pal_GsLabels ? Pal_GsRunNew(run) : (void)0)
+#define PC_GS_RUN(run) (Pal_HudRun(run), Pal_GsLabels ? Pal_GsRun(run) : (void)0)
+#define PC_GS_RUN_END() (Pal_HudRunEnd(), Pal_GsLabels ? Pal_GsRunEnd() : (void)0)
 #endif
 
 #if PLATFORM_PC
@@ -430,6 +452,16 @@ s32 Pal_OfflineHub(void);
 
 
 
+
+
+
+
+
+
+
+
+
+
 /*
  * The 2D picture's shape (pc/core/pal_hud.c; level 2): Pal_HudMark marks the packet the emitter is about to send,
  * Pal_HudPacket(packet, frameWidth) rewrites the x coordinates of a marked packet (the GS's 12.4 fixed point, in
@@ -443,6 +475,11 @@ const char *Pal_Text(const char *s);
 void Pal_HudPacket(u32 *packet, s32 frameWidth);
 void Pal_HudPivot(s32 x);
 void Pal_HudPivotEnd(void);
+void Pal_HudCorner(s32 side);
+void Pal_HudCornerEnd(void);
+void Pal_HudRunNew(const void *run);
+void Pal_HudRun(const void *run);
+void Pal_HudRunEnd(void);
 /*
  * The freecam's hide (photo mode; pc/core/pal_hud.c): while Pal_HudHide(1) is set, a marked 2D packet keeps its place in the
  * buffers and the queue and draws nothing (its vertices go outside the scissor), so every stage runs as the game has it.
@@ -459,8 +496,10 @@ void Pal_HudHideStats(u32 *hidden, u32 *unparsed);
  * scene's draw; Pal_FreecamEnd puts back each one that still holds the value Pal_FreecamBegin put there (the draw
  * writes the projection itself). With no pose, both do nothing.
  * view: the view matrix the draw's geometry takes (gMtxView, slot 33); viewCopy: gViewMatrix; camMatrix: gCamMatrix, the
- * view matrix's inverse (the billboards, the sky bands, the lights, the shadows); camYaw: gCamYawMtx. All 4 x 4 f32.
- * eye, at, up, fov, fovPrev, roll: the camera struct's. proj: what applyProjection (Camera_ApplyProjection) writes from
+ * view matrix's inverse (the billboards, the sky bands, the shadows); camYaw: gCamYawMtx. All 4 x 4 f32.
+ * viewLight: the direction of the scene's light that shines along the view (light set 1's third: LightSet_UpdateAll turns it by
+ * camMatrix in the update, before the draw); drawLight: the render state's own copy of it, of length 1 (gRsLights[2]), which
+ * the draw's last LightSet_Apply leaves behind. eye, at, up, fov, fovPrev, roll: the camera struct's. proj: what applyProjection (Camera_ApplyProjection) writes from
  * the camera's fov: the projection slot, the viewport matrix, the clip and screen projections, the frustum planes.
  */
 typedef struct PalFreecamItem {
@@ -473,6 +512,8 @@ typedef struct PalFreecamObjs {
     f32 *viewCopy;
     f32 *camMatrix;
     f32 *camYaw;
+    f32 *viewLight;
+    f32 *drawLight;
     f32 *eye;
     f32 *at;
     f32 *up;
@@ -544,6 +585,22 @@ void Pal_GsModel(u32 handle, const void *top, const void *end, s32 flags, s32 pr
  */
 void Pal_GsAnchor(u32 id, const f32 *point);
 void Pal_GsAnchorEnd(void);
+
+/*
+ * The owner of the model draws (PC_GS_OWNER(slot) ... PC_GS_OWNER_END(), around the callback of each node of an ordering table or draw list: Task_RunList):
+ * slot is the node whose callback runs, and each PC_GS_MODEL made between the two calls carries it in its label. The renderer pairs a draw with its owner's
+ * draw of the step before (a puff of dust with the same puff, not with another drawn with the same model). The pairs nest (a callback that runs a list of
+ * its own gives its draws their own owner, and its own again after it). It changes nothing the game sees. Nothing on the PS2; in a release build of the
+ * port, as PC_GS_MODEL, only with the higher frame rates.
+ */
+void Pal_GsOwner(const void *slot);
+/*
+ * PC_GS_OWNER_ANEW(slot, step) ... PC_GS_OWNER_END(): the same for a thing the game puts at a new place by chance each step (the sparks that jump over a Khezu's
+ * body): step counts the steps, and the slot's draws are never paired with those of the step before, so that no frame between two steps shows them half way
+ * from one place to the next. A step below nought: PC_GS_OWNER(slot).
+ */
+void Pal_GsOwnerAnew(const void *slot, int step);
+void Pal_GsOwnerEnd(void);
 
 /*
  * The game's text is queued as runs (Font_Printf: PC_GS_RUN_NEW(run) for each new one) and drawn later, once a frame (Font_DrawPage: PC_GS_RUN(run) ... PC_GS_RUN_END()

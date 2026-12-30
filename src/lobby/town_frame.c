@@ -972,6 +972,11 @@ void Town_UpdateMode(void)
     case TOWN_MODE_POOGIE_PET:
         PoogieNaming_Update();
         break;
+
+
+
+
+
     case TOWN_MODE_POOGIE_MENU:
         PoogieMenu_Update();
         break;

@@ -21,6 +21,7 @@
 #include "common.h"
 #include "quest.h"
 #include "em.h"
+#include "content_empak.h"
 #include "obj.h"
 #include "player.h"
 #include "scene.h"
@@ -301,10 +302,10 @@ void Em_TurnToward(Em *em, f32 *target, s32 mode)
     u16 diff;
     u16 spd;
     EmTurnView *view = (EmTurnView *) em;
-    u16 base = gEmBendOrigins[em->type]->turnSpeed;
-    u16 max = gEmBendOrigins[em->type]->turnSpeedMax;
-    u16 acc = gEmBendOrigins[em->type]->turnAccel;
-    EmBendRow *tbl = gEmBendOrigins[em->type];
+    u16 base = EM_KIND_ROW(gEmBendOrigins, em->type)->turnSpeed;
+    u16 max = EM_KIND_ROW(gEmBendOrigins, em->type)->turnSpeedMax;
+    u16 acc = EM_KIND_ROW(gEmBendOrigins, em->type)->turnAccel;
+    EmBendRow *tbl = EM_KIND_ROW(gEmBendOrigins, em->type);
     s32 cur;
     s32 tgt;
     u16 holdDiff;
@@ -548,7 +549,7 @@ void Em_TurnToward(Em *em, f32 *target, s32 mode)
 void Em_BendStep(Em *em, u32 speed, s32 angle)
 {
     EmBendView *view = (EmBendView *) em;
-    EmBendRow *tbl = gEmBendOrigins[em->type];
+    EmBendRow *tbl = EM_KIND_ROW(gEmBendOrigins, em->type);
     u32 step0;
     u32 step1;
     u32 step2;
@@ -789,7 +790,7 @@ s32 Em_FindNearAreaObj(Em *em)
     EmObj **w;
     u8 j;
 
-    if (em->need1Gauge <= gEmRateTbl[em->type]->seekLevel && em->stance == 0) {
+    if (em->need1Gauge <= EM_KIND_ROW(gEmRateTbl, em->type)->seekLevel && em->stance == 0) {
         for (i = 0; i < gScene.playerCount; i++) {
             if (gPlayers[i].active == 0 || Obj_SameArea(em, &gPlayers[i]) == 0) {
                 count++;
@@ -1181,7 +1182,7 @@ void Em_CheckRageByHp(Em *em, s16 amount)
 {
     s32 bucket;
     f32 pct;
-    EmRageRow *row = gEmRageTbl[em->type];
+    EmRageRow *row = EM_KIND_ROW(gEmRageTbl, em->type);
 
     if (row == NULL) {
         return;
@@ -1246,7 +1247,7 @@ void Em_StartRage2(Em *em)
 {
     EmRageRow *rage;
 
-    rage = gEmRageTbl[em->type];
+    rage = EM_KIND_ROW(gEmRageTbl, em->type);
     if (rage != NULL) {
         em->ragePending = 0;
         em->rage = 1;
@@ -1267,7 +1268,7 @@ void Em_StartRage(Em *em)
 {
     EmRageRow *rage;
 
-    rage = gEmRageTbl[em->type];
+    rage = EM_KIND_ROW(gEmRageTbl, em->type);
     if (rage != NULL) {
         em->rage = 1;
         em->rageTimer = rage->time;
@@ -1287,7 +1288,7 @@ void Em_StartPendingRage(Em *em)
     s16 frames;
     EmRageRow *rage;
 
-    rage = gEmRageTbl[em->type];
+    rage = EM_KIND_ROW(gEmRageTbl, em->type);
     if ((rage != NULL) && (em->versusGauge != 0)) {
         em->rage = 1;
         em->rageStarted = 1;
@@ -1333,6 +1334,14 @@ static s16 Em_NoticeTime(u8 type)
 {
     s32 kind;
 
+
+
+
+
+
+
+
+
     kind = type & 0xFF;
     switch (kind) {
     case 16:
@@ -1349,6 +1358,12 @@ static s16 Em_NoticeTime(u8 type)
         return 1800;
     }
 }
+
+
+
+
+
+
 
 /*
  * Adds `add` to the noticeCount of player `player` when the sum stays under
@@ -1391,7 +1406,7 @@ void Em_AddNotice(Em *em, s32 add, s32 max, u8 player)
 void Em_DecayNotice(Em *em)
 {
     s32 i;
-    s32 *rate = gEmNoticeDecayRates[em->type];
+    s32 *rate = EM_KIND_ROW(gEmNoticeDecayRates, em->type);
     Player *target;
 
     if (em->combat == 1 && em->targetNo != -1) {
@@ -1512,10 +1527,10 @@ void Em_AddAlertBuildup(Em *em, u8 player, u8 range, s8 sector)
 
     playerIdx = player;
     pl = &gPlayers[playerIdx];
-    rows = gEmPlayerActionKinds[em->type];
+    rows = EM_KIND_ROW(gEmPlayerActionKinds, em->type);
     base = (s32 *) rows[0];
 
-    if (em->alertBuildup[playerIdx] < gEmPartBuildupLimits[em->type][em->alertLimitRow] && Em_ScriptFlagsFrom(em, EM_TRIGGER_PART_BUILDUP) == 0 && em->combat == 0) {
+    if (em->alertBuildup[playerIdx] < EM_KIND_ROW(gEmPartBuildupLimits, em->type)[em->alertLimitRow] && Em_ScriptFlagsFrom(em, EM_TRIGGER_PART_BUILDUP) == 0 && em->combat == 0) {
         rank = Em_PlayerActionKind(player);
         if (Player_HasSkill(pl, 19) != 1 || rank == 4) {
             switch (sector) {
@@ -1585,8 +1600,8 @@ void Em_LoadReactionSet(Em *em, u8 k)
     f32 *dists;
     u16 *angles;
 
-    dists = (f32 *)gEmReactionDists[em->type];
-    angles = (u16 *)gEmReactionAngles[em->type];
+    dists = (f32 *)EM_KIND_ROW(gEmReactionDists, em->type);
+    angles = (u16 *)EM_KIND_SHARED(gEmReactionAngles, em->type, gEmReactionAngles_0);
     dists = (f32 *)((u32)dists + k * 32);
     angles = (u16 *)((u32)angles + k * 8);
     em->reactionSet = k;
@@ -1777,7 +1792,7 @@ void Em_ComputeGoal(Em *em, f32 *target)
         em->goalArg = *(u16 *) &em->destArea;
         break;
     case 5:
-        point = gEmGoalPoints[em->type];
+        point = EM_KIND_ROW(gEmGoalPoints, em->type);
         target[0] = point[em->curGoalNo * 3 + 0];
         target[1] = point[em->curGoalNo * 3 + 1];
         target[2] = point[em->curGoalNo * 3 + 2];
@@ -2070,7 +2085,7 @@ void Em_ComputeGoal2(Em *em, f32 *target)
         em->nextArea = em->curGoalNo;
         break;
     case 5:
-        point = gEmGoalPoints[em->type];
+        point = EM_KIND_ROW(gEmGoalPoints, em->type);
         target[0] = point[em->curGoalNo * 3 + 0];
         target[1] = point[em->curGoalNo * 3 + 1];
         target[2] = point[em->curGoalNo * 3 + 2];
@@ -2290,7 +2305,7 @@ void Em_SensePlayers(Em *em)
         if (gPlayers[i].active != 0) {
             if (i < gScene.playerCount) {
                 if (Obj_SameArea(em, &gPlayers[i]) != 0 && gPlayers[i].stateGroup != PL_GROUP_FAINT) {
-                    lim = gEmSenseLimits[em->type];
+                    lim = EM_KIND_ROW(gEmSenseLimits, em->type);
                     Em_GetTargetPos(em, i, playerPos);
                     sense->dist[i] = Vec_Distance(&em->posX, playerPos);
                     Vec_Set(flat[0], em->posX, 0.0f, em->posZ);
@@ -2348,7 +2363,7 @@ void Em_SensePlayers(Em *em)
 void Em_CheckPartBuildup(Em *em)
 {
     s32 i;
-    s32 lim = gEmPartBuildupLimits[em->type][em->alertLimitRow];
+    s32 lim = EM_KIND_ROW(gEmPartBuildupLimits, em->type)[em->alertLimitRow];
 
     for (i = 0; i < 4; i++) {
         if (Em_ScriptFlagsFrom(em, EM_TRIGGER_PART_BUILDUP) == 0 && em->combat != 1 && em->noReact == 0 && em->alertBuildup[i] >= lim
@@ -2630,7 +2645,7 @@ s32 Em_GetTargetPos(Em *em, u8 idx, f32 *out)
  */
 void Em_PickRequest(Em *em)
 {
-    s16 *ids = gEmRequestIds[em->type];
+    s16 *ids = EM_KIND_ROW(gEmRequestIds, em->type);
 
     if (em->requestPrio >= 128) {
         return;
@@ -2652,31 +2667,31 @@ void Em_PickRequest(Em *em)
     }
     if (em->lowHpNeed != 0) {
         em->requestPrio = 128;
-        Em_SetRequest(em, gEmKindInfo[em->type].lowHpRequest, 128);
+        Em_SetRequest(em, EM_KIND_ROW(gEmKindInfo, em->type).lowHpRequest, 128);
         return;
     }
     if (em->requestPrio < 112) {
         if (em->need4 != 0) {
             em->need4 = 0;
             em->requestPrio = 112;
-            Em_SetRequest(em, gEmKindInfo[em->type].need4Request, 112);
+            Em_SetRequest(em, EM_KIND_ROW(gEmKindInfo, em->type).need4Request, 112);
             return;
         }
         if (em->requestPrio < 96) {
             if (em->need1 != 0) {
                 em->requestPrio = 96;
-                Em_SetRequest(em, gEmKindInfo[em->type].need1Request, 96);
+                Em_SetRequest(em, EM_KIND_ROW(gEmKindInfo, em->type).need1Request, 96);
                 return;
             }
             if (em->requestPrio < 80) {
                 if (em->need2 != 0) {
                     em->requestPrio = 80;
-                    Em_SetRequest(em, gEmKindInfo[em->type].need2Request, 80);
+                    Em_SetRequest(em, EM_KIND_ROW(gEmKindInfo, em->type).need2Request, 80);
                     return;
                 }
                 if (em->requestPrio < 64 && em->need3 != 0 && em->combat == 0) {
                     em->requestPrio = 64;
-                    Em_SetRequest(em, gEmKindInfo[em->type].need3Request, 64);
+                    Em_SetRequest(em, EM_KIND_ROW(gEmKindInfo, em->type).need3Request, 64);
                 }
             }
         }
@@ -2691,13 +2706,13 @@ void Em_PickRequest(Em *em)
  */
 void Em_CheckLowHp(Em *em, f32 ratio)
 {
-    s16 *ids = gEmRequestIds[em->type];
+    s16 *ids = EM_KIND_ROW(gEmRequestIds, em->type);
 
     if ((u8)Quest_FindSpecialMonster(em->type) != 255) {
         em->lowHpNeed = 0;
         return;
     }
-    if (gEmKindInfo[em->type].lowHpRequest == 0) {
+    if (EM_KIND_ROW(gEmKindInfo, em->type).lowHpRequest == 0) {
         em->lowHpNeed = 0;
         return;
     }
@@ -2708,7 +2723,7 @@ void Em_CheckLowHp(Em *em, f32 ratio)
     if (em->hp >= (s16)(em->hpMax * ratio)) {
         return;
     }
-    if (em->requested == 1 && em->requestId == gEmKindInfo[em->type].lowHpRequest) {
+    if (em->requested == 1 && em->requestId == EM_KIND_ROW(gEmKindInfo, em->type).lowHpRequest) {
         return;
     }
     if (Em_ScriptFlagsFrom(em, EM_TRIGGER_PLAYER_AREA)) {
@@ -2741,10 +2756,10 @@ void Em_CheckCarryRequest(Em *em)
     s8 i;
     s32 ok;
 
-    if (gEmCarryReact[em->type] == 0) {
+    if (EM_KIND_ROW(gEmCarryReact, em->type) == 0) {
         return;
     }
-    request = gEmKindInfo[em->type].need4Request;
+    request = EM_KIND_ROW(gEmKindInfo, em->type).need4Request;
     if (request == 0) {
         return;
     }
@@ -2776,7 +2791,7 @@ void Em_CheckCarryRequest(Em *em)
  */
 void Em_DecayNeed1(Em *em)
 {
-    EmRate *rate = gEmRateTbl[em->type];
+    EmRate *rate = EM_KIND_ROW(gEmRateTbl, em->type);
     s32 drain;
 
     if (em->combat == 0) {
@@ -2788,7 +2803,7 @@ void Em_DecayNeed1(Em *em)
     if (em->need1Gauge < 0) {
         em->need1Gauge = 0;
     }
-    if (gEmKindInfo[em->type].need1Request != 0) {
+    if (EM_KIND_ROW(gEmKindInfo, em->type).need1Request != 0) {
         switch (em->need1State) {
         case 0:
             if (em->need1Gauge == 0) {
@@ -2806,7 +2821,7 @@ void Em_DecayNeed1(Em *em)
  */
 void Em_DecayNeed1Only(Em *em)
 {
-    EmRate *rate = gEmRateTbl[em->type];
+    EmRate *rate = EM_KIND_ROW(gEmRateTbl, em->type);
     s32 drain;
 
     if (em->combat == 0) {
@@ -2827,7 +2842,7 @@ void Em_DecayNeed1Only(Em *em)
  */
 void Em_DecayNeed2(Em *em)
 {
-    EmRate *rate = gEmDecay7ECRates[em->type];
+    EmRate *rate = EM_KIND_ROW(gEmDecay7ECRates, em->type);
     s32 drain;
 
     if (em->combat == 0) {
@@ -2839,7 +2854,7 @@ void Em_DecayNeed2(Em *em)
     if (em->need2Gauge < 0) {
         em->need2Gauge = 0;
     }
-    if (gEmKindInfo[em->type].need2Request != 0) {
+    if (EM_KIND_ROW(gEmKindInfo, em->type).need2Request != 0) {
         switch (em->need2State) {
         case 0:
             if (em->need2Gauge == 0) {
@@ -2870,7 +2885,7 @@ void Em_DecayNeed3(Em *em)
     if (em->need3Gauge < 0) {
         em->need3Gauge = 0;
     }
-    if (gEmKindInfo[em->type].need3Request != 0) {
+    if (EM_KIND_ROW(gEmKindInfo, em->type).need3Request != 0) {
         switch (em->need3State) {
         case 0:
             if (em->need3Gauge == 0) {
@@ -2888,8 +2903,8 @@ void Em_DecayNeed3(Em *em)
  */
 void Em_Reduce7F0(Em *em)
 {
-    if (em->need1Gauge > gEmRateTbl[em->type]->setupCut) {
-        em->need1Gauge -= gEmRateTbl[em->type]->setupCut;
+    if (em->need1Gauge > EM_KIND_ROW(gEmRateTbl, em->type)->setupCut) {
+        em->need1Gauge -= EM_KIND_ROW(gEmRateTbl, em->type)->setupCut;
     } else {
         em->need1Gauge = 0;
     }
@@ -2901,8 +2916,8 @@ void Em_Reduce7F0(Em *em)
  */
 void Em_Reduce7EC(Em *em)
 {
-    if (em->need2Gauge > gEmDecay7ECRates[em->type]->setupCut) {
-        em->need2Gauge -= gEmDecay7ECRates[em->type]->setupCut;
+    if (em->need2Gauge > EM_KIND_ROW(gEmDecay7ECRates, em->type)->setupCut) {
+        em->need2Gauge -= EM_KIND_ROW(gEmDecay7ECRates, em->type)->setupCut;
     } else {
         em->need2Gauge = 0;
     }
@@ -3041,7 +3056,7 @@ u8 EmObj_AlertMonsters(EmObj *obj)
 EmReaction *Em_GetReaction(Em *em, u8 kind, u8 player)
 {
     Player *pl = &gPlayers[player];
-    EmReaction *table = gEmReactions[em->type];
+    EmReaction *table = EM_KIND_ROW(gEmReactions, em->type);
 
     switch (kind) {
     case 1:

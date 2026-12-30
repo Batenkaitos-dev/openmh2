@@ -48,6 +48,7 @@ typedef struct UiRgb {
 #define UI_ROWS_TOP 60
 #define ROWS_BOTTOM 356
 #define UI_ROW_H 30
+#define UI_ROW_H_CLOSE 28   /* the rows of a page whose first row has UR_CLOSE: ten and a gap fit */
 #define UI_ROW_GAP 15
 #define UI_SZ_ROW 18
 #define UI_BAR_TOP 1         /* the selected row's bar: from this far under the row's top, UI_BAR_H high, over the column; a stripe at its left */
@@ -209,7 +210,7 @@ static struct {
     /* the buttons of the box over the page (ui_message), for the mouse */
     int nbtn;
     float btn_x[UI_MSG_MAXBTN], btn_y;
-    float row_y[UI_MAXROWS];
+    float row_y[UI_MAXROWS], row_h;
     unsigned row_flags[UI_MAXROWS];
     float mouse_x, mouse_y;
     int mouse_in;
@@ -747,7 +748,7 @@ static int row_at(float wx, float wy, int *part)
     float x = (wx * ui.density - ui.ox) / ui.scale, y = (wy * ui.density - ui.oy) / ui.scale;
     *part = 0;
     for (int i = 0; i < ui.nrows; i++)
-        if (y >= ui.row_y[i] && y < ui.row_y[i] + UI_ROW_H && x >= UI_ROW_HIT_X0 && x < UI_ROW_HIT_X1) {
+        if (y >= ui.row_y[i] && y < ui.row_y[i] + ui.row_h && x >= UI_ROW_HIT_X0 && x < UI_ROW_HIT_X1) {
             if (ui.row_flags[i] & UR_ARROWS) {
                 if (x >= UI_ARROW_HIT_L0 && x < UI_ARROW_HIT_L1)
                     *part = -1;
@@ -1268,14 +1269,20 @@ static void scroll_track(float t0, float t1, int first, int shown, int n)
     fill(UI_TRACK_X, th0, UI_TRACK_W, th1 - th0, UI_RGB_THUMB, 255);
 }
 
+/* how far apart the page's rows are */
+static float rows_apart(const UiRow *rows, int n)
+{
+    return n > 0 && (rows[0].flags & UR_CLOSE) ? UI_ROW_H_CLOSE : UI_ROW_H;
+}
+
 int ui_rows_fit(const UiRow *rows, int n, int first)
 {
-    float y = rows_start();
+    float y = rows_start(), rh = rows_apart(rows, n);
     int k = 0;
     if (first < 0)
         first = 0;
     for (int i = first; i < n; i++) {
-        float h = UI_ROW_H + (i > first && (rows[i].flags & UR_GAP) ? UI_ROW_GAP : 0);
+        float h = rh + (i > first && (rows[i].flags & UR_GAP) ? UI_ROW_GAP : 0);
         if (y + h > ROWS_BOTTOM)
             break;
         y += h;
@@ -1315,9 +1322,10 @@ void ui_rows(const UiRow *rows, int n, int sel)
     ui.next_first = 0;
     ui.first = first;
     ui.nrows = 0;
+    ui.row_h = rows_apart(rows, n);
     for (int i = first; i < n; i++) {
         const UiRow *r = &rows[i];
-        float h = UI_ROW_H + (i > first && (r->flags & UR_GAP) ? UI_ROW_GAP : 0);
+        float h = ui.row_h + (i > first && (r->flags & UR_GAP) ? UI_ROW_GAP : 0);
         if (y + h > ROWS_BOTTOM)
             break;
         if (i > first && (r->flags & UR_GAP))
@@ -1381,7 +1389,7 @@ void ui_rows(const UiRow *rows, int n, int sel)
             if (!(r->flags & UR_NORIGHT))
                 draw_arrow(1, UI_ARROW_R_BASE + br, cy, UI_RGB_ARROW);
         }
-        y += UI_ROW_H;
+        y += ui.row_h;
     }
     if (first > 0 || first + ui.nrows < n)   /* what is out of sight: a track, its thumb the rows in view of all */
         scroll_track(rows_start(), ROWS_BOTTOM, first, ui.nrows, n);

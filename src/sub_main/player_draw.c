@@ -554,6 +554,32 @@ void Key3_EvalByTimer(Player *pl, Key3 *key, f32 *out)
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* Where the weapon is drawn (Player_MotionPhase, Player_DrawWeapon). */
 #define WP_PHASE_OTHER_HAND 0   /* in the other hand (PL_BONE_OTHER_HAND, gWpPoseDrawnAlt) */
 #define WP_PHASE_HAND 1         /* in the hand (PL_BONE_HAND, gWpPoseDrawn) */
@@ -2364,6 +2390,21 @@ void Player_DrawWeapon(Player *pl, s32 otherPlayer, f32 alpha)
     Bone_StoreMatrices(wpModel->partBones[0]);
     materials = pl->weaponModel->mats;
     secondPhase = Player_MotionPhase(pl, 1, otherPlayer);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     for (i = 0; i < wpModel->matSetCount; i++, set++) {
         if (i != 0 && (pl->weaponType == WEAPON_LANCE || pl->weaponType == WEAPON_SWORD_SHIELD || pl->weaponType == WEAPON_DUAL_SWORDS)) {
             bones = wpModel->partBones[1];

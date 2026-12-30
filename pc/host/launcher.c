@@ -31,7 +31,8 @@ enum { A_INFO, A_SET, A_GO, A_PLAY, A_QUIT, A_BACK, A_DEFAULTS, A_OPEN_DATA, A_O
        A_PICK_ISO, A_PICK_DIR, A_CHOOSE_ARC, A_MAKE_TABLE, A_USE_SOURCE, A_CANCEL_MAKE, A_MAKE_DONE,
        A_CARDPORT, A_NEWCARD, A_IMPORT, A_OPEN_CARDS, A_NC_NAME, A_NC_PORT, A_NC_MAKE, A_FIRST_NEW, A_LATER, A_OPEN_PACKS, A_PACK, A_TEXTPACK, A_OPEN_TPACKS, A_BUILD, A_CANCEL_BUILD, A_BUILD_DONE,
        A_FR_SRC, A_FR_QUESTS, A_FR_QDIR, A_FR_CLEAR, A_FR_MAKE,
-       A_GAMEPAD /* the Controller page's device row: first, or a connected gamepad (gp_step) */ };
+       A_GAMEPAD /* the Controller page's device row: first, or a connected gamepad (gp_step) */,
+       A_SETDIM /* a setting's row shown grey: its value kept, the arrows, Return and the mouse change nothing (add_setting_if) */ };
 enum { D_NONE, D_SAVE, D_FAIL, D_OPENFAIL, D_MAKEFAIL, D_PACK, D_BUILDFAIL };
 enum { ARC_MISSING, ARC_READY, ARC_BAD, ARC_NOTABLE };
 
@@ -51,6 +52,7 @@ typedef struct Page {
     char lab[MAXROWS][128];   /* the labels are copies: a row's text may be made by the page being built */
     int n;
     const char *title;
+    const char *note;   /* one line under the title that holds for all of the page's rows, or NULL */
 } Page;
 
 static struct {
@@ -191,11 +193,25 @@ static void add_setting(Page *p, int idx)
     add(p, TX(s->label), v, fl, A_SET, idx, TX(s->help));
 }
 
+/* A setting's row that another setting decides: greyed while ON is off (the widescreen's HUD placement). The value stays as it
+ * is and is kept in the file, shown in grey with no arrows; the arrows, Return and a click change nothing; Defaults resets it. */
+static void add_setting_if(Page *p, int idx, int on)
+{
+    if (on) {
+        add_setting(p, idx);
+        return;
+    }
+    const Setting *s = settings_row(idx);
+    if (p->n >= MAXROWS)
+        return;
+    add(p, TX(s->label), settings_shown(idx), UR_DIM, A_SETDIM, idx, TX(s->help));
+}
+
 static void add_defaults(Page *p)
 {
     int off = 0;
     for (int i = 0; i < p->n; i++)
-        if (p->row[i].act == A_SET && !settings_is_default(p->row[i].arg)) {
+        if ((p->row[i].act == A_SET || p->row[i].act == A_SETDIM) && !settings_is_default(p->row[i].arg)) {
             off = 1;
             p->ui[i].flags |= UR_CHANGED;   /* (the row's mark and the Defaults row stand on the same two tests) */
         } else if (p->row[i].act == A_GAMEPAD && *settings_text(p->row[i].arg) && strcmp(settings_text(p->row[i].arg), "first")) {
@@ -217,6 +233,8 @@ static void summary_picture(char *out, size_t cap)
     }
     if (!strcmp(settings_text(hires), "on"))
         snprintf(out + strlen(out), cap - strlen(out), "%s%s", out[0] ? ", " : "", TX(T_SUM_HIRES));
+    if (!strcmp(settings_text(hires), "4"))
+        snprintf(out + strlen(out), cap - strlen(out), "%s%s", out[0] ? ", " : "", TX(T_SUM_HIRES4));
     if (strcmp(settings_text(settings_find("fps")), "30")) {   /* the frame rate, when it is not the game's own 30 */
         snprintf(part, sizeof(part), TX(T_SUM_FPS), settings_shown(settings_find("fps")));
         snprintf(out + strlen(out), cap - strlen(out), "%s%s", out[0] ? ", " : "", part);
@@ -1002,6 +1020,8 @@ static void build(Page *p)
         add(p, TX(T_SKIP), settings_text(li)[1] == 'n' ? "off" : "on", UR_ARROWS | UR_GAP, A_SET, li, TX(T_SKIP_H));
         p->row[p->n - 1].invert = 1;
         add(p, TX(T_QUIT), NULL, 0, A_QUIT, 0, TX(T_QUIT_H));
+        if (L.kit)
+            p->ui[0].flags |= UR_CLOSE;   /* ten rows: closer together, so that Quit is in sight */
         break;
     }
     case PG_PICTURE:
@@ -1015,6 +1035,7 @@ static void build(Page *p)
     case PG_GAME:
         p->title = TX(T_HEAD_GAME);
         add_setting(p, settings_find("widescreen"));
+        add_setting_if(p, settings_find("widescreen_hud"), !strcmp(settings_text(settings_find("widescreen")), "on"));
         add_setting(p, settings_find("offline_hub"));
         add_setting(p, settings_find("fast_loading"));
         add_setting(p, settings_find("usb_keyboard"));
@@ -1031,6 +1052,7 @@ static void build(Page *p)
         break;
     case PG_KEYS:
         p->title = TX(T_HEAD_JKEYS);
+        p->note = TX(T_KEYS_NOTE);
         for (int i = 0; i < settings_count(); i++)
             if (settings_row(i)->type == SET_KEY && !strncmp(settings_row(i)->key, "usb_key_", 8))
                 add_setting(p, i);
@@ -1038,6 +1060,7 @@ static void build(Page *p)
         break;
     case PG_FCKEYS:
         p->title = TX(T_HEAD_FCKEYS);
+        p->note = TX(T_KEYS_NOTE);
         add_setting(p, settings_find("freecam_key"));
         add_setting(p, settings_find("freecam_game_input"));
         add_setting(p, settings_find("freecam_speed"));
@@ -1105,6 +1128,7 @@ static void build(Page *p)
     }
     case PG_PZKEYS:
         p->title = TX(T_HEAD_PZKEYS);
+        p->note = TX(T_KEYS_NOTE);
         add_setting(p, settings_find("state_key_save"));
         add_setting(p, settings_find("state_key_load"));
         add_setting(p, settings_find("state_key_next"));
@@ -1263,6 +1287,9 @@ static void build(Page *p)
     default:
         break;
     }
+    if (p->note)
+        p->ui[0].flags |= UR_CLOSE;   /* closer together, so that the note takes no row from the page */
+    ui_rows_top(p->note ? UI_NOTE_ROWS_TOP : 0);   /* (the wheel and Page Down count the rows in view from there as well) */
 }
 
 /* ---------------------------------------------------------------- the last log */
@@ -1694,7 +1721,7 @@ static void activate(Page *p, int sel)
         break;
     case A_DEFAULTS:
         for (int i = 0; i < p->n; i++)
-            if (p->row[i].act == A_SET || p->row[i].act == A_GAMEPAD)
+            if (p->row[i].act == A_SET || p->row[i].act == A_SETDIM || p->row[i].act == A_GAMEPAD)
                 settings_default(p->row[i].arg);
         break;
     case A_OPEN_DATA:
@@ -2218,6 +2245,10 @@ static void draw(uint64_t *hash, const char *png)
                 ui_header_warn(p.title, banner);   /* what is wrong with the archive: the banner, in the subtitle's place */
         } else {
             ui_header(p.title);
+            if (p.note) {
+                ui_line(UI_NOTE_Y, 1, p.note);
+                ui_rows_top(UI_NOTE_ROWS_TOP);
+            }
         }
         L.top[L.page] = ui_rows_scroll(p.ui, p.n, sel, L.top[L.page]);
         ui_rows_from(L.top[L.page]);

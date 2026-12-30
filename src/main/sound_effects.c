@@ -21,6 +21,12 @@
 #include "rand.h"
 #include "area.h"
 
+
+
+
+#define SE_EM_PROG(t) gSeBankByType[t]
+
+
 /* Plays a sound unplaced and unpanned at the options' sound-effect volume
  * (gSndVolumeScale's step for gSysSettings.seVolume, of 127); nothing for
  * SE_ID_NONE or a volume of 0. */
@@ -201,7 +207,7 @@ s32 Em_PlaySeAtPos(Em *em, s32 id, s32 prog, void *pos, s32 range, s32 update)
     } else {
         slot = SE_SLOT_PLAYER(em->index);
     }
-    return Sound_PlaySeAtPosChecked(slot, id, gSeBankByType[em->type], pos, range, update);
+    return Sound_PlaySeAtPosChecked(slot, id, SE_EM_PROG(em->type), pos, range, update);
 }
 
 /* Plays a sound of the monsters' bank at pos, with the type's program
@@ -217,7 +223,7 @@ s32 Em_PlaySeType(Em *em, s32 id, s32 prog, void *pos, s32 range, s32 update)
         return -1;
     }
     Sound_SetSeIds(SE_SLOT_EM, id, em->type + 100, em->slotNo, range);
-    return Sound_PlaySeAtPosChecked(SE_SLOT_EM, id, gSeBankByType[em->type], pos, range, update);
+    return Sound_PlaySeAtPosChecked(SE_SLOT_EM, id, SE_EM_PROG(em->type), pos, range, update);
 }
 
 /* Plays a sound of the monsters' bank at pos, untagged, when the monster

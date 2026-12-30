@@ -57,6 +57,8 @@ extern s32 gStageFile; /* sub_main: the stage file's address */
 #include "libc.h"
 #include "libkernl.h"
 #include "content_area.h"
+#include "content_map.h"
+#include "content_empak.h"
 
 struct StageEntry;
 
@@ -627,7 +629,7 @@ void Galex_RollEmLevel(QuestEm *qem)
         qem->level = gQuest.emLevel;
         return;
     }
-    entry = gEmLevelTables[gEmLevelTableIdx[qem->kind][Daytime_Get()]];
+    entry = gEmLevelTables[EM_KIND_ROW(gEmLevelTableIdx, qem->kind)[Daytime_Get()]];
     sum = 0;
     {
         s8 *weight;
@@ -644,7 +646,7 @@ void Galex_RollEmLevel(QuestEm *qem)
         }
         entry++;
     }
-    levelAdd = *entry + gEmLevelSeasonAdd[qem->kind][(u8)Quest_GetSeason()];
+    levelAdd = *entry + EM_KIND_ROW(gEmLevelSeasonAdd, qem->kind)[(u8)Quest_GetSeason()];
     if (levelAdd > 2) {
         levelAdd = 2;
     }
@@ -666,7 +668,7 @@ void Galex_InitQuestEm(QuestEm *qem, s32 *nextIndex)
     qem->emIndex = -1;
     qem->index = *nextIndex;
     Galex_RollEmLevel(qem);
-    if ((qem->large = gEmShowsOnMap[qem->kind]) != 0) {
+    if ((qem->large = EM_ON_MAP(qem->kind)) != 0) {
         gQuest.emLeft += qem->count;
     }
     (*nextIndex)++;
@@ -706,7 +708,7 @@ void Galex_InitEmSets(u8 *set, s32 *nextIndex)
                     qem->size = gQuest.header->emSize;
                     sizePct = Galex_RollEmSize();
                     qem->size = qem->size * sizePct / 100;
-                    qem->size += gEmSizeSeasonAdd[qem->kind][(u8)Quest_GetSeason()];
+                    qem->size += EM_KIND_ROW(gEmSizeSeasonAdd, qem->kind)[(u8)Quest_GetSeason()];
                 } else {
                     qem->size = 100;
                 }
@@ -905,6 +907,9 @@ void Galex_SetupQuest(void)
     mapInfo = (u32 *) (header->stageInfo + gSysSettings.stageFile);
     gScene.map = mapInfo[0];
     gScene.campArea = mapInfo[1];
+
+
+
     gQuest.timedEvent = header->timedEvent;
     gQuest.eventKind = header->eventKind;
     gQuest.eventCount = header->eventCount;

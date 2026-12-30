@@ -185,6 +185,9 @@ enum EmDamageResult {
     EM_DMG_ATTACK13 = 0x12          /* a hit of ATTACK_HOLD while not held, with the kind's timer (Em_HasKindTimer) */
 };
 
+
+
+
 /*
  * Em.status: the status the monster is under (Em_BeginStatus1/2/4/5 set
  * it, the Em_EndStatus functions clear it). Only the stun

@@ -480,8 +480,16 @@ s32 Cond_CheckRank(u16 id)
 /* 1 when the village's condition id (enum VillageCond) holds: COND_ALWAYS
  * always, the rank's conditions by Cond_CheckRank, the others by the event
  * flags (Cond_CheckEvent). */
+
+
+
 s32 Cond_Check(u16 id)
 {
+
+
+
+
+
     if (id == COND_ALWAYS) {
         return 1;
     }

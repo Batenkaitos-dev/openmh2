@@ -9,6 +9,92 @@
 static int failures;
 #define CHECK(c) do { if (!(c)) { printf("hfr_test: line %d: %s\n", __LINE__, #c); failures++; } } while (0)
 
+/* A card that takes MS milliseconds for each picture, behind the host's schedule at 60 (hf_poll and hf_wait_old in gs.c, with the rules of hfr.c):
+ * a game frame asks for its real and its in-between picture, the library's ring keeps 16 copies and waits for the oldest before its place is used
+ * again, and the copies are looked at every millisecond between two frames. STEADY: the game keeps real time by its own clock (the old step down
+ * may count). From DEAD_AT on (0: never) the card finishes nothing. For SECONDS after the start: the longest time the window was given nothing, the
+ * pictures given, the first step down (0: none), and the game frames of the last ten seconds. */
+typedef struct Sim {
+    double gap, down;
+    int given, lost, frames;
+} Sim;
+static Sim sim_card(double ms, double seconds, int hiccup_at, int dead_at)
+{
+    enum { RING = 16 };
+    struct { double tau, begun, done; int id, slow; } pend[RING + 4];
+    double ring[RING] = {0}, now = 0, card = 0, last = 0, given_tau = 0, due = 0;
+    int np = 0, id = 0, stuck = 0;
+    Sim r = {0, 0, 0, 0, 0};
+    HfrSlow s = {0, 0, 0};
+    hfr_slow_hold(&s);
+    while (now < seconds * 1000) {
+        int look = now < due ? 1 : 2;   /* 1: a look between two frames; 2: the next frame is due */
+        for (;;) {
+            double newer = given_tau;
+            int keep = 0;
+            for (int i = 0; i < np; i++)
+                if (id - pend[i].id < RING && pend[i].done <= now && pend[i].tau > newer)
+                    newer = pend[i].tau;
+            for (int i = 0; i < np; i++) {
+                const int gone = id - pend[i].id >= RING, done = !gone && pend[i].done <= now;
+                if (!gone && !done && !hfr_overdue_drop(now * 1e6, pend[i].tau * 1e6, newer * 1e6)) {
+                    if ((now - pend[i].begun) * 1e6 >= HFR_SLOW_NS)
+                        pend[i].slow = 1;
+                    pend[keep++] = pend[i];
+                    continue;
+                }
+                if (done) {
+                    stuck = 0;
+                    if (now - last > r.gap)
+                        r.gap = now - last;
+                    last = now;
+                    r.given++;
+                    if (pend[i].tau > given_tau)
+                        given_tau = pend[i].tau;
+                } else
+                    r.lost++;
+                if (hfr_slow_pic(&s, !done || pend[i].slow, 60) && r.down == 0)
+                    r.down = now;
+            }
+            np = keep;
+            if (look == 1 || !np || !hfr_wait_due(now * 1e6, pend[0].begun * 1e6, stuck))
+                break;
+            if (pend[0].done > now + HFR_WAIT_MAX_NS / 1e6) {   /* hf_wait_old: waited for in vain */
+                now += HFR_WAIT_MAX_NS / 1e6;
+                stuck = 1;
+                break;
+            }
+            now = pend[0].done > now ? pend[0].done : now + 0.5;
+        }
+        if (look == 1) {
+            now += 1;
+            continue;
+        }
+        for (int k = 0; k < 2; k++) {
+            const double cost = hiccup_at && now >= hiccup_at && now < hiccup_at + 40 ? 300 : ms;
+            id++;
+            if (ring[id % RING] > now && ring[id % RING] < 1e29)   /* (a wait on a lost card returns at once) */
+                now = ring[id % RING];   /* the ring waits for its oldest copy */
+            card = dead_at && now >= dead_at ? 1e30 : (card > now ? card : now) + cost;
+            ring[id % RING] = card;
+            if (np < RING + 4) {
+                pend[np].tau = now + 16.7 * (k + 1);
+                pend[np].begun = now;
+                pend[np].done = card;
+                pend[np].id = id;
+                pend[np].slow = 0;
+                np++;
+            }
+        }
+        r.frames += now >= (seconds - 10) * 1000;
+        due = due + 33.37 > now ? due + 33.37 : now;
+        now += 0.1;
+    }
+    if (now - last > r.gap)
+        r.gap = now - last;
+    return r;
+}
+
 int main(int argc, char **argv)
 {
     uint16_t a[HFR_MAX];
@@ -101,8 +187,44 @@ int main(int argc, char **argv)
     /* 60: the one picture at half a step, at b + a VBlank */
     n = hfr_plan_half(1e9, a, tau);
     CHECK(n == 1 && a[0] == 128 && fabs(tau[0] - (1e9 + HFR_VBLANK_NS)) < 1.0);
-    CHECK(hfr_step_down(144, 144.0) == 60 && hfr_step_down(144, 180.0) == 120);
-    CHECK(hfr_step_down(120, 144.0) == 60 && hfr_step_down(60, 60.0) == 30);
+    /* the step down (hfr_step_down): above 60, the display's next rate that takes a third of the pictures away or more, as long as it is more
+     * than 60 a second; else 60; from 60, 30. The way up (hfr_step_up) is the way down, a step at a time. Built with HFR_DOWN_OLD (the rule
+     * before: 144, 120, 60, 30, and straight back to the rate asked) the checks of the rates between fail. */
+    CHECK(hfr_step_down(144, 165.0) == 83 && hfr_step_down(120, 165.0) == 83 && hfr_divider(165.0, 83) == 2);
+    CHECK(hfr_step_down(83, 165.0) == 60 && hfr_step_down(60, 165.0) == 30);
+    CHECK(hfr_step_down(144, 144.0) == 72 && hfr_step_down(120, 144.0) == 72 && hfr_divider(144.0, 72) == 2 && hfr_step_down(72, 144.0) == 60);
+    CHECK(hfr_step_down(144, 240.0) == 80 && hfr_step_down(120, 240.0) == 80 && hfr_divider(240.0, 80) == 3 && hfr_step_down(80, 240.0) == 60);
+    CHECK(hfr_step_down(144, 60.0) == 60 && hfr_step_down(144, 75.0) == 60 && hfr_step_down(144, 120.0) == 60 && hfr_step_down(120, 120.0) == 60);
+    CHECK(hfr_step_down(144, 180.0) == 90 && hfr_divider(180.0, 90) == hfr_divider(180.0, 120) && hfr_step_down(90, 180.0) == 60);
+    CHECK(hfr_step_down(60, 60.0) == 30 && hfr_step_down(144, 0.0) == 60 && hfr_step_down(30, 165.0) == 30);
+    CHECK(hfr_step_up(60, 144, 165.0) == 83 && hfr_step_up(83, 144, 165.0) == 144 && hfr_step_up(30, 144, 165.0) == 60);
+    CHECK(hfr_step_up(60, 144, 60.0) == 144 && hfr_step_up(60, 120, 120.0) == 120 && hfr_step_up(144, 144, 165.0) == 144);
+    CHECK(hfr_step_up(60, 144, 240.0) == 80 && hfr_step_up(80, 144, 240.0) == 144);
+    {
+        /* every display from 50 to 500 Hz at both settings: each step is lower; a step between two rates above 60 leaves two thirds of the
+         * pictures at the most and more than 60 a second, on the display's own grid; the way ends at 30 in 6 steps at the most, and
+         * hfr_step_up from each rate gives the rate before */
+        int hz, s, between = 0;
+        for (hz = 50; hz <= 500; hz++)
+            for (s = 0; s < 2; s++) {
+                const int asked = s ? 144 : 120;
+                int r = asked, steps = 0;
+                while (r > 30 && steps < 8) {
+                    const int nx = hfr_step_down(r, (double)hz);
+                    CHECK(nx < r && (r <= 60 || nx >= 60));
+                    if (nx > 60) {
+                        const double before = (double)hz / hfr_divider((double)hz, r), after = (double)hz / hfr_divider((double)hz, nx);
+                        CHECK(after <= before * 2.0 / 3.0 + 1e-9 && after > 60.0 && fabs(after - (double)nx) <= 0.5);
+                        between++;
+                    }
+                    CHECK(hfr_step_up(nx, asked, (double)hz) == r);
+                    r = nx;
+                    steps++;
+                }
+                CHECK(r == 30 && steps <= 6);
+            }
+        CHECK(between > 300);   /* (most displays above 120 Hz have a rate between) */
+    }
 
     /* the step back up (hfr_back_down, hfr_back_window): at 60 after a step down from 144, HFR_UP_WINDOWS windows in a row with fewer than 4
      * late take the rate back to 144; a window of 4 or more starts the count again; each step down that comes again doubles the windows asked,
@@ -131,6 +253,54 @@ int main(int argc, char **argv)
         for (w = 0, up = 0; w < 2000; w++)
             up |= hfr_back_window(&bk, 30, 60, 0) | hfr_back_window(&bk, 144, 144, 0) | hfr_back_window(&bk, 120, 120, 0);
         CHECK(up == 0);   /* below 60, or at the rate asked: never */
+    }
+
+    /* the presenter's look at the display's rate (hfr_refresh_due): due with no rate read yet and at t_check, as before; at once when the
+     * window's display changed (fails when built with HFR_REFRESH_OLD, the 2 s look alone); not while the display stays the same. */
+    CHECK(hfr_refresh_due(1e9, 3e9, 0.0, 1, 1));   /* no rate read yet */
+    CHECK(hfr_refresh_due(3e9, 3e9, 1e9 / 60.0, 1, 1) && hfr_refresh_due(4e9, 3e9, 1e9 / 60.0, 2, 2));   /* at t_check and after it */
+    CHECK(!hfr_refresh_due(2e9, 3e9, 1e9 / 60.0, 1, 1) && !hfr_refresh_due(2.999e9, 3e9, 1e9 / 165.0, 7, 7));   /* the same display: not before t_check */
+    CHECK(hfr_refresh_due(2e9, 3e9, 1e9 / 165.0, 2, 1) && hfr_refresh_due(2e9, 3e9, 1e9 / 60.0, 1, 2));   /* the display changed: at once */
+
+    /* the way back from 30 (hfr_back30_fall, hfr_back30_vsync): after a fall to 30, a window each HFR_BACK30_RECORDS VSync records and 60 at
+     * the end of the HFR_UP_WINDOWS-th window, not before; nothing before any fall or with 30 asked; the second fall waits twice the first, the
+     * doubling stops after HFR_UP_DOUBLINGS; step downs at higher rates (HfrBack) leave the first fall's wait at HFR_UP_WINDOWS. Built with
+     * HFR_BACK30_OLD (the rule before: a fall to 30 is for the rest of the run) the checks of 60 fail. */
+    {
+        HfrBack30 b3;
+        HfrBack bk;
+        uint32_t r, first = 0, second = 0;
+        int up = 0, f;
+        memset(&b3, 0, sizeof(b3));
+        memset(&bk, 0, sizeof(bk));
+        for (r = 0; r < 100000; r++)
+            up |= hfr_back30_vsync(&b3, 144);
+        CHECK(up == 0);   /* no fall yet */
+        hfr_back_down(&bk);   /* step downs at 144 and 120 before the first fall: not the falls' count */
+        hfr_back_down(&bk);
+        hfr_back_down(&bk);
+        hfr_back30_fall(&b3);
+        CHECK(b3.need == HFR_UP_WINDOWS);
+        for (r = 1; r <= 100000 && !first; r++)
+            if (hfr_back30_vsync(&b3, 144) == 60)
+                first = r;
+        CHECK(first == (uint32_t)HFR_UP_WINDOWS * HFR_BACK30_RECORDS);   /* 60 at the end of the 20th window, not before */
+        for (r = 0, up = 0; r < 100000; r++)
+            up |= hfr_back30_vsync(&b3, 144);
+        CHECK(up == 0);   /* once back, nothing until the next fall */
+        hfr_back30_fall(&b3);
+        for (r = 1; r <= 100000 && !second; r++)
+            if (hfr_back30_vsync(&b3, 60) == 60)
+                second = r;
+        CHECK(second == 2u * HFR_UP_WINDOWS * HFR_BACK30_RECORDS && second == 2 * first);   /* the second fall waits twice the first */
+        for (f = 3; f <= 9; f++)
+            hfr_back30_fall(&b3);
+        CHECK(b3.falls == 9 && b3.need == (uint32_t)HFR_UP_WINDOWS << HFR_UP_DOUBLINGS);   /* the wait stops doubling */
+        memset(&b3, 0, sizeof(b3));
+        hfr_back30_fall(&b3);
+        for (r = 0, up = 0; r < 100000; r++)
+            up |= hfr_back30_vsync(&b3, 30);
+        CHECK(up == 0);   /* 30 asked: never */
     }
 
 
@@ -234,6 +404,38 @@ int main(int argc, char **argv)
         qt[1] = b + 4 * vb; qu[1] = 1;
         c = hfr_pick(qt, qu, 4, (double)(b + 3 * vb), b + 2 * vb, &drop, &older);
         CHECK(c == -1 && drop == 0u && older == 0);
+    }
+
+    {   /* a card too slow for the setting (sim_card). The window is given a picture at least every quarter of a second, and at 60 the step down comes
+         * with the 180th picture (HFR_SLOW_HOLD and a window; 3.3 s on a card of 18.5 ms a picture); built with HFR_LATE_OLD the window stands still, with HFR_SLOW_OLD no step down comes (their checks fail). A card that
+         * keeps up loses nothing and never steps down here, nor does one with a single hiccup of 0.6 s. */
+        const double slow[] = {18.5, 22, 30, 45, 60, 100};
+        for (size_t i = 0; i < sizeof(slow) / sizeof(slow[0]); i++) {
+            const Sim r = sim_card(slow[i], 60, 0, 0);
+            printf("a card of %.1f ms a picture: longest gap %.0f ms, %d given, %d lost, step down at %.0f ms\n", slow[i], r.gap, r.given, r.lost, r.down);
+            CHECK(r.gap <= 250);
+            CHECK(r.down > 0 && r.down <= (HFR_SLOW_HOLD + 60 + 10) * slow[i]);
+        }
+        const Sim good = sim_card(6, 60, 0, 0), once = sim_card(6, 60, 20000, 0), dead = sim_card(6, 60, 0, 20000);
+        CHECK(good.lost == 0 && good.down == 0 && good.gap < 50 && good.given > 3500);
+        printf("a card of 6 ms with one hiccup: longest gap %.0f ms, %d lost, step down at %.0f ms\n", once.gap, once.lost, once.down);
+        CHECK(once.down == 0 && once.gap < 700);
+        printf("a card that dies: %d game frames in the last ten seconds (%d with a good card)\n", dead.frames, good.frames);
+        CHECK(good.frames > 290 && dead.frames > 290);   /* the game goes on behind a dead card; built with HFR_STUCK_OLD it crawls */
+        HfrSlow s = {0, 0, 0};
+        int down = 0;
+        for (int i = 0; i < 6000; i++) {   /* the pause, a fast-forward or a loading screen every half a second: never */
+            if (i % 30 == 0)
+                hfr_slow_skip(&s);
+            down |= hfr_slow_pic(&s, 1, 60);
+        }
+        CHECK(down == 0);
+        hfr_slow_hold(&s);   /* after a load: the first HFR_SLOW_HOLD pictures are left out, then a window of the rate */
+        int first = 0;
+        for (int i = 1; i <= 400 && !first; i++)
+            if (hfr_slow_pic(&s, 1, 60))
+                first = i;
+        CHECK(first == HFR_SLOW_HOLD + 60);
     }
 
     printf(failures ? "hfr_test: %d FAILED\n" : "hfr_test: all passed\n", failures);

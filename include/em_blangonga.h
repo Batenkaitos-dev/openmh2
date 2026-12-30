@@ -412,4 +412,8 @@ void EmBlangonga_BreakParts(Em *em, s32 apply);
 void EmBlangonga_MotionEffects(Em *em, EmWork *work);
 u8 EmBlangonga_ScriptQuery(Em *em, u8 query);
 
+
+
+
+
 #endif /* EM_BLANGONGA_H */

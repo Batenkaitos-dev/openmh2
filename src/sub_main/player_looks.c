@@ -130,6 +130,7 @@ u8 Equip_GetBladeSpecial(EquipItem *e);
 
 
 
+
 extern u8 gWeaponKindClass[];
 
 
@@ -187,7 +188,11 @@ void Player_LoadLookModels(Player *pl)
 
     LzDecompressSized(gReadBuf, gLoadBuf, 0x18000);
     Pack_CopyParts01(gLoadBuf, buf, end);
+
+
+
     Player_AllocWeaponModel(pl->weaponKind, pl->index, buf, gReadBuf + 0x18000);
+
     Player_BuildPartIds(pl, pl->armourKind, pl->equip, &pl->lookVariant);
     for (i = 0; i < 6; i++) {
         part = i;
@@ -376,7 +381,11 @@ s32 Player_QueueLookFiles(Player *pl)
     Tex_LoadById(look->variant + pl->gender * 4, (s32)(gReadBuf + 0xE0000), 0);
     gLookDelay[pl->index]++;
     FileQueue_AddPlayerFile(gWeaponModelPackFiles[look->kind], (s32)gReadBuf);
+
+
+
     FileQueue_AddPlayerFile(gModelPackIds[look->kind], (s32)(gReadBuf + 0x18000));
+
     for (i = 0; i < 6; i++) {
         part = i;
         lookId = Look_MapPartId(pl, i, look->colour[part], look->variant);

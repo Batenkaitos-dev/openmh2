@@ -22,6 +22,7 @@
 #include "game_util.h"
 #include "rand.h"
 #include "screen_fade.h"
+#include "content_map.h"
 
 #pragma optimization_level 4
 
@@ -1019,7 +1020,7 @@ s32 Save_AddCounterPoints(void)
  */
 s32 Item_UsableOutsideCamp(void)
 {
-    if (gScene.campArea == gScene.area) {
+    if (CAMP_AREA() == gScene.area) {
         return 0;
     }
     if (gQuest.flags & 0x1000) {

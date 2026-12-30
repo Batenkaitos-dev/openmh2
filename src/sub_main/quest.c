@@ -25,6 +25,8 @@
  * runs the monsters, the players and the stage objects that call in here.
  */
 #include "common.h"
+#include "content_map.h"
+#include "content_empak.h"
 
 
 
@@ -243,6 +245,9 @@ void Quest_Init(void)
     for (i = 0; i < SCENE_EM_KIND_MAX; i++) {
         SCENE_EM_KIND(i) = 0;
     }
+
+
+
     for (i = 0; i < QUEST_REWARD_SLOTS; i++) {
         gQuest.rewards[i].id = 0;
         gQuest.rewards[i].val = 0;
@@ -305,6 +310,13 @@ void Quest_Init(void)
                     Daytime_Set(DAYTIME_SET_DAY);
                     break;
                 default:
+
+
+
+
+
+
+
                     daytimeRow = Daytime_Get() * 3;
                     break;
                 }
@@ -384,6 +396,9 @@ void Quest_Init(void)
         mapInfo = (u32 *)(stageHeader->stageInfo + gStageFile);
         gScene.map = mapInfo[0];
         gScene.campArea = mapInfo[1];
+
+
+
         gQuest.timedEvent = stageHeader->timedEvent;
         gQuest.eventKind = stageHeader->eventKind;
         gQuest.eventCount = stageHeader->eventCount;
@@ -475,7 +490,11 @@ void Quest_FinishIfIdle(void)
  */
 void Quest_SetStartArea(u16 who)
 {
+
+
+
     u16 **tbl = gStartAreaTables[gQuest.info->map];
+
     u16 *entry;
     u16 *weights;
     s32 sum;
@@ -492,7 +511,11 @@ void Quest_SetStartArea(u16 who)
         }
         return;
     }
+
+
+
     if (gQuest.header->randomStart != 0) {
+
         /* (weight, area) pairs, ended by START_AREA_END */
         weights = tbl[gQuest.header->randomStart - 1];
         sum = 0;
@@ -1407,7 +1430,7 @@ Em *QuestEm_Spawn(QuestEm *qem)
         em->type = qem->kind;
         em->variant = qem->variant;
         em->questIndex = qem->index;
-        if (gEmIsLarge[em->type] != 0) {
+        if (EM_IS_LARGE(em->type) != 0) {
             em->area = qem->area;
         } else {
             em->area = gScene.area;
@@ -1472,7 +1495,7 @@ void QuestEm_LeaveArea(s32 fromArea, s32 toArea)
                     keep = 0;
                     goto checked;
                 }
-                if (gEmIsLarge[em->type] != 0) {
+                if (EM_IS_LARGE(em->type) != 0) {
                     keep = 1;
                     goto checked;
                 }
@@ -1583,7 +1606,7 @@ void QuestEm_SpawnArea(s32 area)
     s32 id;
 
     Effect17_SpawnArea(area);
-    if (area == gScene.campArea) {
+    if (area == CAMP_AREA()) {
         for (i = 0; i < SCENE_EM_KIND_N; i++) {
             if (SCENE_EM_KIND(i) <= 0) {
                 SCENE_EM_KIND(i) = EM_KIND_FELYNE_CART;
@@ -1677,6 +1700,9 @@ void QuestEm_SpawnArea(s32 area)
     if (gQuest.specialMineArea == area) {
         FireBlast_CreateAt(gQuest.specialMinePos, 10);
     }
+
+
+
 }
 
 /* Quest text i: offline from the stage file's texts, online the selected quest's. */
@@ -2648,7 +2674,7 @@ s8 EmMine_Create(Em *em, s32 idx)
         em->mineSlot = -1;
         return em->mineSlot;
     }
-    entry = gEmMinePoints[em->type];
+    entry = EM_KIND_ROW(gEmMinePoints, em->type);
     if (entry == NULL) {
         em->mineSlot = -1;
     } else {
@@ -2715,7 +2741,7 @@ s8 EmMine_CreateTimed(Em *em, f32 *pos, s32 idx)
         em->mineSlot2 = -1;
         return em->mineSlot2;
     }
-    entry = gEmMinePoints2[em->type];
+    entry = EM_KIND_ROW(gEmMinePoints2, em->type);
     if (entry == NULL) {
         em->mineSlot2 = -1;
     } else {
@@ -2763,7 +2789,7 @@ void EmMine_Drop(Em *em, f32 *pos)
     if (em->area != gScene.area) {
         return;
     }
-    entry = gEmMinePoints2[em->type];
+    entry = EM_KIND_ROW(gEmMinePoints2, em->type);
     if (entry == NULL) {
         return;
     }
@@ -2833,7 +2859,7 @@ s32 EmHolder_CreateMine(EmHolder *holder, s32 unused, f32 *pos)
     if (Quest_IsMustOrderOrVersus(holder) == 1) {
         return -1;
     }
-    entry = gEmMinePoints[em->type];
+    entry = EM_KIND_ROW(gEmMinePoints, em->type);
     if (entry == NULL) {
         return -1;
     }
@@ -3153,7 +3179,7 @@ void QuestEm_RollLevel(QuestEm *qem)
         qem->level = gQuest.emLevel;
         return;
     }
-    entry = gEmLevelTables[gEmLevelTableIdx[qem->kind][Daytime_Get()]];
+    entry = gEmLevelTables[EM_KIND_ROW(gEmLevelTableIdx, qem->kind)[Daytime_Get()]];
     sum = 0;
     {
         s8 *weight;
@@ -3170,7 +3196,7 @@ void QuestEm_RollLevel(QuestEm *qem)
         }
         entry++;
     }
-    levelAdd = *entry + gEmLevelSeasonAdd[qem->kind][(u8)Quest_GetSeason()];
+    levelAdd = *entry + EM_KIND_ROW(gEmLevelSeasonAdd, qem->kind)[(u8)Quest_GetSeason()];
     if (levelAdd > 2) {
         levelAdd = 2;
     }
@@ -3191,7 +3217,7 @@ void QuestEm_Init(QuestEm *qem, s32 *n)
     qem->emIndex = -1;
     qem->index = *n;
     QuestEm_RollLevel(qem);
-    if ((qem->large = gEmShowsOnMap[qem->kind]) != 0) {
+    if ((qem->large = EM_ON_MAP(qem->kind)) != 0) {
         gQuest.emLeft += qem->count;
     }
     (*n)++;
@@ -3314,7 +3340,7 @@ void QuestEm_InitSets(u8 *set, s32 *n)
             if (Em_HasRandomSize(qem->kind) == 1) {
                 qem->size = gStageHeader->emSize;
                 qem->size = qem->size * QuestEm_RollSize() / 100;
-                qem->size += gEmSizeSeasonAdd[qem->kind][(u8)Quest_GetSeason()];
+                qem->size += EM_KIND_ROW(gEmSizeSeasonAdd, qem->kind)[(u8)Quest_GetSeason()];
             } else {
                 qem->size = 100;
             }
@@ -3418,6 +3444,9 @@ void QuestEm_SpawnAll(void)
             }
         }
     }
+
+
+
 }
 
 /* Finds the quest monster record of em (by Em.index); NULL when none. */

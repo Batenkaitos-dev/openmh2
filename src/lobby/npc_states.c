@@ -52,6 +52,9 @@
 #include "bone_effects.h"
 #include "engine_math.h"
 #include "gallery_objects.h"
+
+
+
 #include "game_util.h"
 #include "lobby_queries.h"
 #include "lobby_world.h"
@@ -493,6 +496,11 @@ void Npc_CheckTimeRoute(Em *npc, NpcWork *work)
     if (gTownMode == TOWN_MODE_TALK && npc == gPlayers[gScene.localPlayer].target) {
         return;
     }
+
+
+
+
+
     Npc_SetRouteByKind(npc);
     switch (work->presence) {
     case NPC_PRESENCE_ALWAYS:
@@ -1815,6 +1823,11 @@ void Npc_StateRouteWait(Em *obj)
         obj->step = step + 1;
         point = npcWork->route;
         obj->timer = (u8)(point->arg + (u16)Rand_Next(1));
+
+
+
+
+
         if (Npc_IsFree(obj) == 1) {
             Actor_SetMotion(obj, PL_MOT_IDLE, 20, 0);
         } else {
@@ -1843,6 +1856,11 @@ void Npc_StateRandomizeWait(Em *obj)
         point = npcWork->route;
         point->arg = ((u16)Rand_Next(1) % 30) * 5;
         if (obj->motionId[0] == 0) {
+
+
+
+
+
             if (Npc_IsFree(obj) == 1) {
                 Actor_SetMotion(obj, PL_MOT_IDLE, 0, 0);
             } else {
@@ -4335,6 +4353,11 @@ s32 Npc_RunState(Em *npc)
 {
     switch (npc->state) {
     case NPC_STATE_IDLE:
+
+
+
+
+
         Npc_StateIdle(npc);
         break;
     case NPC_STATE_WALK:
@@ -4449,6 +4472,11 @@ s32 Npc_RunState(Em *npc)
         Npc_State64(npc);
         break;
     case 46:
+
+
+
+
+
         Npc_State46(npc);
         break;
     case 47:

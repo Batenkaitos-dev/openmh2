@@ -282,4 +282,8 @@ s32 EmChameleos_InvisibilityBlocked(Em *em);
 void EmChameleos_SpawnLyingPuffs(Em *em);
 s32 EmChameleos_TongueHitPlayer(Em *em);
 
+
+
+
+
 #endif

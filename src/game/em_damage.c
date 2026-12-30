@@ -30,6 +30,9 @@
 #include "em_rathalos.h"
 #include "em_script.h"
 
+
+
+
 void Effect06_SpawnAt(void *obj, s32 type, s32 bone, f32 *pos, f32 scale); /* unit's own declaration: type and bone declared s32 as the callers pass them; with the definition's s16 type and u8 bone the calls compile differently (Em_UpdateStatus most of all) */
 
 s16 Player_IsState(void *obj, u8 state, u8 sub);
@@ -896,6 +899,11 @@ void Em_AddStatus4(Em *em, s32 amount)
 {
     EmStatusParam *param;
 
+
+
+
+
+
     param = gEmStatus4Params[em->type];
     if (Versus_TeamHasFlag((void *) em, 0U) != 1 && amount != 0 && em->status4Threshold > 0) {
         if (!(em->statusFlags & 8)) {
@@ -916,6 +924,11 @@ void Em_AddStatus5(Em *em, s32 amount)
 {
     EmStatusParam *prm = gEmStatus5Params[em->type];
 
+
+
+
+
+
     if (amount != 0 && em->status5Threshold > 0) {
         if (!(em->statusFlags & EM_STATUSF_STUN)) {
             em->status5Buildup = em->status5Buildup + amount;
@@ -934,6 +947,11 @@ void Em_AddStatus5(Em *em, s32 amount)
 void Em_AddStatus2(Em *em, s32 amount)
 {
     EmStatusParam *param;
+
+
+
+
+
 
     param = gEmStatus2Params[em->type];
     if (Versus_TeamHasFlag((void *) em, 2U) != 1 && amount != 0 && em->status2Threshold > 0) {
@@ -954,6 +972,11 @@ void Em_AddStatus2(Em *em, s32 amount)
 void Em_AddStatus1(Em *em, s32 amount)
 {
     EmStatusParam *param;
+
+
+
+
+
 
     param = gEmStatus1Params[em->type];
     if (Versus_TeamHasFlag((void *) em, 2U) != 1 && amount != 0 && em->status1Threshold > 0) {
@@ -1109,6 +1132,11 @@ s32 Em_DamageResultIsReaction(Em *em, s32 result)
     s32 code;
 
     code = result & 0xFF;
+
+
+
+
+
     if ((code != 0) && (code != 1) && (code != 2)) {
         return 1;
     }
@@ -1146,6 +1174,11 @@ u8 Em_UpdateDamage(Em *em, u8 *out)
     neg = 0;
     *out = em->combat;
     broke = 0;
+
+
+
+
+
     if (em->stateGroup == 5) {
         return 0;
     }
@@ -1311,7 +1344,25 @@ u8 Em_UpdateDamage(Em *em, u8 *out)
                 goto end;
             }
         }
+
+
+
+
+
+
     }
+
+
+
+
+
+
+
+
+
+
+
+
     if ((status = Em_PickStatus(em)) != 0 || em->flashed != 0) {
         Em_SetCombat(em, 1, gEmCombatInit[em->type]);
     }

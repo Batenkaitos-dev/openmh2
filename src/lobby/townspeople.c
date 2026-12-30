@@ -419,7 +419,11 @@ void Npc_Draw(DrawSlot *slot)
 
     Tex_Prepare(10, npc->type * 20 + 163);
 
+
+
+
     colorEnt = gNpcColorSets[w->look];
+
     if (w->id == NPC_POOGIE && Area_IsHouse(gScene.area) == 1 && Game_IsOnline() == 0) {
         colorEnt->part = gSave.poogieOutfit;
     }
@@ -672,6 +676,27 @@ void Npc_Init(Em *npc)
         w->markAnchor[1] = npc->posY + 200.0f * npc->scaleY;
         w->markAnchor[2] = npc->posZ;
     }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     if (w->id == NPC_POOGIE || w->id == NPC_POOGIE_CARE || w->id == NPC_HOUSE_PET) {
         if (Area_IsOnlineHouse(gScene.area) == 1) {
             gPetFollows = 0;
@@ -1508,6 +1533,24 @@ struct TriHdr;
  * 43-48 (Npc_IsFreeAct2Bto30). */
 void Npc_FollowFloor(Em *npc)
 {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     switch (npc->work) {
     case 7:
     case 8:

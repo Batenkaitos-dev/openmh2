@@ -18,6 +18,8 @@
 #include "menu_util.h"
 #include "vec_math.h"
 #include "lobby_npc.h"
+#include "content_area.h"
+#include "content_map.h"
 
 extern u8 gAreaCameraIdx[];
 extern f32 gCamMode4AreaPos[][6];
@@ -87,7 +89,7 @@ s32 CamFixed_AreaCamera(CamCtl *ctl, CamView *view, CamFixed *fixedWork)
     if (fixedWork->spot == NULL) {
         return -1;
     }
-    camIdx = gAreaCameraIdx[gScene.area];
+    camIdx = AREA_OR(AT_CAMIDX, gAreaCameraIdx, gScene.area, 255);
     if (camIdx == 255) {
         return -1;
     }

@@ -20,7 +20,12 @@
 #include "area_anim.h"
 extern u16 gFrameTick; /* sub_main: the frame counter */
 #include "scene.h"
+
+
+
+
 #include "em.h"
+#include "content_empak.h"
 #include "stageobj.h"
 #include "player.h"
 #include "area.h"
@@ -666,10 +671,10 @@ void GmEm_ResetState(Em *em)
     em->motion[1].step = 2.0f;
     em->motion[2].step = 2.0f;
     em->motion[3].step = 2.0f;
-    em->bodyScale = gEmBodyScales[em->type];
-    em->scaleX = gEmBodyScales[em->type];
-    em->scaleY = gEmBodyScales[em->type];
-    em->scaleZ = gEmBodyScales[em->type];
+    em->bodyScale = EM_KIND_ROW(gEmBodyScales, em->type);
+    em->scaleX = EM_KIND_ROW(gEmBodyScales, em->type);
+    em->scaleY = EM_KIND_ROW(gEmBodyScales, em->type);
+    em->scaleZ = EM_KIND_ROW(gEmBodyScales, em->type);
     if (em->type != EM_KIND_FELYNE_CART && em->type != EM_KIND_TRADER) {
         GmEm_ApplySize(em);
     }
@@ -682,7 +687,7 @@ void GmEm_ResetState(Em *em)
     em->painted = 0;
     em->motionTime = 0;
     EmMine_Remove(em);
-    em->pushPriority = gEmPushPriorities[em->type];
+    em->pushPriority = EM_KIND_ROW(gEmPushPriorities, em->type);
     em->bendAngle[0] = 0;
     em->bendAngle[1] = 0;
     em->bendAngle[2] = 0;
@@ -704,9 +709,9 @@ void GmEm_ResetState(Em *em)
     em->noticeTimer[1] = 0;
     em->noticeTimer[2] = 0;
     em->noticeTimer[3] = 0;
-    need1Row = gEmRateTbl[em->type];
+    need1Row = EM_KIND_ROW(gEmRateTbl, em->type);
     need3Row = gEmRateStatus.rate[em->type];
-    need2Row = gEmDecay7ECRates[em->type];
+    need2Row = EM_KIND_ROW(gEmDecay7ECRates, em->type);
     em->need2Max = need2Row[0];
     em->need1Max = need1Row[0];
     em->need3Max = need3Row->max;
@@ -745,7 +750,11 @@ void GmEm_ResetState(Em *em)
     em->noticeCount[1] = 0;
     em->noticeCount[2] = 0;
     em->noticeCount[3] = 0;
-    em->tables = (void **) gEmKindTables[em->type];
+
+
+
+    em->tables = (void **) EM_KIND_ROW(gEmKindTables, em->type);
+
     em->blindTimer = 0;
     em->part8Down = 0;
     em->partBreakCount = 0;
@@ -835,6 +844,9 @@ void GmEm_Setup(Em *em)
     }
     em->motionLayerCount = (u8)(s32)EmKind_MotionGroupCount(em->type);
     GmEm_SetupKind(em);
+
+
+
     Em_InitParts(em);
     if (em->large != 0) {
         for (i = 0; i < gScene.playerCount; i++) {
@@ -1109,7 +1121,7 @@ void GmEm_Update(Em *em)
                 em->triggers &= ~EM_TRIGGER_AREA_OBJ;
             }
             if (em->combat == 1 && noticed != 0) {
-                em->combatTimer = gEmCombatInit[em->type];
+                em->combatTimer = EM_KIND_ROW(gEmCombatInit, em->type);
             }
             if (em->curGoalKind == 1 && em->curGoalArg == 0) {
                 if (em->targetNo != -1) {
@@ -1146,7 +1158,7 @@ void GmEm_Update(Em *em)
         }
     }
     if (em->rage != 0) {
-        rageRow = gEmRageTbl[em->type];
+        rageRow = EM_KIND_ROW(gEmRageTbl, em->type);
         if (rageRow != NULL) {
             em->motionSpeed = rageRow->motionSpeed;
         }

@@ -5,7 +5,8 @@
  * the freecam is a view that replaces those objects for the length of Frame_Draw and puts back what it replaced. The
  * game's update never sees it: the pad's direction, the sound's listener, the order of the transparent things and the
  * things placed around the camera keep the game's camera. What the draw reads follows the freecam: the geometry's view
- * and projection, the culling of the ground's tiles, the billboards, the sky's bands, the shadows and the lights.
+ * and projection, the culling of the ground's tiles, the billboards, the sky's bands, the shadows and the light that
+ * shines along the view (the third of the hunters' and monsters' three: the update turns it by the game's camera).
  *
  * The pose is the host's (Pal_FreecamSetPose, from the IPC's mailbox block). It is composed with the game's camera
  * each frame (its roll and its fov when the pose names none) and turned into the same objects Camera_Update makes:
@@ -52,8 +53,26 @@ static u32 sHide;                /* the stages this field draw hides (bit n: PAL
 static u32 sDraws KERN_HOSTBSS;  /* the field draws so far (Pal_FreecamDraws): the host's count, a restore does not take it back */
 static Swap sSw[SWAP_MAX];
 static s32 sNSw;
+static f32 *sDrawLight;                  /* the render state's copy of the light along the view, and what it holds in it: */
+static f32 sLightPose[3], sLightGame[3];  /* the replaced view's, the game's, each of length 1 as Gs_SetState makes the copy */
 static s32 sHaveGame;
 static f32 sGameEye[3], sGameAt[3], sGameFov;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 void Pal_FreecamSetPose(const PalFreecamPose *pose)
@@ -148,6 +167,18 @@ static s32 Pose(const PalFreecamObjs *o, f32 eye[3], f32 at[3], f32 *roll, f32 *
     *fov = *o->fov;
     *form = 2;
     *hide = 0;
+
+
+
+
+
+
+
+
+
+
+
+
     if (!sPose.on) {
         return 0;
     }
@@ -173,6 +204,7 @@ void Pal_FreecamBegin(const PalFreecamObjs *o)
     f32 view[16] __attribute__((aligned(16)));
     f32 inv[16] __attribute__((aligned(16)));
     f32 yawm[16] __attribute__((aligned(16)));
+    f32 down[3] = {0.0f, 0.0f, -1.0f}, light[3];
     s32 form, i, pr;
     u32 hide;
     sActive = 0;
@@ -211,10 +243,17 @@ void Pal_FreecamBegin(const PalFreecamObjs *o)
     sSwapped = 1;
     sActive = 1;
     SwapIn(o->view, view, 64);
+    Mtx_Inverse(inv, view);
+    Vec_Rotate(light, down, inv);   /* as LightSet_UpdateAll turns the light by the game's camera */
+    sDrawLight = o->drawLight;
+    memcpy(sLightGame, o->viewLight, 12);
+    memcpy(sLightPose, light, 12);
+    Vec_Normalize(sLightGame);
+    Vec_Normalize(sLightPose);
+    SwapIn(o->viewLight, light, 12);
     if (form == 1) {
         return;
     }
-    Mtx_Inverse(inv, view);
     ang = 6.2831855f * (s32)(u16)(Mtx_Heading(inv) + 65536 / 4) / 65536.0f;
     Mtx_Identity(yawm);
     Mtx_SetRotXYZ(yawm, 0.0f, ang, 0.0f);
@@ -252,6 +291,10 @@ void Pal_FreecamEnd(void)
         if (!memcmp(w->p, w->inst, w->n)) {
             memcpy(w->p, w->saved, w->n);   /* what the draw wrote meanwhile stays */
         }
+    }
+    if (
+        !memcmp(sDrawLight, sLightPose, 12)) {
+        memcpy(sDrawLight, sLightGame, 12);   /* the copy outlives the draw: the game's, as the draw leaves it with no free camera */
     }
     sNSw = 0;
 }

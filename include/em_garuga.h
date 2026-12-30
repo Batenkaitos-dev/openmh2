@@ -323,4 +323,8 @@ void EmGaruga_MoveByVelYCurve(Em *em, s32 kind);
 void EmGaruga_StartCurves(Em *em, u8 kind);
 u8 EmGaruga_UpdateCurves(Em *em);
 
+
+
+
+
 #endif

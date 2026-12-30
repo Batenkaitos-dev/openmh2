@@ -23,6 +23,7 @@
 #include "common.h"
 #include "sprite.h"
 #include "em.h"
+#include "content_empak.h"
 #include "em_apceros.h"
 #include "em_blangonga.h"
 #include "em_bulldrome.h"
@@ -51,6 +52,8 @@
 #include "libc.h"
 #include "spark_fx.h"
 #include "vec_math.h"
+#include "content_area.h"
+#include "content_map.h"
 
 /* the work block of StunStars */
 typedef struct StunWork {
@@ -1421,7 +1424,7 @@ void AlertMark_Run(StageObj *obj)
         }
         Em_BonePos(em, obj->angle, pos);
         Mtx_Copy((f32 *) boneMtx, (f32 *) (Em_Bone(em, obj->angle)));
-        ofs = AlertMark_OffsetsByEmKind[em->type];
+        ofs = EM_KIND_ROW(AlertMark_OffsetsByEmKind, em->type);
     } else {
         if (++obj->timer > 60) {
             obj->state++;
@@ -2855,7 +2858,7 @@ s16 DustCloud_FindGround(Em *em, f32 *pos, s16 objType)
     } else {
         pos[1] = em->floorY;
     }
-    areaKind = gAreaKinds[gScene.area];
+    areaKind = AREA_AT(AT_KIND, gAreaKinds, gScene.area);
     if (areaKind == 10 || areaKind == 14) {
         pos[1] = 5.0f + em->floorY;
         pos[1] += Area_GroundOffset(gScene.area);

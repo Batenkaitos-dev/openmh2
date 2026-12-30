@@ -59,7 +59,8 @@ struct ModelDraw
 {
     uint32_t handle, flags, prog;
     uint32_t site = 0;       /* (diagnostics) the return address of Model_Draw: the game's function that drew it (development builds' core) */
-    uint32_t occ;            /* the draws of this handle before it in the step */
+    uint32_t owner = 0;      /* the draw's owner (the game's PC_GS_OWNER: the guest address of the node whose callback made it), 0 for none */
+    uint32_t occ;            /* the draws of this handle and owner before it in the step */
     uint32_t first_kick;     /* in Step::kicks, when the label came */
     uint32_t nkicks = 0;     /* path 1 kicks with vertices */
     float world[16];         /* the model's matrix (gMtxSlots[0]) */
@@ -124,6 +125,25 @@ struct Step
     }
 };
 
+/* The key a model draw is paired by across two steps: its handle, its owner and its occurrence among the draws of that handle and owner in the
+ * step. A struct with an equality, never a folded hash: a collision there would pair the wrong draws. */
+struct ModelKey
+{
+    uint32_t handle, owner, occ;
+    bool operator==(const ModelKey &o) const { return handle == o.handle && owner == o.owner && occ == o.occ; }
+};
+struct ModelKeyHash
+{
+    size_t operator()(const ModelKey &k) const
+    {
+        uint64_t h = ((uint64_t(k.handle) << 32) | k.owner) * 0x9E3779B97F4A7C15ull;
+        h ^= (h >> 29) + uint64_t(k.occ) * 0xC2B2AE3D27D4EB4Full;
+        h *= 0x9E3779B97F4A7C15ull;
+        return size_t(h ^ (h >> 32));
+    }
+};
+inline ModelKey model_key(const ModelDraw &d) { return ModelKey{d.handle, d.owner, d.occ}; }
+
 /* The stream parser. gif() takes the data exactly as the renderer's gif_transfer does (whole quad words; a tag's data
  * may continue in later calls); finish() hands out the step built so far and starts the next. */
 class Capture
@@ -135,7 +155,7 @@ public:
     void fifo(uint32_t qwords);
     void finish(Step &out);   /* out is cleared first; the GS register state the parser follows is kept */
     void camera(const float *m);   /* a camera record (32 floats) came */
-    void model(uint32_t handle, uint32_t flags, uint32_t prog, const float *world, const float *cam, uint32_t site);   /* a model label came (handle 0: the end of a labelled run) */
+    void model(uint32_t handle, uint32_t flags, uint32_t prog, const float *world, const float *cam, uint32_t site, uint32_t owner);   /* a model label came (handle 0: the end of a labelled run) */
     void anchor(uint32_t id, const float *point, const float *cam);   /* an anchor label came (id 0: the end of its packet) */
     void reset();             /* forget the registers, the paths and the step in progress */
 
@@ -167,7 +187,8 @@ private:
     uint32_t pend_n_ = 0;
     int32_t cur_model_ = -1;
     int32_t cur_anchor_ = -1;
-    std::unordered_map<uint32_t, uint32_t> occ_, occa_;
+    std::unordered_map<uint64_t, uint32_t> occ_;    /* the draws so far in the step, by (handle, owner): (handle << 32) | owner */
+    std::unordered_map<uint32_t, uint32_t> occa_;
 };
 
 /* The path 1 kicks of a step by key, in order: the index the matcher looks occurrences up in. */
@@ -176,7 +197,7 @@ struct Index
     std::unordered_map<uint64_t, std::vector<uint32_t>> by_key;       /* every path 1 kick, by key */
     std::unordered_map<uint64_t, std::vector<uint32_t>> by_key_unl;   /* the kicks no model draw labels, by key */
     std::unordered_map<uint64_t, std::vector<uint32_t>> by_mkey;      /* the labelled kicks by (model draw, key), in order */
-    std::unordered_map<uint64_t, int32_t> by_model;                   /* (handle, occurrence) -> the draw's index in the step */
+    std::unordered_map<ModelKey, int32_t, ModelKeyHash> by_model;     /* (handle, owner, occurrence) -> the draw's index in the step */
     std::unordered_map<uint64_t, int32_t> by_anchor;                  /* (id, occurrence) -> the anchor's index in the step */
     void build(const Step &s);
     void clear()

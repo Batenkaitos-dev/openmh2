@@ -27,6 +27,7 @@
  * map groups the draws before it use.
  */
 #include "common.h"
+#include "content_map.h"
 #include "lobby_text.h"
 #include "lobby_state.h"
 #include "scene.h"
@@ -431,7 +432,7 @@ void Quest_DrawDetails(s16 x, s16 y, QuestInfo *quest)
     Font_SetPos(x + 90, y += 52);
     Text_PrintfColored(gQuestSheetStrFmt, Quest_GetText(id, QUEST_TEXT_CLIENT));
     Font_SetPos(x + 90, y += 24);
-    Text_PrintfColored(gStageNames[Map_Group(quest->map)]);
+    Text_PrintfColored(MAP_AT(MT_NAME, gStageNames, Map_Group(quest->map)));
     Font_SetPos(x, y + 60);
     Text_PrintfColored(gQuestSheetStrFmt, Quest_GetText(id, QUEST_TEXT_DETAILS));
     Font_SetColor(QUEST_SHEET_LABEL_INK);
@@ -512,12 +513,12 @@ void QuestBoard_Draw(s16 x, s16 y)
         if (id == 0) {
             break;
         }
-        tabs[i] = Map_Group(Quest_GetDiscInfo(id)->map);
+        tabs[i] = Map_Group(MAP_LIKE(Quest_GetDiscInfo(id)->map));   /* a pack map's tab takes its like map's colour: the tab colours hold the game's groups only */
         if (i == desk->sel) {
             tabs[i] = -tabs[i];
         }
     }
-    frame = gMapGroupMapIds[Map_Group(info->map)][0];
+    frame = MAP_AT(MT_FRAME, gMapGroupMapIds, Map_Group(info->map))[0];
     if ((info->flags & QUEST_FLAG_DRILL) != 0 || (info->flags & QUEST_FLAG_TRAINING) != 0) {
         Menu_DrawQuestSheet(x, y, QUEST_SHEET_W, QUEST_SHEET_H, tabs, desk->sel, frame, -1);
     } else {

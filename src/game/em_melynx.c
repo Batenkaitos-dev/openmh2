@@ -22,6 +22,7 @@
 #include "scene.h"
 #include "quest.h"
 #include "em.h"
+#include "content_empak.h"
 #include "em_melynx.h"
 #include "player.h"
 #include "objattach.h"
@@ -440,7 +441,7 @@ void EmMelynx_Reset(Em *em)
     switch (em->spawnParam) {
     case 1:
         em->spawnParam = 0;
-        Em_SetCombat(em, 1, gEmCombatInit[em->type]);
+        Em_SetCombat(em, 1, EM_KIND_ROW(gEmCombatInit, em->type));
         break;
     }
     Em_InitParts(em);

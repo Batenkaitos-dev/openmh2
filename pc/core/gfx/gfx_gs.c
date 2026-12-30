@@ -100,6 +100,7 @@ u32 Gfx_Oddities(const char **firstTag, u32 *firstKey)
 void Gfx_SetGsSink(GfxGsSink sink) { sSink = sink; }
 void Gfx_SetReadback(GfxReadback fn) { sReadback = fn; }
 
+
 /* A record of the stream: the host takes the GIF and PRIV ones,
  * a test's sink (instead of the host) all of them. */
 static void Record(u32 kind, u32 arg, const void *data, u32 bytes)

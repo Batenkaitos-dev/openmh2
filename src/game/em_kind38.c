@@ -24,6 +24,8 @@
 #include "shakalaka_teostra_bulldrome.h"
 #include "vec_math.h"
 #include "em_script.h"
+#include "content_area.h"
+#include "content_map.h"
 /* unit's own declaration: group and state are declared u16; with the definition's s32 the callers (EmKind38_ChangeState, EmShakalaka_ChangeState ...) pass the state without the 16-bit mask the game's code applies */
 void Em_SetStateSync(Em *em, u16 group, u16 state, u8 mode);
 void EmBodyFx_Spawn(Em *em, s16 kind);
@@ -89,9 +91,9 @@ void EmKind38_Init(Em *em)
             em->posY = 0.0f;
             em->posZ = 9200.0f + 150.0f * (em->slotNo & 7);
         } else {
-            em->posX = 150.0f * em->slotNo + gStartPos[gScene.area * 3];
-            em->posY = gStartPos[gScene.area * 3 + 1];
-            em->posZ = gStartPos[gScene.area * 3 + 2];
+            em->posX = 150.0f * em->slotNo + AREA_AT3(AT_STARTPOS, gStartPos, gScene.area, 0);
+            em->posY = AREA_AT3(AT_STARTPOS, gStartPos, gScene.area, 1);
+            em->posZ = AREA_AT3(AT_STARTPOS, gStartPos, gScene.area, 2);
         }
     }
     Em_SetMotionRow(em, K38_MOT_IDLE, 0, 0);
@@ -1386,6 +1388,11 @@ s32 EmKind38_HitByIce(Em *em)
     return 0;
 }
 
+#if PLATFORM_PC
+#define K38_PS2_EMS 0x005EC580      /* gEms on the PS2 (config/symbols/sub_main.txt) */
+#define K38_PS2_EM_SIZE 0x9D0       /* one monster there */
+#endif
+
 /*
  * Spawns a kind 56 monster at the given monster's YAMA_BONE_SUMMON (Yama
  * Tsukami's), facing along the bone, when that monster is in the current
@@ -1405,6 +1412,29 @@ void EmKind38_SpawnAtEmBone(Em *em)
         entry.spawnParam = 1;
         entry.size = 100;
         entry.level = em->level;
+#if PLATFORM_PC
+        /* The game sets no more of the record, nor the offset spawnPos, and QuestEm_Spawn and Vec_Add read
+         * both. On the PS2 the words are what the monster's update left on the stack before its state ran: 0,
+         * but for two saved registers: the summoner's address for need2Gauge, and 1 in the bits of x (as a
+         * number so small that the PS2 takes it for 0). The same at each of the 20 summons measured on the
+         * PS2's own code. On the PC the words were anything, and spawnPos decides where the monster comes out. */
+        entry.count = 0;
+        entry.area = 0;
+        entry.need1Gauge = 0;
+        entry.need2Gauge = K38_PS2_EMS + em->index * K38_PS2_EM_SIZE;
+        entry.need3Gauge = 0;
+        entry.questKey = 0;
+        entry.rotY = 0;
+        *(s32 *)&entry.x = 1;
+        entry.y = 0.0f;
+        entry.z = 0.0f;
+        entry.index = 0;
+        entry.flags = 0;
+        entry.large = 0;
+        spawnPos[0] = 0.0f;
+        spawnPos[1] = 0.0f;
+        spawnPos[2] = 0.0f;
+#endif
         minion = QuestEm_Spawn(&entry);
         if (minion != NULL) {
             mtx = (f32 *)Em_Bone(em, YAMA_BONE_SUMMON);

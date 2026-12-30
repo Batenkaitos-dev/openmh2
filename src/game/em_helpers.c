@@ -15,6 +15,7 @@
 #include "quest.h"
 #include "save.h"
 #include "em.h"
+#include "content_empak.h"
 #include "player.h"
 #include "capsule.h"
 #include "area.h"
@@ -24,6 +25,8 @@
 #include "vec_math.h"
 #include "em_script.h"
 #include "sound.h"
+#include "content_area.h"
+#include "content_map.h"
 
 extern EmAreaValue *gEmAreaTimer2Values[];
 extern EmAreaValue *gEmAreaTimer1Values[];
@@ -82,6 +85,18 @@ void Em_HoldPosNoPlayers(Em *em, u16 exceptGroup, u16 exceptState)
     }
 }
 
+
+
+
+#define EM_COMBAT_CAP(type) 900
+
+
+
+
+
+
+
+
 /*
  * For a local monster in combat: caps combatTimer at 900 while no player is
  * noticed, and counts it down. At 0 the monster leaves combat (Em_SetCombat);
@@ -95,8 +110,8 @@ s32 Em_UpdateCombatTimer(Em *em)
     s8 i;
 
     if (em->combat == 1 && em->remote == 0) {
-        if (em->noticed == 0 && em->combatTimer > 900) {
-            em->combatTimer = 900;
+        if (em->noticed == 0 && em->combatTimer > EM_COMBAT_CAP(em->type)) {
+            em->combatTimer = EM_COMBAT_CAP(em->type);
         }
         if (--em->combatTimer <= 0) {
             if (em->stance == 2) {
@@ -187,8 +202,8 @@ void Em_SetHitReactMode(Em *em, u8 mode)
  */
 s32 Em_ComputeMaxHp(Em *em, s16 idx)
 {
-    EmScaleRow *rows = gEmScaleRows[em->type];
-    s16 *baseHp = gEmBaseHp[em->type];
+    EmScaleRow *rows = EM_KIND_ROW(gEmScaleRows, em->type);
+    s16 *baseHp = EM_KIND_ROW(gEmBaseHp, em->type);
     f32 hp;
 
     if (Quest_IsVersus() == 1) {
@@ -229,7 +244,7 @@ f32 Em_LevelAttackFactor(Em *em)
     EmScaleRow *row;
     f32 factor;
 
-    row = gEmScaleRows[em->type];
+    row = EM_KIND_ROW(gEmScaleRows, em->type);
 
 
 
@@ -251,7 +266,7 @@ f32 Em_LevelDamageFactor(Em *em)
     EmScaleRow *row;
     f32 factor;
 
-    row = gEmScaleRows[em->type];
+    row = EM_KIND_ROW(gEmScaleRows, em->type);
 
 
 
@@ -305,7 +320,7 @@ void Em_SetTrapTimeGoal(Em *em)
  */
 s32 Em_NearLowHp(Em *em)
 {
-    f32 ratio = gEmLowHpRatios[em->type];
+    f32 ratio = EM_KIND_ROW(gEmLowHpRatios, em->type);
 
     ratio += 0.1f;
     return em->hp <= (s16)(em->hpMax * ratio);
@@ -477,7 +492,7 @@ void Em_UseGoalAction(Em *em)
 void Em_SetMotionRow(Em *em, s32 row, s32 unused2, s32 unused3)
 {
     s32 i;
-    EmMotionRow *rows = gEmMotionRows[em->type];
+    EmMotionRow *rows = EM_KIND_ROW(gEmMotionRows, em->type);
 
     Mtx_FromAnglesYXZ(&em->rotX, (f32 *) em->rotMtx);
     for (i = 0; i < em->motionLayerCount; i++) {
@@ -580,8 +595,8 @@ void Em_SetAreaTimer2(Em *em, EmAreaValue *pair)
  */
 void Em_ApplyAreaValues(Em *em)
 {
-    Em_SetAreaTimer2(em, gEmAreaTimer2Values[em->type]);
-    Em_SetAreaTimer1(em, gEmAreaTimer1Values[em->type]);
+    Em_SetAreaTimer2(em, EM_KIND_ROW(gEmAreaTimer2Values, em->type));
+    Em_SetAreaTimer1(em, EM_KIND_ROW(gEmAreaTimer1Values, em->type));
 }
 
 /*
@@ -707,7 +722,7 @@ void Em_PlaySeTypeAtBoneInFrames(Em *em, s32 frame, s32 endFrame, s32 se, s32 bo
 void Em_PlaySeAtBone(Em *em, s32 se, s32 bone)
 {
     f32 pos[4];
-    s8 vol = gSeVolumeByType[em->type];
+    s8 vol = EM_KIND_ROW(gSeVolumeByType, em->type);
 
     Mtx_GetTrans(pos, em->model->bones[bone].world);
     Em_PlaySeChecked(em, se, 0, pos, vol, 0);
@@ -730,7 +745,7 @@ void Em_PlaySeTypeAtBoneOnFrame(Em *em, s32 frame, s32 se, s32 bone)
     f32 pos[4];
 
     if (EmMotion_PassedFrameScaled(em, frame, 0)) {
-        s8 vol = gSeVolumeByType[em->type];
+        s8 vol = EM_KIND_ROW(gSeVolumeByType, em->type);
 
         Mtx_GetTrans(pos, em->model->bones[bone].world);
         Em_PlaySeType(em, se, 0, pos, vol, 0);
@@ -743,7 +758,7 @@ void Em_PlaySeAtBoneOnLayerFrame(Em *em, s32 frame, s32 se, s32 bone, s32 layer)
     f32 pos[4];
 
     if (EmMotion_PassedFrameScaled(em, frame, layer)) {
-        s8 vol = gSeVolumeByType[em->type];
+        s8 vol = EM_KIND_ROW(gSeVolumeByType, em->type);
 
         Mtx_GetTrans(pos, em->model->bones[bone].world);
         Em_PlaySeChecked(em, se, 0, pos, vol, 0);
@@ -759,7 +774,7 @@ void Em_PlayCommonSeAtBoneOnFrame(Em *em, s32 frame, s32 se, s32 bone)
     f32 pos[4];
 
     if (EmMotion_PassedFrameScaled(em, frame, 0)) {
-        s8 vol = gSeVolumeByType[em->type];
+        s8 vol = EM_KIND_ROW(gSeVolumeByType, em->type);
 
         Mtx_GetTrans(pos, em->model->bones[bone].world);
         Sound_PlayEmSe(em, se, 0, pos, vol, 0);
@@ -797,14 +812,14 @@ void Em_PlaySeAtBoneVolOnLayerFrame(Em *em, s32 frame, s32 se, s32 bone, s32 lay
 /* Plays sound effect `se` at the monster's position. */
 void Em_PlaySe(Em *em, s32 se)
 {
-    Em_PlaySeChecked(em, se, 0, &em->posX, gSeVolumeByType[em->type], 0);
+    Em_PlaySeChecked(em, se, 0, &em->posX, EM_KIND_ROW(gSeVolumeByType, em->type), 0);
 }
 
 /* Em_PlaySe when the motion passes `frame`. */
 void Em_PlaySeOnFrame(Em *em, s32 frame, s32 se)
 {
     if (EmMotion_PassedFrameScaled(em, frame, 0)) {
-        Em_PlaySeChecked(em, se, 0, &em->posX, gSeVolumeByType[em->type], 0);
+        Em_PlaySeChecked(em, se, 0, &em->posX, EM_KIND_ROW(gSeVolumeByType, em->type), 0);
     }
 }
 
@@ -958,7 +973,7 @@ void Em_UpdateFlight(Em *em, s32 flags, EmFlyParam *fly)
     }
     if (!(flags & 4)) {
         if (flags & 0x400) {
-            minHeight = gAreaGroundY[em->area] - 2000.0f;
+            minHeight = AREA_AT(AT_GROUNDY, gAreaGroundY, em->area) - 2000.0f;
             if (minHeight < ground->bottom) {
                 minHeight = ground->bottom;
             }

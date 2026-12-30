@@ -219,7 +219,7 @@ static int word(const char *s, const char *const *list, int n, int dflt)
     return dflt;
 }
 
-void camstick_apply(Mh2IpcPad *pad)
+void camstick_apply_at(Mh2IpcPad *pad, uint64_t vb)
 {
     static const char *const modes[] = {"off", "hold", "on"};
     static const char *const buttons[] = {"l3", "select", "l2", "r2"};
@@ -239,5 +239,11 @@ void camstick_apply(Mh2IpcPad *pad)
     c.speed = cs_clamp(c.speed, 10, 100);
     c.smooth = g_cfg.camera_smooth != 0;
     c.tilt_speed = SM_TILT_SPEED;
-    camstick_map(&c, pad, gs_last_vblank() + 1);
+    camstick_map(&c, pad, vb);
 }
+
+void camstick_apply(Mh2IpcPad *pad)
+{
+    camstick_apply_at(pad, gs_last_vblank() + 1);
+}
+

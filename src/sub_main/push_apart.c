@@ -12,6 +12,7 @@
 #include "place_rules.h"
 #include "player.h"
 #include "em.h"
+#include "content_empak.h"
 #include "objhead.h"
 #include "capsule.h"
 #include "push_apart.h"
@@ -61,7 +62,7 @@ void PlayerEm_PushApart(Player *pl, Player *em)
     Player_BodyCapsule(pl, &bodyHit, 40.0f);
     Capsule_Copy(&bodyHit, &bodyCap);
     if (gScene.inLobby == 0) {
-        shape = gEmBoneHits[em->weaponType];
+        shape = EM_KIND_ROW(gEmBoneHits, em->weaponType);
     } else {
         shape = gEmBoneHitsLobby[em->weaponType];
     }
@@ -174,8 +175,8 @@ void EmEm_PushApart(Player *emA, Player *emB)
 
     count = 0;
     if (gScene.inLobby == 0) {
-        spheresA = gEmPushSpheres[emA->weaponType];
-        spheresB = gEmPushSpheres[emB->weaponType];
+        spheresA = EM_KIND_ROW(gEmPushSpheres, emA->weaponType);
+        spheresB = EM_KIND_ROW(gEmPushSpheres, emB->weaponType);
     } else {
         spheresA = gEmPushSpheresLobby[emA->weaponType];
         spheresB = gEmPushSpheresLobby[emB->weaponType];

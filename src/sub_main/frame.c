@@ -51,8 +51,10 @@ extern f32 gViewportMtx[16];
 extern f32 gMtxProjClip[16];
 extern f32 gMtxProjScreen[16];
 extern f32 gFrustumPlanes[20];
+extern LightSets gLightSets;
+extern Light gRsLights[3];
 static const PalFreecamObjs sFreecamObjs = {
-    gMtxView, gViewMatrix, gCamMatrix, gCamYawMtx,
+    gMtxView, gViewMatrix, gCamMatrix, gCamYawMtx, gLightSets.sets[1].lights[2].dir, gRsLights[2].dir,
     gCameraData.eye, gCameraData.at, gCameraData.up, &gCameraData.fov, &gCameraData.fovPrev, &gCameraData.roll,
     { { gMtxCamProj, sizeof gMtxCamProj }, { gViewportMtx, sizeof gViewportMtx }, { gMtxProjClip, sizeof gMtxProjClip },
       { gMtxProjScreen, sizeof gMtxProjScreen }, { gFrustumPlanes, sizeof gFrustumPlanes } },
@@ -299,6 +301,7 @@ void Frame_Draw(void)
     Gs_SetState(RS_ALPHA_REF, 0);
     Gs_SetState(RS_ZWRITE, 1);
     Font_SetHalfWidth(1);
+    PC_SCENE_BEGIN()
     Area_DrawModels();
     StageObj_DrawKind4();
     LayerCallbacks_Run(0);
@@ -315,6 +318,7 @@ void Frame_Draw(void)
     Sky_Draw();
     Task_RunList(gDrawListSky);
     Area_DrawGlowProps();
+    PC_SCENE_END()
     if (gSysSettings.clearCapture == 129) { /* asked for */
         ScreenCapture_Take();
     }

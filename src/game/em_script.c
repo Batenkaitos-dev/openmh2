@@ -54,8 +54,11 @@
  */
 
 #include "common.h"
+#include "content_area.h"
+#include "content_map.h"
 #include "quest.h"
 #include "em.h"
+#include "content_empak.h"
 #include "em_script.h"
 #include "player.h"
 #include "area.h"
@@ -3322,7 +3325,7 @@ u8 *EmScript_SetCombat(Em *em, u8 *script)
     if (*script == 0) {
         Em_SetCombat(em, 0, 0);
     } else {
-        Em_SetCombat(em, 1, gEmCombatInit[em->type]);
+        Em_SetCombat(em, 1, EM_KIND_ROW(gEmCombatInit, em->type));
     }
     return script + 1;
 }
@@ -4529,7 +4532,7 @@ struct EmAreaValue;
 void Em_SetAreaTimer2(Em *em, struct EmAreaValue *pair);
 u8 *EmScript_SetAreaTimer2(Em *em, u8 *script)
 {
-    Em_SetAreaTimer2(em, gEmAreaTimer2Values[em->type]);
+    Em_SetAreaTimer2(em, EM_KIND_ROW(gEmAreaTimer2Values, em->type));
     return script;
 }
 
@@ -5367,7 +5370,7 @@ u8 *EmScript_End(Em *em, u8 *script)
         break;
     case 252:
         if (em->remote == 0) {
-            Em_SetCombat(em, 1, gEmCombatInit[em->type]);
+            Em_SetCombat(em, 1, EM_KIND_ROW(gEmCombatInit, em->type));
             em->scriptCombat = em->combat;
         }
         em->scriptNo = 0;
@@ -5446,7 +5449,7 @@ u8 *EmScript_End(Em *em, u8 *script)
  */
 u8 *EmScript_PlaceAtPoint(Em *em, u8 *script)
 {
-    f32 *point = (f32 *) (gEmGoalPoints[em->type] + *script * sizeof(f32[3]));
+    f32 *point = (f32 *) (EM_KIND_ROW(gEmGoalPoints, em->type) + *script * sizeof(f32[3]));
 
     em->posX = point[0];
     em->posY = point[1];
@@ -5459,7 +5462,7 @@ u8 *EmScript_PlaceAtPoint(Em *em, u8 *script)
 
 void * EmScript_FacePoint(Em *em, u8 *script)
 {
-    em->rotY = Math_AngleXZ((f32 *) &em->posX, (f32 *) (gEmGoalPoints[em->type] + (*script * 12))) & 0xFFFF;
+    em->rotY = Math_AngleXZ((f32 *) &em->posX, (f32 *) (EM_KIND_ROW(gEmGoalPoints, em->type) + (*script * 12))) & 0xFFFF;
     return script + 1;
 }
 
@@ -6649,7 +6652,7 @@ void Em_EnterNextArea(Em *em)
     em->prevPosX = x;
     em->prevPosZ = z;
     em->velZ = 50.0f;
-    em->posY = em->prevPosY = gAreaGroundY[em->area];
+    em->posY = em->prevPosY = AREA_AT(AT_GROUNDY, gAreaGroundY, em->area);
 }
 
 /* Picks the next area of the monster's route: unless its next area (nextArea) is one of the up to eight
@@ -6812,7 +6815,7 @@ void Em_AreaExitPoint(Em *em, f32 *out)
             }
         }
     }
-    out[1] = gAreaGroundY[em->area];
+    out[1] = AREA_AT(AT_GROUNDY, gAreaGroundY, em->area);
 }
 
 /*
@@ -7173,7 +7176,7 @@ s32 Em_SetCombat(Em *em, u8 mode, s16 frames)
  * current quest row (ids from 10000 on name an area, the others a day id), ending with 0xFFFF. */
 s32 Em_CanEnterArea(Em *em, u16 area)
 {
-    u16 **kindAreas = gEmEnterAreaLists[em->type];
+    u16 **kindAreas = EM_KIND_ROW(gEmEnterAreaLists, em->type);
     u16 *entry;
 
     if (em->area == area) {
@@ -7182,6 +7185,11 @@ s32 Em_CanEnterArea(Em *em, u16 area)
     if (kindAreas == NULL) {
         return 0;
     }
+
+
+
+
+
     kindAreas += Map_DayId(gScene.map);
     entry = *kindAreas;
     if (entry == NULL) {

@@ -24,6 +24,7 @@
  * and landings follow (EmKutku_StartCurves, EmKutku_UpdateCurves).
  */
 #include "common.h"
+#include "content_area.h"
 #include "scene.h"
 #include "quest.h"
 #include "mine_point.h"
@@ -54,6 +55,9 @@
 #include "vec_math.h"
 #include "em_script.h"
 #include "hud.h"
+
+
+
 /* prototypes of callees */
 void Em_EndAllStatus(Em *em);
 
@@ -5522,6 +5526,27 @@ void EmKutku_StunTrappedStruggle(Em *em, EmWork *work)
     }
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * The EM_DMG_ATTACK13 reaction (Rathalos model: REACT_HOLD2): Em_SetHold2
  * every frame, flinch motion KUTKU_MOT_FLINCH without root motion to frame
@@ -6349,7 +6374,7 @@ void EmKutku_Reappear(Em *em, EmWork *work)
                 EmKutku_ChangeState(em, EM_GROUP_IDLE, KUTKU_IDLE, EM_SYNC_LOCAL);
                 break;
             default:
-                em->posY = gAreaGroundY[em->area];
+                em->posY = AREA_AT(AT_GROUNDY, gAreaGroundY, em->area);
                 em->stance = EM_STANCE_AIR;
                 EmKutku_ChangeState(em, EM_GROUP_FLY, KUTKU_FLY_LAND, EM_SYNC_LOCAL);
                 break;
@@ -6769,6 +6794,11 @@ void EmKutku_RunReactState(Em *em, EmWork *work)
     case KUTKU_REACT_STUN_TRAPPED_STRUGGLE:
         EmKutku_StunTrappedStruggle(em, work);
         break;
+
+
+
+
+
     case KUTKU_REACT_HOLD2:
         EmKutku_Hold2Flinch(em, work);
         break;
@@ -6942,6 +6972,11 @@ void EmKutku_Update(Em *em)
         Em_ResetKindTimer(em);
         EmKutku_ChangeState(em, EM_GROUP_REACT, KUTKU_REACT_HOLD2, EM_SYNC_OWNER);
         break;
+
+
+
+
+
     case EM_DMG_ATTACK5:
         if (em->stateGroup == EM_GROUP_REACT && em->state == KUTKU_REACT_ATTACK5) {
             break;

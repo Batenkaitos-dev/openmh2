@@ -101,6 +101,54 @@ void Pal_RegisterLowRange(const char *what, const void *lo, unsigned int size)
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 static void MapLowPool(void)
 {
     unsigned int lo, hi, above;
@@ -120,6 +168,7 @@ static void MapLowPool(void)
 
 
 
+
 }
 
 void *Pal_LowAlloc(unsigned int size, const char *what)
@@ -132,6 +181,17 @@ void *Pal_LowAlloc(unsigned int size, const char *what)
     }
 
     if (n > LOW_POOL_SIZE - ARENA_SIZE - sLowPoolUsed) {
+
+
+
+
+
+
+
+
+
+
+
         Pal_Fatal("Pal_LowAlloc: the low pool is out of memory");
     }
     p = sLowPool + sLowPoolUsed;
@@ -139,6 +199,74 @@ void *Pal_LowAlloc(unsigned int size, const char *what)
     (void)what;     /* covered by the pool's range */
     return p;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* The arena (pal_arena.h): blocks of {size, used} headers from the pool's top region, walked from its start. */
 typedef struct ArenaBlk {
@@ -202,6 +330,8 @@ int Pal_LowRegions(unsigned int lo[PAL_LOW_REGIONS], unsigned int hi[PAL_LOW_REG
     hi[0] = lo[0] + sLowPoolUsed;
     lo[1] = lo[0] + (LOW_POOL_SIZE - ARENA_SIZE);
     hi[1] = lo[1] + sArenaTop;
+
+
 
 
 

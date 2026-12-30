@@ -20,6 +20,8 @@
 #include "sprite.h"
 #include "capsule.h"
 #include "area.h"
+#include "content_area.h"
+#include "content_map.h"
 #include "render_state.h"
 #include "bgm.h"
 #include "camera.h"
@@ -1497,7 +1499,7 @@ void PitfallTrap_Draw(DrawSlot *slot)
             scaleX = 1.0f - frames / 5.0f;
             break;
         }
-        idx = gAreaFxModels[o->area][0];
+        idx = AREA_OR(AT_FXMODELS, gAreaFxModels, o->area, Pal_ContentNoFx())[0];
         Gs_SetState(RS_COLOR2, -1);
         if (o->stateVar0 < 3) {
             tex = commonModel->mats;

@@ -329,4 +329,8 @@ s32 EmDiablos_ChargeHitWall(Em *em);
 s32 EmDiablos_InSandStuckMotion(Em *em);
 s32 EmDiablos_InSandReactState(Em *em);
 
+
+
+
+
 #endif

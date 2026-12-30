@@ -40,7 +40,7 @@ typedef int mh2ipc_s32;
 typedef unsigned long long mh2ipc_u64;
 
 #define MH2IPC_MAGIC 0x3243504Du   /* "MPC2", little-endian */
-#define MH2IPC_VERSION 11u
+#define MH2IPC_VERSION 12u   /* 12: Mh2IpcModel carries the draw's owner */
 /* The release build (MH2_RELEASE) leaves out some of the host's features, so its header lacks the development
  * build's two blocks (Mh2IpcPlay, Mh2IpcWatch) and the words that answer them. Every other field is at the same
  * offset in both: the blocks that only the development build has are in reserved space in a release header (the
@@ -165,6 +165,7 @@ typedef struct Mh2IpcModel {
     float world[16];        /* gMtxSlots[0], the model's matrix (the game's row-major layout: a row vector times the matrix) at the draw */
     float cam[32];          /* the view and the projection the draw was made with (as MH2IPC_REC_CAMERA: gMtxView, gMtxProjClip) */
     mh2ipc_u32 site;        /* the return address of Model_Draw: where in the game the draw was called from (a diagnostic; development builds) */
+    mh2ipc_u32 owner;       /* the draw's owner (PC_GS_OWNER: the guest address of the node whose callback made the draw), 0 for none: the in-between pictures pair the draws by handle, owner and occurrence */
 } Mh2IpcModel;
 
 typedef struct Mh2IpcAnchor {

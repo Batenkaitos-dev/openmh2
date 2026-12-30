@@ -141,12 +141,38 @@ void Pal_GsCamera(const f32 *view, const f32 *proj)
     Ipc_GsCamera(m);
 }
 
+/* The owner of the model draws (PC_GS_OWNER in include/pal.h): the guest address of the node whose callback runs, 0 outside one. The pairs nest: an
+ * inner pair's end gives the outer owner back. */
+#define OWNER_DEPTH 16
+static u32 sOwner, sOwnerDepth, sOwnerStack[OWNER_DEPTH];
+
+void Pal_GsOwner(const void *slot)
+{
+    if (sOwnerDepth < OWNER_DEPTH)
+        sOwnerStack[sOwnerDepth] = sOwner;
+    sOwnerDepth++;
+    sOwner = (u32)(uintptr_t)slot & 0x0FFFFFFF;
+}
+
+void Pal_GsOwnerAnew(const void *slot, int step)
+{
+    Pal_GsOwner((const void *)(uintptr_t)Ipc_OwnerAnew((unsigned int)(uintptr_t)slot, step));
+}
+
+void Pal_GsOwnerEnd(void)
+{
+    if (!sOwnerDepth)
+        return;
+    sOwnerDepth--;
+    sOwner = sOwnerDepth < OWNER_DEPTH ? sOwnerStack[sOwnerDepth] : 0;
+}
+
 extern f32 gViewportMtx[];   /* the clip-test matrix's third factor (the second pass: gfx_pass.c) */
 /* The label of a Model_Draw (PC_GS_MODEL in include/pal.h): kept by the chain's first tag until the DMA reads it. */
 void Pal_GsModel(u32 handle, const void *top, const void *end, s32 flags, s32 prog, const f32 *world, s32 mask, const void *site)
 {
     Ipc_GsModelSet((unsigned int)((u32)(uintptr_t)top & 0x0FFFFFFF), (unsigned int)((u32)(uintptr_t)end & 0x0FFFFFFF), handle, (unsigned int)flags, (unsigned int)prog, world, sModelCam,
-                   (unsigned int)(uintptr_t)site, gViewportMtx, (unsigned int)mask);
+                   (unsigned int)(uintptr_t)site, gViewportMtx, (unsigned int)mask, (unsigned int)sOwner);
 }
 
 /* The label of a 2D element placed from a 3D point (PC_GS_ANCHOR in include/pal.h): the 2D packets queued until Pal_GsAnchorEnd are its (Pal_GsAnchorPacket, called by

@@ -326,6 +326,9 @@ void TownPc_HandleInput(Player *pl)
 
 
 
+
+
+
             /* no talk while the townsperson is busy */
             if ((s8)npcWork->noTalk == 1 || gTownActionDelay != 0) {
                 return;
@@ -333,8 +336,13 @@ void TownPc_HandleInput(Player *pl)
             gLobby->buttons = 0;
             npc->contact = pl; /* the player talking to it */
             Mem_Fill(gTalkNpcName, 0, 52); /* the talk's state: gTalkNpcName up to gTalkMode */
-            if (gNpcTalkSe[npcWork->id] != -1) {
-                Npc_PlaySeDelayed(npc, (void *)gNpcTalkSe[npcWork->id]);
+
+
+
+#define TALK_SE(id) gNpcTalkSe[id]
+
+            if (TALK_SE(npcWork->id) != -1) {
+                Npc_PlaySeDelayed(npc, (void *)TALK_SE(npcWork->id));
             }
             if (Npc_IsPet(npc) == 1) {
                 if (npcWork->id == NPC_POOGIE_CARE) {

@@ -16,6 +16,7 @@
  * here; the common pages' functions hand such quests to them.
  */
 #include "common.h"
+#include "content_map.h"
 #include "lobby_text.h"
 #include "lobby_state.h"
 #include "item.h"
@@ -798,12 +799,12 @@ void OfficialDesk_DrawSheet(OfficialDeskMenu *desk, s16 x, s16 y)
         if (list[i] == 0) {
             break;
         }
-        mapGroups[i] = Map_Group(Quest_GetDiscInfo(list[i])->map);
+        mapGroups[i] = Map_Group(MAP_LIKE(Quest_GetDiscInfo(list[i])->map));   /* a pack map's tab takes its like map's colour */
         if (i == desk->listCursor) {
             mapGroups[i] = -mapGroups[i];
         }
     }
-    Menu_DrawQuestSheet(x, y, 320, 360, mapGroups, desk->listCursor, gMapGroupMapIds[Map_Group(sheetQuest->map)][0], -1);
+    Menu_DrawQuestSheet(x, y, 320, 360, mapGroups, desk->listCursor, MAP_AT(MT_FRAME, gMapGroupMapIds, Map_Group(sheetQuest->map))[0], -1);
     Font_SetColor(0x80101010);
     if (desk->state == OFFICIAL_STEP_CHOOSE && desk->subStep == 0) {
         Menu_DrawPageNum(540, y + 14, desk->sheetPage, QUEST_SHEET_PAGES, 1);

@@ -13,6 +13,7 @@
 #include "scene.h"
 #include "quest.h"
 #include "em.h"
+#include "content_empak.h"
 #include "shadow.h"
 #include "em_anteka.h"
 #include "player.h"
@@ -315,7 +316,7 @@ void EmAnteka_Update(Em *em)
     if (em->requested != 1 && em->stateGroup != EM_GROUP_EVENT) {
         for (i = 0; i < 20; i++, other++) {
             if (other->active && other->visible && (Obj_SameArea(em, (Player *) other) & 0xFF)) {
-                if (gEmShowsOnMap[other->type] != 0) {
+                if (EM_ON_MAP(other->type) != 0) {
                     if (other->combat == 1) {
                         largeFighting = 1;
                         break;

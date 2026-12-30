@@ -331,4 +331,8 @@ u8 EmGravios_UpdateCurves(Em *em);
 s32 EmGravios_IsHiding(Em *em);
 void EmGravios_DownedPuffsAndSe(Em *em);
 
+
+
+
+
 #endif

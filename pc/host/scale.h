@@ -1,5 +1,5 @@
 /*
- * The picture's scaling to the window (the Graphics page's "Picture scaling"): the filter of the sharp mode, and the size of
+ * The picture's scaling to the window (the Graphics page's "Image scaling"): the filter of the sharp mode, and the size of
  * the whole-numbers mode. present.c draws the picture with them; scale.c needs SDL's threads only; a test compiles it alone.
  */
 #ifndef MH2_SCALE_H

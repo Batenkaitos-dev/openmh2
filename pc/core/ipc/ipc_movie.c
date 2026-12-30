@@ -164,13 +164,13 @@ static void LoadTable(void)
     if (sTable.loaded)
         return;
     if (Io_DiscSideFile(MOVIE_TABLE, &data, &size) != 0)
-        Host_Fatal("movie: no " MOVIE_TABLE " beside the disc archive: make it in the launcher (Disc and archive, "
-                   "Make the movie table), and keep it beside the archive");
+        Host_Fatal("movie: no " MOVIE_TABLE " beside the game archive: make it in the launcher (Game archive, "
+                   "Create movie table), and keep it beside the archive");
     bad = ParseTable((const char *)data) != 0;
     Host_Free(data);
     if (bad)
-        Host_Fatal("movie: " MOVIE_TABLE " is not a table of this version: make it again in the launcher (Disc and "
-                   "archive, Make the movie table)");
+        Host_Fatal("movie: " MOVIE_TABLE " is not a table of this version: make it again in the launcher (Game "
+                   "archive, Create movie table)");
     sTable.loaded = 1;
 }
 
@@ -221,8 +221,8 @@ void Pal_MoviePlay(int entry, int mode, int volume)
     LoadTable();
     if (sTable.lba != lba || sTable.fileSize != fsize || (u32)entry >= sTable.count ||
         sTable.m[entry].offset != off || sTable.m[entry].size != len)
-        Host_Fatal("movie: " MOVIE_TABLE " is from another disc: make it again in the launcher (Disc and "
-                   "archive, Make the movie table)");
+        Host_Fatal("movie: " MOVIE_TABLE " is from another disc: make it again in the launcher (Game "
+                   "archive, Create movie table)");
     sMv.t = sTable.m[entry];
     if (sMv.t.frames < 0) {
         Log("movie: the movie library can't play this movie (" MOVIE_TABLE ")");

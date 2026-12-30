@@ -21,6 +21,7 @@
 #include "scene.h"
 #include "quest.h"
 #include "em.h"
+#include "content_empak.h"
 #include "shadow.h"
 #include "em_apceros.h"
 #include "player.h"
@@ -2337,7 +2338,7 @@ void EmApceros_Update(Em *em)
     if (em->requested != 1 && em->stateGroup != EM_GROUP_EVENT && em->stateGroup != EM_GROUP_EVENT2) {
         for (i = 0; i < 20; i++, other++) {
             if (other->active && other->visible && (u8) Obj_SameArea(em, (Player *) other)) {
-                if (gEmShowsOnMap[other->type]) {
+                if (EM_ON_MAP(other->type)) {
                     if (other->combat == 1) {
                         fightNear = 1;
                         break;

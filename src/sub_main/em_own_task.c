@@ -25,6 +25,8 @@
 #include "rand.h"
 #include "vec_math.h"
 #include "area.h"
+#include "content_area.h"
+#include "content_map.h"
 
 /* prototypes */
 /* end of prototypes */
@@ -157,9 +159,9 @@ void Em_SetupKind(Em *em)
     em->rotZ = 0;
     em->motionTime = 0;
     em->area = gScene.area;
-    em->posX = gStartPos[em->area][0];
-    em->posY = gStartPos[em->area][1];
-    em->posZ = gStartPos[em->area][2];
+    em->posX = AREA_AT(AT_STARTPOS, gStartPos, em->area)[0];
+    em->posY = AREA_AT(AT_STARTPOS, gStartPos, em->area)[1];
+    em->posZ = AREA_AT(AT_STARTPOS, gStartPos, em->area)[2];
     if (em->type == 1) {
         em->posX += 200.0f * em->variant;
         em->posZ += 200.0f * em->variant;

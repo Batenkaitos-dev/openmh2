@@ -1,0 +1,221 @@
+The state after a speculative draw kept aside: stash_speculation and commit_stash
+
+The port draws a step's real chain once as a speculation (for its picture), the in-between pictures after it, rewinds, and draws the real chain a second time for
+good, so that the renderer's state after the step is the real chain's. stash_speculation() copies the pages the speculation has written so far (the write log is
+read and goes on) and the CLUT instance in use aside, in every super-sampling slice; commit_stash(), after end_speculation(), copies them back, drops the textures
+cached from those pages and makes the CLUT instance current, as rewind_speculation() does, so that the second draw need not be made. The registers and the GIF
+paths are the caller's. Every hunk is inside PGS_DEV_STASH, which the port's CMake gives to development builds only: a release build's renderer is what it was.
+
+paraLLEl-GS is LGPL-3.0-or-later; this patch is published with the port under the same license.
+
+diff --git a/gs/gs_interface.hpp b/gs/gs_interface.hpp
+--- a/gs/gs_interface.hpp
++++ b/gs/gs_interface.hpp
+@@ -295,6 +295,17 @@
+ 	void set_super_sampling_rate(SuperSampling super_sampling, bool ordered_grid, bool super_sampled_textures);
+ 	void set_debug_mode(const DebugMode &mode);
+ 	void set_hacks(const Hacks &hacks);
++#ifdef PGS_DEV_STASH
++	// The port's state after a speculative draw kept aside (development builds): stash_speculation() flushes and copies the pages the speculation has written so far
++	// (the write log, which goes on) and the CLUT instance in use aside, every super-sampling slice; commit_stash(), after end_speculation(), puts them back, drops the
++	// textures cached from those pages and makes the CLUT instance the current one, so that the state is what drawing the same stream again would leave. The registers
++	// and the GIF paths are the caller's.
++	bool stash_speculation();
++	void commit_stash();
++	bool stash_valid = false;
++	std::vector<uint32_t> stash_bits;
++#endif
++
+ 
+ 	// Optional interface if application wants to listen for these IRQ related events.
+ 	void set_signal_interface(SignalInterface *iface);
+diff --git a/gs/gs_interface.cpp b/gs/gs_interface.cpp
+--- a/gs/gs_interface.cpp
++++ b/gs/gs_interface.cpp
+@@ -23,6 +23,59 @@
+ 	render_pass.instances[0].zbuf.desc.PSM = 0x7;
+ }
+ 
++#ifdef PGS_DEV_STASH
++bool GSInterface::stash_speculation()
++{
++	flush();
++	// the pages written since begin_speculation (or the last rewind): the log is read, not ended, so the rewinds go on copying back what the stream wrote
++	stash_bits = tracker.get_write_log();
++	renderer.stash_vram_pages(stash_bits);
++	renderer.stash_clut(render_pass.clut_instance);
++	stash_valid = true;
++	return true;
++}
++
++void GSInterface::commit_stash()
++{
++	if (!stash_valid)
++		return;
++	stash_valid = false;
++	flush();
++
++	// What was cached from the pages is not what they will hold.
++	PageRect rect = {};
++	rect.page_height = 1;
++	rect.block_mask = UINT32_MAX;
++	rect.write_mask = UINT32_MAX;
++	for (size_t i = 0, n = stash_bits.size(); i < n; i++)
++	{
++		for (uint32_t bit = 0; bit < 32; bit++)
++		{
++			if (!(stash_bits[i] & (1u << bit)))
++				continue;
++			rect.base_page = uint32_t(i * 32 + bit);
++			rect.page_width = 1;
++			while (bit + rect.page_width < 32 && (stash_bits[i] & (1u << (bit + rect.page_width))))
++				rect.page_width++;
++			tracker.mark_external_write(rect);
++			bit += rect.page_width - 1;
++		}
++	}
++	flush();
++	renderer.commit_vram_pages(stash_bits);
++
++	// The CLUT cache: the instance of the stash, copied into a fresh one (the instances only move forward).
++	const uint32_t instance = (render_pass.clut_instance + 1) % CLUTInstances;
++	renderer.commit_clut(instance);
++	flush();
++	renderer.rewind_clut_instance(instance);
++	render_pass.clut_instance = instance;
++	render_pass.latest_clut_instance = instance;
++	render_pass.num_memoized_palettes = 0;
++	mark_texture_state_dirty();
++}
++#endif
++
+ void GSInterface::reset_context_state()
+ {
+ 	flush();
+diff --git a/gs/gs_renderer.hpp b/gs/gs_renderer.hpp
+--- a/gs/gs_renderer.hpp
++++ b/gs/gs_renderer.hpp
+@@ -263,6 +263,18 @@
+ 	VertexPosition *get_reserved_vertex_positions() const;
+ 	VertexAttribute *get_reserved_vertex_attributes() const;
+ 	PrimitiveAttribute *get_reserved_primitive_attributes() const;
++#ifdef PGS_DEV_STASH
++	// GSInterface::stash_speculation / commit_stash: the pages named (a bit each) copied to a second buffer of the size of the speculation's, every slice, and from it; one
++	// CLUT instance copied to a buffer of its own and from it into an instance. The caller has flushed; each is submitted at once.
++	void stash_vram_pages(const std::vector<uint32_t> &page_bits);
++	void commit_vram_pages(const std::vector<uint32_t> &page_bits);
++	void stash_clut(uint32_t instance);
++	void commit_clut(uint32_t instance);
++	void copy_vram_pages(const Vulkan::Buffer &dst, const Vulkan::Buffer &src, const std::vector<uint32_t> &page_bits, bool to_stash);
++	Vulkan::BufferHandle vram_stash;
++	Vulkan::BufferHandle clut_stash;
++#endif
++
+ 
+ 	// Copies host VRAM into GPU VRAM.
+ 	// First logical stage.
+diff --git a/gs/gs_renderer.cpp b/gs/gs_renderer.cpp
+--- a/gs/gs_renderer.cpp
++++ b/gs/gs_renderer.cpp
+@@ -186,6 +186,101 @@
+ 	return num_results;
+ }
+ 
++#ifdef PGS_DEV_STASH
++void GSRenderer::copy_vram_pages(const Vulkan::Buffer &dst, const Vulkan::Buffer &src, const std::vector<uint32_t> &page_bits, bool to_stash)
++{
++	const VkDeviceSize slices = vram_backup->get_create_info().size / vram_size;
++	ensure_command_buffer(direct_cmd, Vulkan::CommandBuffer::Type::Generic);
++	auto &cmd = *direct_cmd;
++	cmd.begin_region(to_stash ? "vram-stash" : "vram-commit");
++	cmd.barrier(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
++	            VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT);
++	Vulkan::QueryPoolHandle start_ts, end_ts;
++	if (enable_timestamps)
++		start_ts = cmd.write_timestamp(VK_PIPELINE_STAGE_2_COPY_BIT);
++	RangeMerger merger;
++	const auto copy_pages = [&](VkDeviceSize offset, VkDeviceSize range) {
++		for (VkDeviceSize slice = 0; slice < slices; slice++)
++			cmd.copy_buffer(dst, vram_size * slice + offset, src, vram_size * slice + offset, range);
++	};
++	for (size_t i = 0, n = page_bits.size(); i < n; i++)
++	{
++		Util::for_each_bit(page_bits[i], [&](uint32_t bit) {
++			merger.push(VkDeviceSize(i * 32 + bit) * PageSize, PageSize, copy_pages);
++		});
++	}
++	merger.flush(copy_pages);
++	if (enable_timestamps)
++	{
++		end_ts = cmd.write_timestamp(VK_PIPELINE_STAGE_2_COPY_BIT);
++		device->register_time_interval("GPU", start_ts, end_ts, to_stash ? "vram-stash" : "vram-commit");
++		timestamps.push_back({ TimestampType::Speculation, std::move(start_ts), std::move(end_ts) });
++	}
++	cmd.barrier(VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
++	            VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
++	cmd.end_region();
++	flush_submit(0);
++}
++
++void GSRenderer::stash_vram_pages(const std::vector<uint32_t> &page_bits)
++{
++	if (!device || !buffers.gpu || !vram_backup)
++		return;
++	if (!vram_stash || vram_stash->get_create_info().size != vram_backup->get_create_info().size)
++	{
++		Vulkan::BufferCreateInfo info = {};
++		info.size = vram_backup->get_create_info().size;
++		info.domain = Vulkan::BufferDomain::Device;
++		info.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
++		vram_stash = device->create_buffer(info);
++		device->set_name(*vram_stash, "vram-stash");
++	}
++	copy_vram_pages(*vram_stash, *buffers.gpu, page_bits, true);
++}
++
++void GSRenderer::commit_vram_pages(const std::vector<uint32_t> &page_bits)
++{
++	if (!device || !buffers.gpu || !vram_stash)
++		return;
++	copy_vram_pages(*buffers.gpu, *vram_stash, page_bits, false);
++}
++
++void GSRenderer::stash_clut(uint32_t instance)
++{
++	if (!device)
++		return;
++	if (!clut_stash)
++	{
++		Vulkan::BufferCreateInfo info = {};
++		info.size = CLUTSize;
++		info.domain = Vulkan::BufferDomain::Device;
++		info.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
++		clut_stash = device->create_buffer(info);
++		device->set_name(*clut_stash, "clut-stash");
++	}
++	ensure_command_buffer(direct_cmd, Vulkan::CommandBuffer::Type::Generic);
++	auto &cmd = *direct_cmd;
++	cmd.barrier(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
++	            VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT);
++	cmd.copy_buffer(*clut_stash, 0, *buffers.clut, VkDeviceSize(instance % CLUTInstances) * CLUTSize, CLUTSize);
++	cmd.barrier(VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
++	            VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
++}
++
++void GSRenderer::commit_clut(uint32_t instance)
++{
++	if (!device || !clut_stash)
++		return;
++	ensure_command_buffer(direct_cmd, Vulkan::CommandBuffer::Type::Generic);
++	auto &cmd = *direct_cmd;
++	cmd.barrier(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
++	            VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT);
++	cmd.copy_buffer(*buffers.clut, VkDeviceSize(instance % CLUTInstances) * CLUTSize, *clut_stash, 0, CLUTSize);
++	cmd.barrier(VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
++	            VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
++}
++#endif
++
+ void GSRenderer::init_phase_lut(uint32_t sampling_rate_x_log2, uint32_t sampling_rate_y_log2)
+ {
+ 	uvec2 samples[PhaseLUTGridSize][PhaseLUTGridSize] = {};

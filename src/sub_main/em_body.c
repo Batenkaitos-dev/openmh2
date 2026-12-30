@@ -32,6 +32,7 @@
 #include "em_yamatsukami.h"
 #include "equip_preview.h"
 #include "fishing.h"
+#include "content_empak.h"
 
 /* Built at optimization level 4: Tri_SegmentHit and Em_ResetPartHp compile as the game's code only
  * at that level. */
@@ -132,7 +133,7 @@ void Em_ScalePartHp(Em *em, s32 i, s16 baseHp)
 void Em_InitParts(Em *em)
 {
     s32 i;
-    s16 *tbl = gEmPartHpTables[em->type];
+    s16 *tbl = EM_KIND_ROW(gEmPartHpTables, em->type);
 
     for (i = 0; i < 9; tbl++, i++) {
         if (*tbl > 0) {
@@ -160,7 +161,7 @@ void Em_ResetPartHp(Em *em, u32 i)
     if (i >= 9 || em->parts[i].active == 0) {
         return;
     }
-    tbl = gEmPartHpTables[em->type];
+    tbl = EM_KIND_ROW(gEmPartHpTables, em->type);
     tbl += i;
     em->parts[i].hp = *tbl;
     Em_ScalePartHp(em, i, *tbl);
@@ -374,7 +375,7 @@ void Em_AdjustKindBones(Em *em, EmBone *boneList)
     f32 scaleY;
     f32 scaleZ;
 
-    bend = gEmBendOrigins[em->type];
+    bend = EM_KIND_ROW(gEmBendOrigins, em->type);
     switch (em->type) {
     case EM_KIND_LAO_SHAN_LUNG:
     case EM_KIND_ASHEN_LAO_SHAN_LUNG:
@@ -705,7 +706,7 @@ void Em_CarryRiders(Em *em)
                     top[2] = pl->pos[2];
                     bottom[0] = top[0];
                     bottom[2] = top[2];
-                    for (list = gEmRideQuads[em->type]; *list != -1.0f; ) {
+                    for (list = EM_KIND_ROW(gEmRideQuads, em->type); *list != -1.0f; ) {
                         k = *list;
                         list++;
                         for (j = 0, quadCorner = quad[0]; j < 4; j++, quadCorner += 3) {
@@ -796,7 +797,7 @@ s32 Em_HitQuadsVertical(f32 *point, Em **hitEm, s16 *hitBone, f32 *hit)
                 bottom[1] = point[1] - 200.0f;
                 top[0] = bottom[0] = point[0];
                 top[2] = bottom[2] = point[2];
-                for (list = gEmRideQuads[em->type]; *list != -1.0f; ) {
+                for (list = EM_KIND_ROW(gEmRideQuads, em->type); *list != -1.0f; ) {
                     *hitBone = *list;
                     list++;
                     Mtx_Copy(boneMtx, (f32 *)Em_Bone(em, *hitBone));
@@ -863,7 +864,11 @@ void Em_RunAll(void)
 /* The number of motion groups of monster kind i (gEmMotionGroupCounts). */
 u8 EmKind_MotionGroupCount(s16 i)
 {
+
+
+
     return gEmMotionGroupCounts[i];
+
 }
 
 /* The monster slot (0-3) whose kind (gScene.emKind) is k; -1 when none. The loop steps a byte

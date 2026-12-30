@@ -24,6 +24,7 @@
 
 
 
+
 /* The VU1 programs' descriptors (60 of them). */
 extern Vu1ProgInfo gVu1ProgInfo00;
 extern Vu1ProgInfo gVu1ProgInfo01;
@@ -626,6 +627,7 @@ void Vu1_SelectProgram(ModelEntry *entry, MeshDesc *mesh)
             }
         break;
     }
+
 
 
 

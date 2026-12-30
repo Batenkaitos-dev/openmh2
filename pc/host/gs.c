@@ -47,6 +47,7 @@ static struct {
     mh2gs_interp_set_alphas_fn set_alphas;
     mh2gs_interp_mids_fn mids;
     mh2gs_interp_stop_fn interp_stop;
+    mh2gs_interp_resume_fn interp_resume;
     mh2gs_frame_poll_fn frame_poll;
     mh2gs_precompile_first_left_fn first_left;
     mh2gs_set_notify_fn set_notify;
@@ -99,15 +100,24 @@ static struct {
         int real;
         unsigned alpha;
         int unfinished_late;   /* a look 3 ms or less before its time found the copy not finished */
+        double begun;          /* the time its copy was begun */
+        int slow;              /* a look HFR_SLOW_NS or more after that found it not finished (hfr_slow_pic) */
     } pend[2 * HFR_MAX + 4];
     int npend;
     uint32_t late_hist, late_n;
+    HfrSlow slow;               /* the step down of a card too slow for the game's own clock (hfr_slow_pic) */
+    int slow_due;               /* that step is due (decided between two calls) */
+    int stuck;                  /* a copy was waited for in vain (hf_wait_old): no wait until one is finished */
+    uint64_t slow_vb;           /* the last VBlank it saw: a jump is a loaded state, or the in-between pictures on again */
+    double given_tau;           /* the time of the newest picture given to the window */
     HfrBack back;               /* the step back up after a step down (hfr_back_window) */
+    HfrBack30 back30;           /* the way back from 30 after a fall to 30 (hfr_back30_vsync) */
     double last_look;          /* the time of the last look at the copies (hf_poll) */
     double hf_lag;              /* ns from the VSync to the time its real picture is shown: a VBlank, as at 60, and more while pictures are late */
     /* the frame rate's lines at the end (both builds): the rate at the start, the renderer's VSync on the VSyncs that flip (ms), the pictures given to the window */
     int rate_start;
     uint64_t rl_vs_n, rl_pics, rl_real, rl_late, rl_lost;
+    uint64_t rl_over;           /* pictures given to the window HFR_OVERDUE_NS or more after their time, for want of a newer one */
     double rl_vs_sum, rl_vs_max;
     uint32_t interp_state;   /* the last state of the in-between picture the log has told of */
     char identity[32];   /* the renderer's build and the settings that change its state (save states) */
@@ -190,6 +200,7 @@ static int gs_load(void)
     gs.mids = (mh2gs_interp_mids_fn)SDL_LoadFunction(gs.lib, "mh2gs_interp_mids");
     gs.interp_stop = (mh2gs_interp_stop_fn)SDL_LoadFunction(gs.lib, "mh2gs_interp_stop");
     gs.frame_poll = (mh2gs_frame_poll_fn)SDL_LoadFunction(gs.lib, "mh2gs_frame_poll");
+    gs.interp_resume = (mh2gs_interp_resume_fn)SDL_LoadFunction(gs.lib, "mh2gs_interp_resume");   /* optional: without it, no way back from 30 */
     gs.first_left = (mh2gs_precompile_first_left_fn)SDL_LoadFunction(gs.lib, "mh2gs_precompile_first_left");
     gs.set_notify = (mh2gs_set_notify_fn)SDL_LoadFunction(gs.lib, "mh2gs_set_notify");   /* optional */
     gs.camera = (mh2gs_camera_fn)SDL_LoadFunction(gs.lib, "mh2gs_camera");   /* optional */
@@ -227,7 +238,7 @@ static void gs_make_renderer(void)
     /* the enhancements (off by default): drawing only. The renderer's view of VRAM, which the guest
      * reads back, stays single-sampled; the GS stream the core sends is the same */
     cfg.super_sampling = g_cfg.ssaa >= 2 ? (uint32_t)g_cfg.ssaa : 1;
-    cfg.high_resolution_scanout = g_cfg.hires ? 1 : 0;
+    cfg.high_resolution_scanout = g_cfg.hires == 4 ? 4 : g_cfg.hires ? 1 : 0;   /* 0 off, 1 twice, 4 four times (with 16 samples) */
     /* the in-between pictures (fps 60, 120 or 144; off by default): one renderer at every rate, the alphas planned here (hf_before_vsync) and
      * the pictures shown by the timed presenter (present.c); 60 is the one picture between each two (alpha 1/2); display only */
     /* 120 and 144 need HFR_MIN_CPUS logical processors (hfr_rate_rule): below that they are 60, and the log says so */
@@ -296,12 +307,26 @@ static void gs_make_renderer(void)
     }
     int r = gs.init(&cfg);
     if (r == -4 && cfg.super_sampling > 1) {
-        /* paraLLEl-GS could not be made with these samples (memory, most likely): the same renderer at one sample,
-         * and the log and the session summary say so (settings_enhancements) */
-        host_log("graphics: %ux anti-aliasing%s could not be made (paraLLEl-GS init failed, %d): trying one sample",
-                 cfg.super_sampling, cfg.high_resolution_scanout ? " with the double-resolution picture" : "", r);
+        /* paraLLEl-GS could not be made with these samples (memory, most likely): 4x tries 2x with 4 samples first, then the same
+         * renderer at one sample, and the log and the session summary say so (settings_enhancements) */
         g_cfg.ssaa_asked = (int)cfg.super_sampling;
         g_cfg.hires_asked = g_cfg.hires;
+        if (cfg.high_resolution_scanout == 4) {
+            host_log("graphics: 4x high resolution (16 samples) could not be made (paraLLEl-GS init failed, %d): trying 2x with 4 samples", r);
+            cfg.super_sampling = 4;
+            cfg.high_resolution_scanout = 1;
+            g_cfg.ssaa = 4;
+            g_cfg.hires = 1;
+            r = gs.init(&cfg);
+            if (r == 0)
+                host_log("GS renderer: 2x with 4 samples, as the requested 4x is not available");
+        }
+    }
+    if (r == -4 && cfg.super_sampling > 1) {
+        host_log("graphics: %ux anti-aliasing%s could not be made (paraLLEl-GS init failed, %d): trying one sample",
+                 cfg.super_sampling, cfg.high_resolution_scanout ? " with the double-resolution picture" : "", r);
+        g_cfg.ssaa_asked = g_cfg.ssaa_asked ? g_cfg.ssaa_asked : (int)cfg.super_sampling;
+        g_cfg.hires_asked = g_cfg.hires_asked ? g_cfg.hires_asked : g_cfg.hires;
         g_cfg.ssaa = 0;
         g_cfg.hires = 0;
         cfg.super_sampling = 1;
@@ -347,7 +372,8 @@ static void gs_make_renderer(void)
     }
     host_log("paraLLEl-GS renderer ready");
     if (cfg.super_sampling > 1)
-        host_log("%ux super-sampling%s", cfg.super_sampling, cfg.high_resolution_scanout ? ", double-resolution picture" : "");
+        host_log("%ux super-sampling%s", cfg.super_sampling,
+                 cfg.high_resolution_scanout == 4 ? ", 4x-resolution picture" : cfg.high_resolution_scanout ? ", double-resolution picture" : "");
 }
 
 /* A picture of the renderer's frame: the colour opaque (the GS's alpha is not alpha), RGB24, SDL_SavePNG (the path is UTF-8).
@@ -401,6 +427,8 @@ static void interp_note(void)
         "the renderer for the in-between frames could not be made; 30 frames per second"};
     host_log("%d frames per second: %s", gs.rate, st.state < 5 && why[st.state] ? why[st.state] : "?");
     if (st.state != 1 && gs.hf_on) {   /* the library gave the mode up (or never had it) */
+        if (st.state == 3)
+            hfr_back30_fall(&gs.back30);   /* gave up: the way back from 30 (hfr_back30_vsync) */
         gs.hf_on = 0;
         gs.rate = 30;
         present_hfr(0);
@@ -409,8 +437,9 @@ static void interp_note(void)
 
 /* ---- 120 and 144 frames per second: the schedule ---- */
 
-/* The step down when too many pictures are late: 144, 120, 60, 30 (hfr_step_down). At 60 and above the rate asked comes back after a stretch
- * with no late window (hf_step_up); at 30 the in-between pictures stop for the run. */
+/* The step down when too many pictures are late (hfr_step_down): above 60 to the display's next rate that takes a third of the pictures away
+ * (165 Hz: every other refresh), then 60, then 30. At 60 and above the rate comes back a step at a time after a stretch with no late window
+ * (hf_step_up); at 30 the in-between pictures stop, and 60 comes back after a wait at 30 (hf_back_from_30). */
 static void hf_fall_back(void)
 {
     int nr = hfr_step_down(gs.rate, present_refresh_hz());
@@ -429,10 +458,11 @@ static void hf_fall_back(void)
     present_hfr(0);
     gs.set_alphas(NULL, 0);
     gs.interp_stop();   /* 30: no in-between pictures */
+    hfr_back30_fall(&gs.back30);
 }
 
-/* The step back up to the rate asked after a stretch at the lower rate with no window of 4 or more late (hfr_back_window): hf_fall_back's way
- * back, the pending pictures kept. */
+/* The step back up, one step toward the rate asked (hfr_step_up), after a stretch at the lower rate with no window of 4 or more late
+ * (hfr_back_window): hf_fall_back's way back, the pending pictures kept. */
 static void hf_step_up(int nr)
 {
     host_log("the graphics card keeps up again: %d frames per second", nr);
@@ -440,6 +470,22 @@ static void hf_step_up(int nr)
     gs.late_hist = 0;
     gs.late_n = 0;
     gs.hf_lag = HFR_VBLANK_NS;
+    present_hfr(nr);
+}
+
+/* The way back from 30 after a fall (hfr_back30_vsync): the in-between pictures made again (mh2gs_interp_resume), then the timed presenter
+ * on again as hf_fall_back took it off; from 60 hfr_back_window goes on toward the rate asked. A library without mh2gs_interp_resume stays at 30. */
+static void hf_back_from_30(int nr)
+{
+    if (!gs.interp_resume || !gs.interp_resume())
+        return;
+    host_log("the graphics card keeps up again: %d frames per second, back from 30", nr);
+    gs.rate = nr;
+    gs.late_hist = 0;
+    gs.late_n = 0;
+    gs.npend = 0;
+    gs.hf_lag = HFR_VBLANK_NS;
+    gs.hf_on = 1;
     present_hfr(nr);
 }
 
@@ -508,8 +554,8 @@ static void hf_live(uint64_t vblank, double b)
                 fprintf(lf, "anchor %u: stale %d b %.3f plan n %d:", vb, mt.stale, b / 1e6, pr->n);
                 for (int i = 0; i < pr->n; i++)
                     fprintf(lf, " %u", (unsigned)pr->alpha[i]);
-                fprintf(lf, "; actual n %d:", gs.hf_n);
-                for (int i = 0; i < gs.hf_n; i++)
+                fprintf(lf, "; actual n %d:", act.n);
+                for (int i = 0; i < act.n; i++)
                     fprintf(lf, " %u", (unsigned)act.alpha[i]);
                 fprintf(lf, " -> ");
                 for (int i = 0; i < gs.hf_n; i++)
@@ -539,6 +585,9 @@ static void hf_live(uint64_t vblank, double b)
 static void hf_before_vsync(uint64_t vblank, int anchor, double arrival, unsigned state)
 {
     double t = hfr_clock_timeline(&gs.clk, arrival, vblank, state, 0);
+    if (!gs.slow_vb || vblank <= gs.slow_vb || vblank - gs.slow_vb > 8)
+        hfr_slow_hold(&gs.slow);
+    gs.slow_vb = vblank;
     gs.hf_n = 0;
     if (anchor) {
         if (gs.hf_lag < HFR_VBLANK_NS)
@@ -572,10 +621,18 @@ static void hf_add(uint64_t id, uint64_t vblank, double tau, int real, unsigned 
     if (!id || gs.npend >= (int)(sizeof(gs.pend) / sizeof(gs.pend[0]))) {
         return;
     }
-    gs.pend[gs.npend++] = (struct HfPend){.id = id, .vblank = vblank, .tau = tau, .real = real, .alpha = alpha};
+    gs.pend[gs.npend++] = (struct HfPend){.id = id, .vblank = vblank, .tau = tau, .real = real, .alpha = alpha, .begun = (double)SDL_GetTicksNS()};
 }
 
 /* After a VSync: the pictures it made wait for their copies. */
+#define SL_INIT() ((void)0)
+#define SL_T(k) ((void)0)
+#define SL_SET(f, v) ((void)0)
+#define SL_PIC(index) ((void)0)
+#define SL_PASS(rec, d) ((void)0)
+#define SL_DUMP() ((void)0)
+#define SL_DUMP_PASS() ((void)0)
+
 static void hf_after_vsync(uint64_t id, uint64_t vblank, int real)
 {
     uint64_t ids[HFR_MAX];
@@ -595,6 +652,8 @@ static void pass_pic_wait(int k);
 static void gs_notify(void *user, uint64_t id, int index)
 {
     (void)user;
+    if (id && index >= -1)
+        SL_PIC(index);
     if (index <= -16) {   /* the library is about to make picture k: its moment is waited for (MH2_PASS_PICWAIT) */
         pass_pic_wait(-16 - index);
         return;
@@ -671,20 +730,22 @@ static void hf_summary(void)
     int idx = -1, div = 1, given = 0;
     double hz = 0, hz_read = 0;
     present_display(&idx, &hz, &hz_read, &given, &div);
-    host_log("frame rate: %d asked, %d at the start, %d at the end; the window's display %d at %.2f Hz%s, one picture every %d refresh(es)", g_cfg.fps, gs.rate_start,
+    host_log("frame rate: %d asked, %d at the start, %d at the end; the window's display %d at %.2f Hz%s, one frame every %d refresh(es)", g_cfg.fps, gs.rate_start,
              gs.rate, idx, hz, given ? " (given)" : "", div);
     if (gs.rl_vs_n)
         host_log("frame rate: the renderer's VSync on the VSyncs that flip: %llu, %.2f ms on average, %.2f ms at worst", (unsigned long long)gs.rl_vs_n, gs.rl_vs_sum / (double)gs.rl_vs_n, gs.rl_vs_max);
     if (gs.live)
-        host_log("frame rate: live plans: %llu anchors, %llu kept their moments, %llu with b moved (stale), %llu not made at the plan, %llu with no plan; pictures by the match: %llu from a moment, %llu B's",
+        host_log("frame rate: live plans: %llu anchors, %llu kept their moments, %llu with b moved (stale), %llu not made at the plan, %llu with no plan; frames by the match: %llu from a moment, %llu B's",
                  (unsigned long long)gs.lv_steps, (unsigned long long)gs.lv_used, (unsigned long long)gs.lv_stale, (unsigned long long)gs.lv_unused, (unsigned long long)gs.lv_nopred,
                  (unsigned long long)gs.lv_pics_c, (unsigned long long)gs.lv_pics_b);
     if (gs.pw_waits)
-        host_log("frame rate: wait by picture: %llu pictures waited for, %llu late (B's picture)", (unsigned long long)gs.pw_waits, (unsigned long long)gs.pw_late);
+        host_log("frame rate: wait by frame: %llu frames waited for, %llu late (B's frame)", (unsigned long long)gs.pw_waits, (unsigned long long)gs.pw_late);
     uint64_t oq = 0, op = 0;
     present_drops(&oq, &op);
-    host_log("frame rate: pictures given to the window: %llu (%llu real), %llu late, %llu lost; older than the one shown, dropped: %llu at the queue, %llu at the choice",
+    host_log("frame rate: frames given to the window: %llu (%llu real), %llu late, %llu lost; older than the one shown, dropped: %llu at the queue, %llu at the choice",
              (unsigned long long)gs.rl_pics, (unsigned long long)gs.rl_real, (unsigned long long)gs.rl_late, (unsigned long long)gs.rl_lost, (unsigned long long)oq, (unsigned long long)op);
+    if (gs.rl_over)
+        host_log("frame rate: %llu frames shown 50 ms or more after their time, for want of newer ones: the graphics card was behind", (unsigned long long)gs.rl_over);
 }
 
 #if !defined(MH2_RELEASE) || defined(MH2_RELTEST)
@@ -704,12 +765,25 @@ static void hf_poll(void)
      * is hidden or not in front makes no difference. */
     const double since_look = now - gs.last_look;
     gs.last_look = now;
+    /* the looks first, so that a late picture knows whether a newer one is there (hfr_overdue_drop) */
+    enum { NPEND = sizeof(gs.pend) / sizeof(gs.pend[0]) };
+    mh2gs_frame got[NPEND];
+    int looked[NPEND];
+    double newer = gs.given_tau;
+    memset(got, 0, sizeof(got));
+    for (int i = 0; i < gs.npend; i++) {
+        looked[i] = 0;
+        looked[i] = gs.frame_poll(gs.pend[i].id, &got[i]);
+        if (looked[i] == 1 && gs.pend[i].tau > newer)
+            newer = gs.pend[i].tau;
+    }
+    const uint32_t pace = mh2ipc_load(&g_ipc->pace_state);
+    const int own_pace = (pace & (MH2IPC_PACE_HELD | MH2IPC_PACE_UNPACED | MH2IPC_PACE_LOADING)) == 0;
     int keep = 0;
     for (int i = 0; i < gs.npend; i++) {
         struct HfPend pd = gs.pend[i];
-        mh2gs_frame f;
-        memset(&f, 0, sizeof(f));
-        int r = gs.frame_poll(pd.id, &f);
+        mh2gs_frame f = got[i];
+        int r = looked[i];
 #if defined(MH2_RELEASE) && defined(MH2_RELTEST)
         if (r == 0 && hf_dump_wanted(&pd))   /* the dump waits for each copy, as in development builds */
             for (int w = 0; w < 5000 && r == 0; w++) {
@@ -717,19 +791,30 @@ static void hf_poll(void)
                 r = gs.frame_poll(pd.id, &f);
             }
 #endif
-        if (r == 0 && now < pd.tau + 50e6) {
+        if (r == 0 && !hfr_overdue_drop(now, pd.tau, newer)) {
             if (now > pd.tau - 3e6)
                 pd.unfinished_late = 1;
+            if (now - pd.begun >= HFR_SLOW_NS)
+                pd.slow = 1;
             gs.pend[keep++] = pd;
             continue;
         }
         int late = r != 1 || pd.unfinished_late || (now > pd.tau - 3e6 && since_look <= 2e6);
         if (r == 1) {
+            gs.stuck = 0;
             gs.rl_pics++;
             gs.rl_real += pd.real != 0;
             gs.rl_late += late != 0;
+            if (pd.tau > gs.given_tau)
+                gs.given_tau = pd.tau;
+            if (pd.slow && now >= pd.tau + HFR_OVERDUE_NS && !gs.rl_over++)   /* (a copy only looked at late is not the card's doing) */
+                host_log("the graphics card is behind: frames are shown late, for want of newer ones (said once; the count is at the end)");
         } else
             gs.rl_lost++;
+        if (!own_pace)
+            hfr_slow_skip(&gs.slow);
+        else if (hfr_slow_pic(&gs.slow, r != 1 || pd.slow, gs.rate))
+            gs.slow_due = 1;
         if (r == 1) {
             present_queue(f.pixels, f.width, f.height, f.stride, (uint64_t)pd.tau, pd.real);
 #if defined(MH2_RELEASE) && defined(MH2_RELTEST)
@@ -751,6 +836,11 @@ static void hf_poll(void)
     gs.npend = keep;
     if (gs.in_call)   /* the lag and the step down are decided between two calls, not inside one */
         return;
+    if (gs.slow_due) {   /* the card takes longer than a game frame for each picture, whatever the game's clock says */
+        gs.slow_due = 0;
+        hf_fall_back();
+        return;
+    }
     if (gs.late_n >= 32) {
         /* every 32 pictures: 4 or more late, the pictures are shown 2 ms later (up to 2 VBlanks); none late, 1 ms sooner (down to 1 VBlank); half of them late at the
          * most: the card cannot keep up, not a hitch */
@@ -771,11 +861,34 @@ static void hf_poll(void)
             host_log("hfr window: VBlank %llu, %d frames a second: %d of 32 late, the lag %.2f ms to %.2f ms, at real time for %u records", (unsigned long long)hf_win_vb,
                      w_rate, nl, w_lag / 1e6, gs.hf_lag / 1e6, (unsigned)gs.clk.steady);
 #endif
-        if (gs.hf_on) {   /* after a step down: back to the rate asked once the windows at the lower rate are on time (hfr_back_window) */
+        if (gs.hf_on) {   /* after a step down: a step back up once the windows at the lower rate are on time (hfr_back_window, hfr_step_up) */
             int up = hfr_back_window(&gs.back, gs.rate, gs.rate_start, nl);
             if (up)
-                hf_step_up(up);
+                hf_step_up(hfr_step_up(gs.rate, up, present_refresh_hz()));
         }
+    }
+}
+
+/* Before a VSync's pictures are asked for: a copy begun HFR_WAIT_NS ago is waited for and shown (hfr_wait_due), so that the window goes on at the
+ * card's own pace and what waits before the card stays short. One not finished HFR_WAIT_MAX_NS later: the card finishes nothing (it is lost, or the
+ * system has reset it), and no copy is waited for again until one is finished (hf_poll clears gs.stuck). */
+static void hf_wait_old(void)
+{
+    while (gs.npend && hfr_wait_due((double)SDL_GetTicksNS(), gs.pend[0].begun, gs.stuck)) {
+        const uint64_t id = gs.pend[0].id;
+        const double until = (double)SDL_GetTicksNS() + HFR_WAIT_MAX_NS;
+        mh2gs_frame f;
+        int r;
+        while ((r = gs.frame_poll(id, &f)) == 0 && (double)SDL_GetTicksNS() < until)
+            SDL_DelayNS(500000);
+        if (r == 0) {
+            gs.stuck = 1;
+            host_log("the graphics card has finished no frame for %.0f ms: the game goes on without waiting for it", (HFR_WAIT_NS + HFR_WAIT_MAX_NS) / 1e6);
+            return;
+        }
+        hf_poll();
+        if (gs.npend && gs.pend[0].id == id)
+            break;
     }
 }
 
@@ -794,6 +907,7 @@ static void on_vsync(const Mh2IpcRec *rec, const unsigned char *p)
         gs.st_stamp_over8 += lag > 8.0;
         if (lag > gs.st_stamp_max)
             gs.st_stamp_max = lag;
+        SL_SET(lag, lag);
         arrival = gs.stamp_t;
         state = gs.notimeline ? 0 : gs.stamp_state;
     }
@@ -801,6 +915,7 @@ static void on_vsync(const Mh2IpcRec *rec, const unsigned char *p)
     gs.vs_plan = gs.stamp_plan;
     gs.stamp_plan = 0;
     const int flip_now = gs.flip;
+    SL_SET(flip, (unsigned)flip_now);
     SDL_AddAtomicU32(&gs.vsyncs, 1);
     SDL_SetAtomicU32(&gs.last_vblank, (Uint32)vblank);
     gs.vs_arrival = (double)SDL_GetTicksNS();
@@ -809,6 +924,7 @@ static void on_vsync(const Mh2IpcRec *rec, const unsigned char *p)
     const uint8_t *mpix = NULL;
     uint32_t mw = 0, mh = 0;
     int movie = movie_vsync(rec->arg1, gs.flip, &mpix, &mw, &mh);
+    SL_SET(movie, (unsigned)movie);
     gs.flip = 0;
     if (!gs.ok)
         return;
@@ -816,11 +932,23 @@ static void on_vsync(const Mh2IpcRec *rec, const unsigned char *p)
     if (gs.pass_waitfirst)
         pass_step_wait();
     interp_note();
+    if (!gs.hf_on && gs.rate == 30 && gs.back30.need) {   /* at 30 after a fall: a window each 32 VSync records, then 60 (hfr_back30_vsync) */
+        int up = hfr_back30_vsync(&gs.back30, gs.rate_start);
+        if (up) {
+            hf_back_from_30(up);
+            if (gs.hf_on)   /* on again at this VSync: the clock (hf_before_vsync) takes its arrival, not the 0 that arrival holds while the pictures are off */
+                arrival = gs.vs_arrival;
+        }
+    }
+    if (gs.hf_on)
+        hf_wait_old();   /* (a step down in it holds for this step: before hfr is read) */
     int show = !g_cfg.no_window;
     const int hfr = gs.hf_on;   /* the timed presenter shows the pictures: only the pictures of flips are copied back here, and the in-between ones with them */
     const int want = hfr ? show && flip_now && !movie : show;
+    SL_T(1);
     if (hfr)
         hf_before_vsync(vblank, flip_now && !movie, arrival, state);
+    SL_T(2);
     gs.cur_vblank = vblank;
     gs.cur_real = hfr && show && flip_now && !movie;
     gs.note_real = 0;
@@ -837,10 +965,12 @@ static void on_vsync(const Mh2IpcRec *rec, const unsigned char *p)
             gs.rl_vs_max = d;
     }
     gs.in_call = 0;
+    SL_T(4);
     if (hfr) {
         hf_after_vsync(id, vblank, show && flip_now && !movie);
         hf_poll();
     }
+    SL_T(5);
     if (show && gs.prev_movie) {
         present_submit(gs.movie, gs.movie_w, gs.movie_h, gs.movie_w * 4, gs.prev_vblank, 1);
         mh2ipc_store(&g_ipc->presented_lo, (unsigned int)gs.prev_vblank);
@@ -948,6 +1078,7 @@ static void on_state(const Mh2IpcRec *rec)
         mh2ipc_wake(&g_map, MH2IPC_EV_RB_DONE, &g_ipc->rb_done_seq);
 }
 
+
 static void on_record(const Mh2IpcRec *rec)
 {
     const unsigned char *p = (const unsigned char *)(rec + 1);
@@ -995,9 +1126,9 @@ static void on_record(const Mh2IpcRec *rec)
         if (gs.ok && gs.model) {
             if (rec->bytes >= sizeof(Mh2IpcModel)) {
                 const Mh2IpcModel *m = (const Mh2IpcModel *)p;
-                gs.model(rec->arg0, rec->arg1, m->prog, m->world, m->cam, m->site);
+                gs.model(rec->arg0, rec->arg1, m->prog, m->world, m->cam, m->site, m->owner);
             } else {
-                gs.model(0, 0, 0, NULL, NULL, 0);   /* the end of a labelled run */
+                gs.model(0, 0, 0, NULL, NULL, 0, 0);   /* the end of a labelled run */
             }
         }
         break;
@@ -1071,6 +1202,7 @@ static int SDLCALL gs_pass_main(void *arg)
             unsigned long long t0 = mh2ipc_time_ns(), d;
             gs.pass2(rec->arg0, rec->arg1, (const unsigned char *)(rec + 1), rec->bytes & ~15u);
             d = mh2ipc_time_ns() - t0;
+            SL_PASS(rec, d);
             rd_n++;
             rd_ns += d;
             rd_bytes += rec->bytes;
@@ -1085,6 +1217,7 @@ static int SDLCALL gs_pass_main(void *arg)
     if (rd_n)
         host_log("pass reader: %llu records taken (%.1f MB), their intake %.1f ms in all, %.3f ms a record, %.2f ms at worst, %llu over 1 ms, %llu over 5 ms; the reader slept %llu times on an empty ring",
                  rd_n, rd_bytes / 1048576.0, rd_ns / 1e6, rd_ns / 1e6 / (double)rd_n, rd_max / 1e6, rd_over1, rd_over5, rd_sleeps);
+    SL_DUMP_PASS();
     return 0;
 }
 
@@ -1155,6 +1288,7 @@ static void pass_pic_wait(int k)
             gs.pw_ready++;
             return;
         }
+        hf_poll();   /* the step's real frame is finished in this time: it goes to the window now, not when the wait is over (its time may have passed by then) */
         const unsigned int st = mh2ipc_load(&g_ipc->core_state);
         if (SDL_GetAtomicInt(&gs.stop) || (st != MH2IPC_STATE_NONE && st != MH2IPC_STATE_RUNNING)) {
             gs.pw_late++;
@@ -1180,6 +1314,7 @@ static int SDLCALL gs_main(void *arg)
         gs.pw_lead_ns = (w ? atof(w) : 4.0) * 1e6;   /* 4 ms: at 144 it gave the first picture its moment more often than 6 and 8, and C its higher share */
         w = GS_ENV("MH2_PASS_PICCAP");
         gs.pw_cap_ns = (w ? atof(w) : 31.0) * 1e6;
+        SL_INIT();
         gs.pass_thread = SDL_CreateThread(gs_pass_main, "gs-pass", NULL);
         if (!gs.pass_thread)
             host_log("the pass thread's reader: %s", SDL_GetError());
@@ -1226,6 +1361,7 @@ int gs_init(void)
 {
     gs_load();
     gs.ready = SDL_CreateSemaphore(0);
+    SL_INIT();
     gs.thread = gs.ready ? SDL_CreateThread(gs_main, "gs", NULL) : NULL;
     if (!gs.thread) {
         host_log("the GS thread: %s", SDL_GetError());
@@ -1298,5 +1434,5 @@ void gs_state_identity(char *out, size_t cap)
     char path[1200];
     snprintf(path, sizeof(path), "%s%s", base ? base : "", MH2GS_LIB);
     snprintf(out, cap, "gs%d-%08x-s%dh%dp%d", MH2GS_ABI_VERSION, file_hash(path), g_cfg.ssaa >= 2 ? g_cfg.ssaa : 1,
-             g_cfg.hires ? 1 : 0, g_cfg.texture_packs ? 1 : 0);
+             g_cfg.hires == 4 ? 4 : g_cfg.hires ? 1 : 0, g_cfg.texture_packs ? 1 : 0);
 }

@@ -32,6 +32,8 @@
 #include "text.h"
 #include "area_draw.h"
 #include "vec_math.h"
+#include "content_area.h"
+#include "content_map.h"
 
 /* The buffer of AmbientLife's movers (falling leaf, wanderer, darter, steady flyer, spinner,
  * circling bird): m is the orientation they draw with, v the velocity in their own frame, rot the
@@ -641,7 +643,7 @@ void AmbientLife_DrawFallingLeaf(DrawSlot *drawSlot)
     subModels = gAreaSubModels[0];
     orient = w->buf;
     if ((subModels != NULL) && (subModels->active != 0)) {
-        idx = gAreaFxModels[gScene.area][2];
+        idx = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentNoFx())[2];
         if (idx >= 0) {
             variant = w->var0;
             set = &subModels->matSets[idx];
@@ -783,7 +785,7 @@ void AmbientLife_DrawWanderer(DrawSlot *drawSlot)
     subModels = gAreaSubModels[0];
     orient = ((Obj *) drawSlot->owner)->buf;
     if ((subModels != NULL) && (subModels->active != 0)) {
-        idx = gAreaFxModels[gScene.area][3];
+        idx = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentNoFx())[3];
         if (idx >= 0) {
             set = &subModels->matSets[idx];
             Gs_SetState(RS_ALPHA_REF, 0);
@@ -974,7 +976,7 @@ void AmbientLife_DrawDarter(DrawSlot *drawSlot)
     subModels = gAreaSubModels[0];
     orient = ((Obj *) drawSlot->owner)->buf;
     if ((subModels != NULL) && (subModels->active != 0)) {
-        idx = gAreaFxModels[gScene.area][4];
+        idx = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentNoFx())[4];
         if (idx >= 0) {
             set = &subModels->matSets[idx];
             Gs_SetState(RS_ALPHA_REF, 0);
@@ -1119,7 +1121,7 @@ void AmbientLife_DrawSteadyFlyer(DrawSlot *drawSlot)
     subModels = gAreaSubModels[0];
     orient = ((Obj *) drawSlot->owner)->buf;
     if ((subModels != NULL) && (subModels->active != 0)) {
-        idx = gAreaFxModels[gScene.area][5];
+        idx = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentNoFx())[5];
         if (idx >= 0) {
             set = &subModels->matSets[idx];
             Mtx_SetTrans(orient, drawSlot->pos[0], drawSlot->pos[1], drawSlot->pos[2]);
@@ -1346,7 +1348,7 @@ void AmbientLife_DrawButterfly(DrawSlot *drawSlot)
     s16 modelIdx;
 
     if (stage != NULL && stage->active != 0) {
-        modelIdx = gAreaFxModels[gScene.area][6];
+        modelIdx = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentNoFx())[6];
         if (modelIdx >= 0) {
             model = &stage->matSets[modelIdx] + drawSlot->part;
             Mtx_Identity(mtx);
@@ -1370,9 +1372,9 @@ void AmbientLife_SetupSpinner(Obj *obj)
 {
     AmbientLifeMover *mover = obj->buf;
 
-    obj->pos[0] = gStartPos[gScene.area * 3];
-    obj->pos[1] = 100.0f + gStartPos[gScene.area * 3 + 1];
-    obj->pos[2] = gStartPos[gScene.area * 3 + 2];
+    obj->pos[0] = AREA_AT3(AT_STARTPOS, gStartPos, gScene.area, 0);
+    obj->pos[1] = 100.0f + AREA_AT3(AT_STARTPOS, gStartPos, gScene.area, 1);
+    obj->pos[2] = AREA_AT3(AT_STARTPOS, gStartPos, gScene.area, 2);
     obj->timer = 0;
     mover->rot[0] = (Rand_Next(1) & 0xF) - 8;
     mover->rot[1] = (Rand_Next(1) & 0xF) - 8;
@@ -1418,7 +1420,7 @@ void AmbientLife_DrawSpinner(DrawSlot *drawSlot)
     subModels = gAreaSubModels[0];
     orient = w->buf;
     if ((subModels != NULL) && (subModels->active != 0)) {
-        idx = gAreaFxModels[gScene.area][7];
+        idx = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentNoFx())[7];
         if (idx >= 0) {
             set = &subModels->matSets[idx];
             Mtx_Translation(uvMtx, 0.05f * (f32) w->timer, 0.0f, 0.0f);
@@ -1557,7 +1559,7 @@ void AmbientLife_DrawCirclingFlyer(DrawSlot *drawSlot)
             return;
         }
         area = gScene.area;
-        k = gAreaFxModels[area][8];
+        k = AREA_OR(AT_FXMODELS, gAreaFxModels, area, Pal_ContentNoFx())[8];
         if (k >= 0) {
             model = &stage->matSets[k];
             switch (area) {
@@ -1687,7 +1689,7 @@ void AmbientLife_DrawGlowBug(DrawSlot *drawSlot)
     s16 k;
 
     if (stage != NULL && stage->active != 0) {
-        k = gAreaFxModels[gScene.area][9];
+        k = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentNoFx())[9];
         if (k >= 0) {
             model = &stage->matSets[k];
             Gfx_SetBlend(GFX_BLEND_SRC_ALPHA, GFX_BLEND_ONE);

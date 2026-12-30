@@ -21,6 +21,7 @@
  * (EmDiablos_InSandReactState) start half out of the sand.
  */
 #include "common.h"
+#include "content_area.h"
 #include "scene.h"
 #include "quest.h"
 #include "em.h"
@@ -45,6 +46,9 @@
 #include "vec_math.h"
 #include "em_script.h"
 #include "sound.h"
+
+
+
 /* prototypes of callees */
 
 /* prototypes */
@@ -3406,6 +3410,27 @@ void EmDiablos_Status2SandGetUp(Em *em)
     }
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * EM_DMG_ATTACK13 (EmDiablos_ChangeState ends all statuses): Em_SetHold2 each
  * frame; DIAB_MOT_FLINCH without root motion to frame 52, then
@@ -4056,7 +4081,7 @@ void EmDiablos_Reappear(Em *em, EmWork *work)
     switch (em->step) {
     case 0:
         if (QuestEm_CanAppear(em) == 1) {
-            em->posY = gAreaGroundY[em->area];
+            em->posY = AREA_AT(AT_GROUNDY, gAreaGroundY, em->area);
             em->stance = EM_STANCE_AIR;
             EmDiablos_ChangeState(em, EM_GROUP_FLY, DIAB_BURROW_AIR_LAND, EM_SYNC_LOCAL);
             break;
@@ -4396,6 +4421,11 @@ void EmDiablos_RunReactState(Em *em, EmWork *work)
     case DIAB_REACT_STATUS2_SAND_GET_UP:
         EmDiablos_Status2SandGetUp(em);
         break;
+
+
+
+
+
     case DIAB_REACT_HOLD2:
         EmDiablos_Hold2Flinch(em);
         break;
@@ -4572,6 +4602,11 @@ void EmDiablos_Update(Em *em)
             EmDiablos_ChangeState(em, EM_GROUP_REACT, DIAB_REACT_HOLD2, EM_SYNC_OWNER);
         }
         break;
+
+
+
+
+
     case EM_DMG_ATTACK5:
         if (em->rage == 0 && em->stance == EM_STANCE_UNDER && (em->stateGroup != EM_GROUP_REACT || em->state != DIAB_REACT_POP_OUT)) {
             EmDiablos_ChangeState(em, EM_GROUP_REACT, DIAB_REACT_POP_OUT, EM_SYNC_OWNER);

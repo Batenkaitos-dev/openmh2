@@ -28,4 +28,24 @@ void Talk_Say(s32 line, s8 choice);
 extern TalkLine *gTalkLines[116];
 extern TalkGift *gTalkGifts[116];
 
+/* A script's tables by the person's id: the game's own tables hold the ids below 116; the client's own people (116 and up) are served from the content pack's side tables. */
+
+
+
+
+
+
+
+
+
+
+
+
+#define TALK_ADVANCE(talks) gTalkLine++
+#define TALK_SELECTS(id) gTalkSelects[id]
+#define TALK_LINES(id) gTalkLines[id]
+#define TALK_EVENTS(id) gTalkEvents[id]
+#define TALK_GIFTS(id) gTalkGifts[id]
+
+
 #endif

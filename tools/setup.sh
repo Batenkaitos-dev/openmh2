@@ -311,11 +311,19 @@ if [ "$NO_NATIVE" = 0 ]; then
     # top, and taken off again before a checkout of another commit.
     pgs="$TOOLS/deps/src/parallel-gs"
     pgs_patches=("$TOOLS"/../pc/gs/patches/*.patch)
+    # Looked at as a stack, the last patch first, in a scratch index: a later patch
+    # may change lines an earlier one brought.
     pgs_patched() {
-        local p
-        for p in "${pgs_patches[@]}"; do
-            git -C "$pgs" apply --reverse --check "$p" 2>/dev/null || return 1
+        local dir i rc=0
+        dir="$(mktemp -d)"
+        GIT_INDEX_FILE="$dir/index" git -C "$pgs" read-tree HEAD 2>/dev/null &&
+            GIT_INDEX_FILE="$dir/index" git -C "$pgs" add -A 2>/dev/null || rc=1
+        for ((i = ${#pgs_patches[@]} - 1; i >= 0 && rc == 0; i--)); do
+            GIT_INDEX_FILE="$dir/index" git -C "$pgs" apply --cached --reverse "${pgs_patches[i]}" 2>/dev/null || rc=1
         done
+        rm -f "$dir/index"
+        rmdir "$dir"
+        return $rc
     }
     pgs_ok() {
         [ "$(git -C "$pgs" rev-parse HEAD 2>/dev/null)" = "$V_PARALLEL_GS_COMMIT" ] &&
@@ -332,18 +340,8 @@ if [ "$NO_NATIVE" = 0 ]; then
             mkdir -p "$(dirname "$pgs")"
             git clone --quiet --filter=blob:none --no-checkout "$V_PARALLEL_GS_REPO" "$pgs"
         fi
-        # A checkout exactly as 1.1.4 left it (known by its tree: the commit with that
-        # version's patches and nothing else): patch 0005 has changed since, so its old
-        # text does not come off by the new one, and the sources go back to the commit.
-        pgs_index="$(mktemp -u)"
-        pgs_tree="$(export GIT_INDEX_FILE="$pgs_index"
-            git -C "$pgs" read-tree HEAD 2>/dev/null && git -C "$pgs" add -A 2>/dev/null &&
-                git -C "$pgs" write-tree 2>/dev/null || true)"
-        rm -f "$pgs_index"
-        if [ "$pgs_tree" = "0d899471471e022bf29cca7408ecd5dab25e90bb" ]; then
-            git -C "$pgs" checkout --quiet HEAD -- .
-        fi
-        for p in "${pgs_patches[@]}"; do
+        for ((i = ${#pgs_patches[@]} - 1; i >= 0; i--)); do
+            p="${pgs_patches[i]}"
             if git -C "$pgs" apply --reverse --check "$p" 2>/dev/null; then
                 git -C "$pgs" apply --reverse "$p"
             fi

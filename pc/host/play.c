@@ -142,6 +142,7 @@ static struct {
     int orig_out, orig_err;   /* mh2's standard output and error before (-1: none) */
 #ifdef _WIN32
     HANDLE rd, wr;
+    HANDLE con[2];   /* the numbers of the console's output and error, as they were at the start */
 #else
     int rd, wr;
 #endif
@@ -150,6 +151,7 @@ static struct {
     volatile long end_n;          /* what the reader's last read said: 0 the end of the pipe, below 0 an error */
     volatile int end_errno;
 } lg;   /* orig_out and orig_err set before use */
+static int lg_names;   /* mh2's own lines name no folder from here on (play_log_words) */
 
 /* The bytes of one read: to the old standard error and to the log file. */
 static void log_put(const char *buf, size_t n)
@@ -258,6 +260,8 @@ int play_log_open(const char *path)
         return -1;
     }
     SetHandleInformation(lg.rd, HANDLE_FLAG_INHERIT, 0);
+    lg.con[0] = GetStdHandle(STD_OUTPUT_HANDLE);   /* (before the two are closed: play_console_detach) */
+    lg.con[1] = GetStdHandle(STD_ERROR_HANDLE);
     lg.orig_out = _dup(1);
     lg.orig_err = _dup(2);
     HANDLE dup = NULL;
@@ -298,6 +302,117 @@ int play_log_open(const char *path)
     return 0;
 }
 
+/* The start of a path in a line: a drive with its separator, or a share. */
+static int path_at(const char *line, const char *s)
+{
+    if (s[0] == '\\' && s[1] == '\\')
+        return 1;
+    int c = s[0] | 32, before = s == line ? ' ' : s[-1] | 32;
+    return c >= 'a' && c <= 'z' && s[1] == ':' && (s[2] == '\\' || s[2] == '/') && !(before >= 'a' && before <= 'z');
+}
+
+/* A line of mh2's own for the log, once a release has let go of its console (Windows): each path is cut to its last name. Those lines did not reach the log before, and
+ * the player's account and folders are in it only where the core's lines have always named them. A path ends before the next one, at the last separator
+ * of what is between: words after it stay, and no blank or comma in a folder's name leaves a piece of it behind. */
+void play_log_words(char *line)
+{
+    if (!lg_names)
+        return;
+    char *r = line, *w = line;
+    while (*r) {
+        if (!path_at(line, r)) {
+            *w++ = *r++;
+            continue;
+        }
+        char *e = r + 2;
+        while (*e && !path_at(r, e))
+            e++;
+        char *last = e;   /* one past the last separator */
+        while (last[-1] != '\\' && last[-1] != '/')
+            last--;
+        if (last == e || strchr(" ),;:\"'", *last)) {   /* the path ends with its separator: the name before it */
+            char *p = last - 1;
+            while (p > r && (p[-1] == '\\' || p[-1] == '/'))
+                p--;
+            char *q = p;
+            while (q > r && q[-1] != '\\' && q[-1] != '/')
+                q--;
+            memmove(w, q, (size_t)(p - q));
+            w += p - q;
+        }
+        r = last;
+        while (r < e)
+            *w++ = *r++;
+    }
+    *w = 0;
+}
+
+#ifdef _WIN32
+/* FreeConsole closes the console's output and error handles by the numbers they had at the start. play_log_open has closed those two since, so by now something else of mh2's stands
+ * there: the log's pipe, a thread, an event, whatever was made next. While the two numbers are protected FreeConsole can close neither. A number that is free is taken first (by
+ * one more handle of the pipe, in mine), so that no other thread gets it in between. */
+static void log_numbers_protect(HANDLE mine[2])
+{
+    HANDLE more[32];
+    int n = 0;
+    for (int i = 0; i < 2; i++) {
+        DWORD flags;
+        mine[i] = NULL;
+        while (lg.con[i] && !GetHandleInformation(lg.con[i], &flags) && n < 32) {
+            HANDLE h = NULL;
+            if (!DuplicateHandle(GetCurrentProcess(), lg.wr, GetCurrentProcess(), &h, 0, FALSE, DUPLICATE_SAME_ACCESS))
+                break;
+            if (h == lg.con[i])
+                mine[i] = h;
+            else
+                more[n++] = h;
+        }
+        SetHandleInformation(lg.con[i], HANDLE_FLAG_PROTECT_FROM_CLOSE, HANDLE_FLAG_PROTECT_FROM_CLOSE);
+    }
+    while (n > 0)
+        CloseHandle(more[--n]);
+}
+
+static void log_numbers_release(HANDLE mine[2])
+{
+    for (int i = 0; i < 2; i++) {
+        SetHandleInformation(lg.con[i], HANDLE_FLAG_PROTECT_FROM_CLOSE, 0);
+        if (mine[i])
+            CloseHandle(mine[i]);
+    }
+}
+
+/* FreeConsole closes the output and error handles that came with the console by their numbers, and the log's pipe stands under those by then (play_log_open closed them, and the next
+ * handles made took the numbers): no line of mh2's own reached the log after it. The numbers just freed are given to the next handles made once more, so the
+ * pipe's handle is made until file descriptors 1 and 2 have theirs back. (_dup2 would first close the number, which can be the new handle's own by then.) */
+static void log_fds_again(void)
+{
+    HANDLE want[2], more[32];
+    int have[2], n = 0;
+    for (int i = 0; i < 2; i++) {
+        want[i] = (HANDLE)_get_osfhandle(i + 1);
+        have[i] = GetFileType(want[i]) == FILE_TYPE_PIPE;
+    }
+    while ((!have[0] || !have[1]) && n < 32) {
+        HANDLE h = NULL;
+        if (!DuplicateHandle(GetCurrentProcess(), lg.wr, GetCurrentProcess(), &h, 0, FALSE, DUPLICATE_SAME_ACCESS))
+            break;
+        if (!have[0] && h == want[0])
+            have[0] = 1;
+        else if (!have[1] && h == want[1])
+            have[1] = 1;
+        else
+            more[n++] = h;
+    }
+    while (n > 0)
+        CloseHandle(more[--n]);
+    SetStdHandle(STD_OUTPUT_HANDLE, lg.wr);
+    SetStdHandle(STD_ERROR_HANDLE, lg.wr);
+    clearerr(stdout);
+    clearerr(stderr);
+}
+#endif
+
 /* Play, with the log open: a console that is mh2's alone (a double-click; Windows opens one for a
  * console program) holds nothing but the log's name, and closing it would stop mh2 and the core at
  * once, in mid-session. mh2 lets it go; the core then starts without one (process.c).
@@ -306,8 +421,20 @@ void play_console_detach(void)
 {
 #ifdef _WIN32
     DWORD ids[2];
-    if (lg.file && GetConsoleProcessList(ids, 2) == 1 && FreeConsole())
+    if (!lg.file || GetConsoleProcessList(ids, 2) != 1)
+        return;
+    int protect = 1;
+    HANDLE mine[2];
+    if (protect)
+        log_numbers_protect(mine);
+    const BOOL gone = FreeConsole();
+    if (protect)
+        log_numbers_release(mine);
+    if (gone) {
+            log_fds_again();
+        lg_names = 1;
         host_log("the console window is closed (the log has everything)");
+    }
 #endif
 }
 

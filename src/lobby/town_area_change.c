@@ -186,6 +186,9 @@ void Town_LoadAreaFile(u16 area)
         if (file != -1) {
             LoadCompressedFile(gLbguildFree, file);
         }
+
+
+
     }
 }
 

@@ -15,6 +15,7 @@
 #include "scene.h"
 #include "quest.h"
 #include "em.h"
+#include "content_empak.h"
 #include "shadow.h"
 #include "em_velociprey.h"
 #include "em_drome.h"
@@ -352,7 +353,7 @@ void EmVelociprey_Init(Em *em)
         break;
     }
     if (em->type == EM_KIND_IOPREY && em->variant == 1) {
-        Em_SetCombat(em, 1, gEmCombatInit[em->type]);
+        Em_SetCombat(em, 1, EM_KIND_ROW(gEmCombatInit, em->type));
     }
 }
 

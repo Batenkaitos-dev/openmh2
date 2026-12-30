@@ -13,6 +13,7 @@
  */
 #include "common.h"
 #include "em.h"
+#include "content_empak.h"
 #include "em_laoshan.h"
 #include "em_blangonga.h"
 #include "em_chameleos.h"
@@ -401,7 +402,7 @@ s32 Em_SightBlocked(Em *em, void **ends)
  */
 void Em_SelectSightRow(Em *em, u8 idx)
 {
-    em->sightTable = &gEmSightRows[em->type][idx];
+    em->sightTable = &EM_KIND_ROW(gEmSightRows, em->type)[idx];
 }
 
 /*
@@ -421,7 +422,7 @@ void Em_SelectSightRow(Em *em, u8 idx)
  */
 void Em_SetMotion(Em *em, s32 motion, s32 blend, s32 frame)
 {
-    EmMotionRow *tbl = gEmMotionRows[em->type];
+    EmMotionRow *tbl = EM_KIND_ROW(gEmMotionRows, em->type);
     s32 i;
     u16 id;
     u16 curId;
@@ -435,7 +436,7 @@ void Em_SetMotion(Em *em, s32 motion, s32 blend, s32 frame)
         em->motionRemap = 0;
         if (tbl[motion].remap) {
             motion = tbl[motion].remap;
-            tbl = gEmMotionAltRows[em->type];
+            tbl = EM_KIND_ROW(gEmMotionAltRows, em->type);
         }
     }
     for (i = 0; i < em->motionLayerCount; i++) {
@@ -486,7 +487,7 @@ void Em_SetMotion(Em *em, s32 motion, s32 blend, s32 frame)
         }
         curRow = curId - 1000 - i * 200;
         if ((transIdx = tbl[curRow].trans) != 0 && curRow > 0) {
-            transRow = &gEmMotionTransRows[em->type][transIdx];
+            transRow = &EM_KIND_ROW(gEmMotionTransRows, em->type)[transIdx];
             transId = transRow->motion + 1000 + i * 200;
             if (transId == curId) {
                 frame = transRow->frame;

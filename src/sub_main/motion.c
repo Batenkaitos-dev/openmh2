@@ -33,6 +33,7 @@ struct EmBone;
 
 
 
+
 #pragma rodata on
 char gMotionIdBadFmt[32] = {
 #include "sub_main/0046A1E0.inc"
@@ -350,6 +351,22 @@ void Player_BeginLayerMotion(Player *pl, s32 frame, s32 blendLen, s32 part)
     } else {
         slot = (void **)((s32 *)slot + inSet % MOTION_GROUP_SIZE);
     }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

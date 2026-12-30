@@ -192,7 +192,7 @@ void Talk_Start(Em *npc, s8 quiet)
         }
         return;
     }
-    event = gTalkEvents[npcWork->id];
+    event = TALK_EVENTS(npcWork->id);
     i = 0;
     while (event->step != TALK_EVENT_NONE) {
         if (Talk_Check(npcWork->id, event->step) == 1) {
@@ -206,7 +206,7 @@ void Talk_Start(Em *npc, s8 quiet)
         event++;
     }
     if (gTalkEventStep == TALK_EVENT_NONE) {
-        sel = gTalkSelects[npcWork->id];
+        sel = TALK_SELECTS(npcWork->id);
         i = 0;
         while (sel->next != NULL) {
             if (Cond_Check(sel->id) == 1) {
@@ -6661,7 +6661,7 @@ s32 Talk_LineKind(u16 unused)
 {
     TalkLine *talks;
 
-    talks = gTalkLines[gTalkScript];
+    talks = TALK_LINES(gTalkScript);
     talks += gTalkLine;
     return talks->kind;
 }
@@ -6715,14 +6715,14 @@ s32 Talk_Step(s8 endOnAnswer)
     }
     text = gTalkLineText != 0 ? gTalkLineText : Talk_LineTextAddr((u16)gTalkLine);
     kind = Talk_LineKind(gTalkLine);
-    talks = gTalkLines[gTalkScript];
+    talks = TALK_LINES(gTalkScript);
     talks += gTalkLine;
     if (Notice_OpenTextN((char *)text, gTalkTextFrames, kind, gTalkMode, gTalkNpcName) == 0) {
         if (pad & PAD_CIRCLE) {
             if (kind == TALK_LINE_NEXT) {
                 gTalkTextFrames = 0;
                 gTalkMode = TALK_CHOICE_YES;
-                gTalkLine++;
+                TALK_ADVANCE(talks);
             } else if (kind == TALK_LINE_ASK) {
                 if (gTalkMode != TALK_CHOICE_NO) {
                     LobbySe_Play(LOBBY_SE_CONFIRM_ALT);
@@ -6760,7 +6760,7 @@ s32 Talk_Step(s8 endOnAnswer)
             if (kind == TALK_LINE_NEXT) {
                 gTalkTextFrames = 0;
                 gTalkMode = TALK_CHOICE_YES;
-                gTalkLine++;
+                TALK_ADVANCE(talks);
             } else if (kind == TALK_LINE_ASK) {
                 LobbySe_Play(LOBBY_SE_CANCEL);
                 if (gTalkMode != TALK_CHOICE_NO) {
@@ -6819,11 +6819,11 @@ s32 Talk_Update(void)
         if (gTalkMode == TALK_CHOICE_NO) {
             return MENU_CANCEL;
         }
-        talks = gTalkLines[gTalkScript];
+        talks = TALK_LINES(gTalkScript);
         talks += gTalkLine;
         giftIndex = talks->gift;
         if (giftIndex != TALK_GIFT_NONE) {
-            given = gTalkGifts[gTalkScript];
+            given = TALK_GIFTS(gTalkScript);
             given += giftIndex;
             switch (given->kind) {
             case TALK_GIFT_MONEY:

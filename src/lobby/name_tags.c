@@ -43,6 +43,9 @@
 #include "card.h"
 #include "lobby_forge.h"
 #include "text.h"
+
+
+
 #include "pal.h"
 #include "name_tags.h"
 #include "menu_sheets.h"
@@ -402,6 +405,9 @@ void NameTags_DrawNpcs(void)
     f32 fadeEnd;
     u32 color;
 
+
+
+
     em = gEms;
     i = 0;
     localPl = &gPlayers[gScene.localPlayer];
@@ -410,6 +416,31 @@ void NameTags_DrawNpcs(void)
         if (em->active != 0 && ((s8)w->offerMark != 0 || Village_HasGift(w->id) != 0)) {
             Mtx_Identity(mtx);
             Gs_SetState(RS_MTX_SLOT(0), (s32)mtx);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
             if (Npc_IsFree((Em *)((u8 *) em)) != 0) {
                 Em_GetBonePos(em, 20, bone);
             } else if (Npc_IsAct51to55(em) != 0) {
@@ -432,7 +463,11 @@ void NameTags_DrawNpcs(void)
             } else {
                 Vec_Copy(markPos, bone);
             }
+
+
+
             switch ((u8)Area_GetSetIndex(gScene.area)) {
+
             case 10:
             case 14:
             case 11:

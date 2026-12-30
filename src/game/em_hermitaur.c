@@ -44,6 +44,9 @@
 #include "rand.h"
 #include "vec_math.h"
 #include "em_script.h"
+
+
+
 /* prototypes of callees */
 void EmRangedAttack_CreateAtBone(Em *em, s32 a, s32 b, s32 c, s32 d, s32 e);
 
@@ -1902,6 +1905,11 @@ void EmHermitaur_Update(Em *em)
             EmHermitaur_ChangeState(em, EM_GROUP_REACT, HERM_REACT_HOLD2, EM_SYNC_OWNER);
         }
         break;
+
+
+
+
+
     }
     switch (gQuest.stage) {
     case QUEST_ID_DAIMYO_HERMITAUR_SCENE_1:
@@ -4347,6 +4355,27 @@ void EmHermitaur_WindFlinch(Em *em)
     }
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * Em_SetHold2 each frame; HERM_MOT_FLINCH without root motion up to frame
  * 40, then HERM_MOT_HELD (blend 12) until timer runs out, then
@@ -4566,6 +4595,11 @@ void EmHermitaur_RunReactState(Em *em, EmWork *work)
     case HERM_REACT_WIND_FLINCH:
         EmHermitaur_WindFlinch(em);
         break;
+
+
+
+
+
     case HERM_REACT_HOLD2:
         EmHermitaur_Hold2(em);
         break;

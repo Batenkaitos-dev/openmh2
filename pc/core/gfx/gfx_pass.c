@@ -50,6 +50,8 @@ static u8 sCls[MAX_DRAWS];
 static u32 sDropUnl, sDropE0, sDropE1, sEvIdx;   /* MH2_PASS_DROPUNL=mask (development): the pass sends no piece of the draws that have no label, of the paths in the mask (1, 2, 4: path 1, 2, 3);
                                                     MH2_PASS_DROPE=a,b: no piece of the unlabelled events of the window numbered a up to b (counted from 1 in the window's list) */
 static int sOneV = 1;            /* one verdict for one model's skinned draws (RunEnd; MH2_PASS_ONEV=0 in development builds turns it off) */
+static int sOwnerKey = 1;        /* a draw is paired with its owner's draw of the step before (its label's owner: the node whose callback drew it; MH2_PASS_OWNER=0
+                                  * in development builds pairs by handle and occurrence alone) */
 static double sHoldPx = 64.0;    /* MH2_PASS_HOLD=px (development; 0 turns it off): a model or a bone whose place moved more than this many pixels between the steps is not blended: the step's own, as the renderer's gate does a kick */
 static int sHold2 = 1;           /* MH2_PASS_HOLD2=0 (development; plan 2's step 2): below one half (alpha under 128/256) a model, a bone, a header row or a 2D packet that is cut or jumps is held as the step before
                                   * had it (from one half on it is the step's own, as before); a camera cut gives no pass picture below one half */
@@ -311,6 +313,7 @@ static void PassSend(unsigned int kind, unsigned int arg, const void *data, unsi
 
 typedef struct PDraw {
     u32 handle, occ, nb, bfirst;
+    u32 owner;                   /* the label's owner (0: none, or the pairing by owner off): occ counts the step's draws of the same handle and owner */
     u32 used;                    /* a later step paired with this draw (what is left is a death) */
     u64 dh;                      /* a hash of the draw's data after its matrices (a rigid draw's from qword 24, a skinned one's from 160): the vertices */
     float world[16];
@@ -346,7 +349,7 @@ typedef struct PSet {
 static PSet sSet[3];
 static int sCurSet;
 static struct {
-    u32 handle, count;
+    u32 handle, owner, count;
 } sOcc[OCC_SLOTS];
 static int sBack = 1;            /* the step the pairing looks at: 1 the step before (mode 3), 2 the one before that (mode 4, the skip test) */
 static int sDIdx[MAX_DRAWS];     /* the draw's entry in the current set, or -1 */
@@ -385,14 +388,14 @@ static PSet *Past(int back)
     return &sSet[(sCurSet + 3 - back) % 3];
 }
 
-static u32 HashOf(u32 handle, u32 occ)
+static u32 HashOf(u32 handle, u32 owner, u32 occ)
 {
-    return (handle * 2654435761u ^ occ * 40503u) & (SET_HASH - 1);
+    return (handle * 2654435761u ^ occ * 40503u ^ owner * 2246822519u) & (SET_HASH - 1);
 }
 
 static void HashAdd(PSet *s, u32 i)
 {
-    u32 h = HashOf(s->d[i].handle, s->d[i].occ), k;
+    u32 h = HashOf(s->d[i].handle, s->d[i].owner, s->d[i].occ), k;
     for (k = 0; k < SET_HASH; k++, h = (h + 1) & (SET_HASH - 1))
         if (!s->hash[h]) {
             s->hash[h] = (u16)(i + 1);
@@ -400,31 +403,50 @@ static void HashAdd(PSet *s, u32 i)
         }
 }
 
-static PDraw *Lookup(PSet *s, u32 handle, u32 occ)
+static PDraw *Lookup(PSet *s, u32 handle, u32 owner, u32 occ)
 {
-    u32 h = HashOf(handle, occ), k;
+    u32 h = HashOf(handle, owner, occ), k;
     if (!s->hash)
         return 0;
     for (k = 0; k < SET_HASH; k++, h = (h + 1) & (SET_HASH - 1)) {
         u16 x = s->hash[h];
         if (!x)
             return 0;
-        if (s->d[x - 1].handle == handle && s->d[x - 1].occ == occ)
+        if (s->d[x - 1].handle == handle && s->d[x - 1].owner == owner && s->d[x - 1].occ == occ)
             return &s->d[x - 1];
     }
     return 0;
 }
 
-static u32 Occurrence(u32 handle)
+static u32 Occurrence(u32 handle, u32 owner)
 {
-    u32 h = (handle * 2654435761u) & (OCC_SLOTS - 1), k;
+    u32 h = (handle * 2654435761u ^ owner * 2246822519u) & (OCC_SLOTS - 1), k;
     for (k = 0; k < OCC_SLOTS; k++, h = (h + 1) & (OCC_SLOTS - 1)) {
-        if (!sOcc[h].count || sOcc[h].handle == handle) {
+        if (!sOcc[h].count || (sOcc[h].handle == handle && sOcc[h].owner == owner)) {
             sOcc[h].handle = handle;
+            sOcc[h].owner = owner;
             return sOcc[h].count++;
         }
     }
     return 0xFFFFFFFFu;
+}
+
+/* a draw's entry in a step's set: its handle and owner (none when the pairing by owner is off), its occurrence among the step's draws of both */
+static PDraw *SetAdd(PSet *cs, u32 handle, u32 owner)
+{
+    PDraw *pd = &cs->d[cs->nd];
+    pd->handle = handle;
+    pd->owner = sOwnerKey ? owner : 0;
+    pd->occ = Occurrence(handle, pd->owner);
+    HashAdd(cs, cs->nd);
+    cs->nd++;
+    return pd;
+}
+
+/* the draw of the step before a draw is paired with: the same handle, owner and occurrence */
+static PDraw *Partner(PSet *past, const PDraw *me)
+{
+    return Lookup(past, me->handle, me->owner, me->occ);
 }
 
 static void SetsInit(void)
@@ -515,6 +537,7 @@ static void Init(void)
     }
     sNoHdr = PASS_ENV("MH2_PASS_NOHDR") != 0;
     sOneV = !(PASS_ENV("MH2_PASS_ONEV") && PASS_ENV("MH2_PASS_ONEV")[0] == '0');
+    sOwnerKey = !(PASS_ENV("MH2_PASS_OWNER") && PASS_ENV("MH2_PASS_OWNER")[0] == '0');
     sHoldSafe = PASS_ENV("MH2_PASS_HOLDRAW") == 0;
     sDefer = PASS_ENV("MH2_PASS_DEFER") ? PASS_ENV("MH2_PASS_DEFER")[0] - '0' : 0;
     if (sDefer < 0 || sDefer > 3)
@@ -1341,15 +1364,12 @@ static void Book(u32 n)
         }
         if (l->handle) {
             if (cs->nd < SET_DRAWS) {
-                PDraw *pd = &cs->d[cs->nd];
-                pd->handle = l->handle;
-                pd->occ = Occurrence(l->handle);
+                PDraw *pd;
+                sDIdx[n] = (int)cs->nd;
+                pd = SetAdd(cs, l->handle, l->owner);
                 pd->nb = pd->bfirst = pd->used = 0;
                 pd->hqn = 0;
                 memcpy(pd->world, l->world, sizeof(pd->world));
-                sDIdx[n] = (int)cs->nd;
-                HashAdd(cs, cs->nd);
-                cs->nd++;
             } else
                 sN.set_full++;
         }
@@ -3098,7 +3118,8 @@ static int Inv4(const double *a, double *o)
 
 /* The VU1 draws that no label names (the pass's copy holds them under draw -1): their model-to-screen matrix N and clip-test matrix C are found by the relation
  * that holds for every draw of the main camera, C = N * P^-1 * VP (N = M V P, C = M V VP), with no label and no model matrix: a pair of matrices four qwords apart in
- * the first qwords of a piece that has it. Each is made again for the in-between camera, N' = N * (P^-1 V^-1 V' P) and C' = C * (VP^-1 V^-1 V' VP): the camera only (the
+ * the first qwords of a piece that has it. Neither of a draw's two is nought: a picture's data comes in such pieces too, and its bytes, as floats, can hold the relation with
+ * nought for C (its first quadwords were blended, and the in-between picture's texture had a damaged row). Each is made again for the in-between camera, N' = N * (P^-1 V^-1 V' P) and C' = C * (VP^-1 V^-1 V' VP): the camera only (the
  * draw has no partner). Returns how many were rewritten. With pm and vpm (a zoom: the moment's projection and viewport matrix, the entries' blend of the step before's and
  * the step's) P' and VP' take their place on the right: N' = N * (P^-1 V^-1 V' P') and C' = C * (VP^-1 V^-1 V' VP'). */
 static void Unlabelled(const double *vb, const double *pm, const double *vpm)
@@ -3139,13 +3160,15 @@ static void Unlabelled(const double *vb, const double *pm, const double *vpm)
             float *f = (float *)(e + 1);
             u32 q;
             for (q = 0; q + 8 <= e->n && q < 6; q++) {
-                double x[16], want[16], ab[16], big = 0, nz = 0;
+                double x[16], want[16], ab[16], big = 0, nz = 0, nc = 0;
                 for (i = 0; i < 16; i++) {
                     double v = f[q * 4 + i];
                     x[i] = v;
                     nz += v < 0 ? -v : v;
+                    v = f[q * 4 + 16 + i];
+                    nc += v < 0 ? -v : v;
                 }
-                if (!(nz > 1e-3))
+                if (!(nz > 1e-3 && nc > 1e-3))
                     continue;
                 Mul4(x, rel, want);
                 {
@@ -3178,6 +3201,37 @@ static void Unlabelled(const double *vb, const double *pm, const double *vpm)
         off += 16 + bytes;
     }
 }
+
+#ifdef MH2_PASS_UNIT_TEST
+/* (the gfx unit tests only, pc/core/gfx/tests: the core is built without it) one piece of VIF1 data that no label names, nq qwords at data, with the step's camera (view, proj, vp)
+ * and the moment's view vb: made again in place, as in the pass's copy; returns how many pairs of matrices were taken. */
+int Gfx_PassTestUnlabelled(float *data, unsigned nq, const float *view, const float *proj, const float *vp, const double *vb)
+{
+    static u8 ev[16 + 64 * 16] __attribute__((aligned(16)));
+    PEv *e = (PEv *)ev;
+    PSet *cur = Cur();
+    u8 *ev0 = sEv;
+    u32 len0 = sEvLen;
+    u64 found = sN.unl_found;
+    if (nq > 64)
+        nq = 64;
+    memset(e, 0, sizeof(*e));
+    e->kind = 1;
+    e->n = nq;
+    e->draw = 0xFFFFFFFFu;
+    memcpy(e + 1, data, nq * 16);
+    memcpy(cur->view, view, sizeof(cur->view));
+    memcpy(cur->proj, proj, sizeof(cur->proj));
+    memcpy(cur->vp, vp, sizeof(cur->vp));
+    sEv = ev;
+    sEvLen = 16 + nq * 16;
+    Unlabelled(vb, 0, 0);
+    memcpy(data, e + 1, nq * 16);
+    sEv = ev0;
+    sEvLen = len0;
+    return (int)(sN.unl_found - found);
+}
+#endif
 
 /* Mode 3 and 4: each draw of the window is made as the game would from the in-between moment: the step's main view blended with the step before's (the
  * view of the draws that have it), and the model's matrix (a rigid model's, or each bone's matrix of a skinned one) blended with the same draw's of the step
@@ -3315,6 +3369,22 @@ static int HoldSafe(const float *a, const float *b)
     return 1;
 }
 
+/* A quadword of whole numbers, not of floats: one of its words, in either step, has no exponent and is not nought. A count, a tag and above all the address of a GS register
+ * (A+D: the register's number is the third word) are such words, and the PS2's float units never make one. The word beside the register may still look like a plain float:
+ * TEX0's upper half with CLD 2 lies about 2.0, and the number between two of them is another palette's address. Nothing of such a row is blended or held. */
+static int RowOfCodes(const float *a, const float *b)
+{
+    int k;
+    for (k = 0; k < 4; k++) {
+        u32 x, y;
+        memcpy(&x, a + k, 4);
+        memcpy(&y, b + k, 4);
+        if (((x & 0x7F800000u) == 0 && (x & 0x007FFFFFu) != 0) || ((y & 0x7F800000u) == 0 && (y & 0x007FFFFFu) != 0))
+            return 1;
+    }
+    return 0;
+}
+
 static u32 HdrBlend(u32 d, PDraw *me, const PDraw *pd)
 {
     float *qp[HQW];
@@ -3340,6 +3410,8 @@ static u32 HdrBlend(u32 d, PDraw *me, const PDraw *pd)
         double o[4];
         int k, ok = 1, any = 0;
         if (mat >= 0 && q + 0 >= (u32)mat && q < (u32)mat + 8)
+            continue;
+        if (!memcmp(a, b, 16) || RowOfCodes(a, b))
             continue;
         for (k = 0; k < 4 && ok; k++) {
             double x = a[k], y = b[k], ax = x < 0 ? -x : x, ay = y < 0 ? -y : y, big = ax > ay ? ax : ay, dx = y - x;
@@ -4050,6 +4122,69 @@ int Gfx_PassTestVerdict(int n, const unsigned *site, const float *slot0, const i
     sAlpha = a0;
     return 0;
 }
+
+/* (the gfx unit tests only) the header of a rigid draw (HQW quadwords at data) blended with the step before's at the moment alpha; held: the draw's matrices are held. Returns the
+ * quadwords blended; data gets the header as the pass would send it. */
+int Gfx_PassTestHeader(float *data, const float *before, double alpha, int held)
+{
+    static u8 ev[16 + HQW * 16] __attribute__((aligned(16)));
+    static PDraw me, pd;
+    PEv *e = (PEv *)ev;
+    u8 *ev0 = sEv;
+    const u32 len0 = sEvLen;
+    const int dix = sDIx;
+    const double a0 = sAlpha;
+    u32 n;
+    memset(e, 0, sizeof(*e));
+    e->kind = 1;
+    e->n = HQW;
+    memcpy(e + 1, data, HQW * 16);
+    memcpy(pd.hq, before, sizeof(pd.hq));
+    pd.hqn = HQW;
+    sEv = ev;
+    sEvLen = sizeof(ev);
+    sDIx = 0;
+    sAlpha = alpha;
+    sHeldNow = held;
+    sF[0] = 0;
+    sFlipQ[0] = -1;
+    n = HdrBlend(0, &me, &pd);
+    memcpy(data, e + 1, HQW * 16);
+    sEv = ev0;
+    sEvLen = len0;
+    sDIx = dix;
+    sAlpha = a0;
+    sHeldNow = 0;
+    return (int)n;
+}
+
+/* (the gfx unit tests only) the pairing: a step of n0 draws (handles h0, owners o0), then a step of n1 (h1, o1), each booked as Book books a draw; partner[i]
+ * is the number of the first step's draw the second step's draw i is paired with, or -1. byowner is the pairing by owner (MH2_PASS_OWNER's default 1). */
+int Gfx_PassTestPair(int byowner, int n0, const unsigned *h0, const unsigned *o0, int n1, const unsigned *h1, const unsigned *o1, int *partner)
+{
+    static PDraw dr[2][8];
+    static u16 hs[2][SET_HASH];
+    PSet s[2];
+    int k0 = sOwnerKey, i, j;
+    if (n0 < 0 || n0 > 8 || n1 < 0 || n1 > 8)
+        return -1;
+    sOwnerKey = byowner;
+    for (j = 0; j < 2; j++) {
+        memset(&s[j], 0, sizeof(s[j]));
+        memset(hs[j], 0, sizeof(hs[j]));
+        s[j].d = dr[j];
+        s[j].hash = hs[j];
+        memset(sOcc, 0, sizeof(sOcc));
+        for (i = 0; i < (j ? n1 : n0); i++)
+            SetAdd(&s[j], j ? h1[i] : h0[i], j ? o1[i] : o0[i]);
+    }
+    for (i = 0; i < n1; i++) {
+        const PDraw *p = Partner(&s[0], &dr[1][i]);
+        partner[i] = p ? (int)(p - dr[0]) : -1;
+    }
+    sOwnerKey = k0;
+    return 0;
+}
 #endif
 
 static void Models(void)
@@ -4135,9 +4270,9 @@ static void Models(void)
         if (!own_view)
             sN.cam_other++;
         if (me && past->d && past->have)
-            pd = Lookup(past, l->handle, me->occ);
+            pd = Partner(past, me);
         if (me && sLog == 3 && sMode == 4 && pd && Past(1)->d && Past(1)->have)
-            p1 = Lookup(Past(1), l->handle, me->occ);
+            p1 = Partner(Past(1), me);
         if (me && !sShared)
             me->dh = sDH[d];
         if (pd && !sShared)
@@ -4439,7 +4574,7 @@ static void Models(void)
         }
     if (sLog == 4)   /* the class of each draw of the step (MH2_PASS_DROPCLS's bits), with its handle, occurrence, program and form */
         for (d = 0; d < sNDraws; d++) {
-            char ln[200];
+            char ln[300];
             u32 n2 = 0;
             Str(ln, &n2, "mh2-core: pass cls step ");
             Num(ln, &n2, sStepNo);

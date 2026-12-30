@@ -74,6 +74,19 @@ void Forge_DrawMaterials(s32, s32, ItemStack *need, s32); /* unit's own declarat
 s32 WeaponForge_IsBow(EquipItem *e);
 /* end of prototypes */
 
+
+
+
+
+
+
+
+
+
+
+
+
+
 extern u8 gLobbyTextDirty;
 
 extern u8 gMenuInputLock;
@@ -227,6 +240,9 @@ void WeaponForge_Make(WeaponForgeWork *forge)
     if (Forge_IsRandomWeapon(recipe->id)) {
         made = forge->result;
         price = WEAPON_RANDOM_PRICE;
+
+
+
     } else {
         type = &made.type;
         id = &made.id;
@@ -435,6 +451,11 @@ void WeaponForge_Upgrade(WeaponForgeWork *forge)
     s32 cost;
     s32 i;
 
+
+
+
+
+
     piece = gSave.box[idx];
     switch (forge->upgradeKind) {
     case EQUIP_BLADE:
@@ -624,6 +645,9 @@ s32 WeaponForge_CanMake(WeaponForgeWork *forge, s16 line)
     }
     if (Forge_IsRandomWeapon(recipe->id) != 0) {
         price = WEAPON_RANDOM_PRICE;
+
+
+
     } else {
         price = Equip_HalfPrice(recipe->type, recipe->id);
     }
@@ -874,6 +898,9 @@ s32 WeaponForge_MakeInput(WeaponForgeWork *forge, u16 pad)
                 forge->detailPage = 0;
                 WinSlide_Step(&forge->detailWin, 640, 280);
                 if (Forge_IsRandomWeapon(gWeaponRecipes[forge->makeList[cur]].id)) {
+
+
+
                     WeaponForge_RollRandom(&forge->result, gWeaponRecipes[forge->makeList[cur]].mat[0].item);
                 }
                 return MENU_DONE;
@@ -920,6 +947,28 @@ void WeaponForge_RollRandom(EquipItem *out, u16 key)
     }
     Rand_StepSaved();
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 extern WeaponUp gBladeUpgrades[];
 extern WeaponUp gGunUpgrades[];
@@ -1180,7 +1229,162 @@ void WeaponForge_LoadGunMods(WeaponForgeWork *forge, s32 idx)
         forge->modCost[(s16)(i + 2)] = price / 10 * 3;
         forge->mod[(s16)(i + 2)] = GUN_MOD_FIT_SCOPE;
     }
+
+
+
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /*
  * Returns a bowgun's level byte (flags) after mod `ev`: a level up adds
@@ -1522,6 +1726,9 @@ s32 WeaponForge_UpgradeListInput(WeaponForgeWork *forge, u16 pad)
     if (prevCursor != forge->cursor) {
         if (forge->upgradeKind == EQUIP_GUN) {
             forge->result.level = WeaponForge_ApplyGunMod(forge->gunLevel, forge->mod[forge->cursor]);
+
+
+
         } else {
             forge->result = forge->upgrades[forge->cursor];
         }
@@ -1544,6 +1751,20 @@ s32 WeaponForge_CanUpgrade(WeaponForgeWork *forge, s16 line)
         if (forge->modCost[line] > gSave.money) {
             return 0;
         }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     } else {
         upgrade = forge->upgrades[line];
         if (Equip_TestFlag(&upgrade, EQUIP_FLAG_MADE) == 0) {
@@ -1697,6 +1918,19 @@ void WeaponForge_DrawGunModHelp(WeaponForgeWork *forge, s16 x, s16 y)
 {
     s32 helpText;
 
+
+
+
+
+
+
+
+
+
+
+
+
+
     Win_Draw(x, y, 306, 114, 0xBDB59F6C, 0xA0202020, 6);
     Font_SetSpacing(18, 18);
     Font_SetPos(x + 8, y + 4);
@@ -1782,6 +2016,11 @@ void WeaponForge_DrawUpgradeDetail(WeaponForgeWork *forge, s32 x, s16 y)
         if (forge->upgradeKind == EQUIP_BLADE) {
             text = Text_FillDollar(gForgeTexts[FORGE_TEXT_MATERIALS_FEE_ASK], forge->upgradeCost[forge->cursor]);
         } else {
+
+
+
+
+
             switch (forge->mod[forge->cursor]) {
             case GUN_MOD_REMOVE_SILENCER:
                 text = Text_FillDollar(gForgeTexts[FORGE_TEXT_MOD_FEE_DROPS_SILENCER], forge->modCost[forge->cursor]);
@@ -1889,9 +2128,29 @@ void WeaponForge_DrawGunMods(WeaponForgeWork *forge, s32 idx, s16 x, s16 y)
             } else {
                 Font_SetColor(0x807F7F7F);
             }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
             lineY += 20;
             Font_SetPos(x + 14, lineY);
             Text_PrintfColored(gForgeTexts[forge->mod[i]]);
+
             Font_SetPos(x + 200, lineY);
             Text_PrintfColored(gForgePriceFmt, forge->modCost[i]);
             if (forge->cursor == i && forge->subStep == FORGE_UPGRADE_LIST) {
@@ -2064,7 +2323,11 @@ void WeaponForge_DrawMakeListFull(WeaponForgeWork *forge, s16 x, s16 y)
             }
             Font_SetPos(textX, rowY);
             if (Forge_IsRandomWeapon(item.id) != 0) {
+
+
+
                 Text_PrintfColored("%-20s %6d%s", gGameMenuLabels[MENU_LABEL_UNKNOWN_NAME], WEAPON_RANDOM_PRICE, gLobbyWords[LOBBY_WORD_ZENNY]);
+
             } else {
                 Text_PrintfColored("%-20s %6d%s", Equip_GetName(recipe->type, recipe->id), Equip_HalfPrice(recipe->type, recipe->id), gLobbyWords[LOBBY_WORD_ZENNY]);
             }
@@ -2135,7 +2398,11 @@ void WeaponForge_DrawMakeList(WeaponForgeWork *forge, s16 x, s16 y)
             if (Forge_IsRandomWeapon(item.id) != 0) {
                 Text_PrintfColored("%-20s", gGameMenuLabels[MENU_LABEL_UNKNOWN_NAME]);
                 Font_SetPos((s16)textX + 178, rowY);
+
+
+
                 Text_PrintfColored("%6d%s", WEAPON_RANDOM_PRICE, gLobbyWords[LOBBY_WORD_ZENNY]);
+
             } else {
                 Text_PrintfColored("%-20s", Equip_GetName(recipe->type, recipe->id));
                 Font_SetPos((s16)textX + 178, rowY);
@@ -2243,7 +2510,11 @@ void WeaponForge_DrawMake(WeaponForgeWork *forge)
     case FORGE_MAKE_ASK:
         EquipCompare_Draw(gSave.equip, &item, 310, 54, forge->detailPage | 0x50);
         if (Forge_IsRandomWeapon(item.id)) {
+
+
+
             prompt = Text_FillDollar((char *) gForgeTexts[FORGE_TEXT_MATERIALS_ASK], WEAPON_RANDOM_PRICE);
+
         } else {
             prompt = Text_FillDollar((char *) gForgeTexts[FORGE_TEXT_MATERIALS_ASK], Equip_HalfPrice(item.type, item.id));
         }

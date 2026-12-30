@@ -9,6 +9,8 @@
  * and gEmStartsBattle, the kinds' battle flags Em_InitKindParams reads.
  */
 #include "em.h"
+#include "content_map.h"
+#include "content_empak.h"
 #include "em_bulldrome.h"
 #include "area.h"
 
@@ -80,7 +82,7 @@ void Effect06_SpawnAt(void *obj, s16 type, u8 bone, f32 *pos, f32 scale);
  */
 void Em_InitRage(Em *em)
 {
-    EmRageRow *p = gEmRageTbl[em->type];
+    EmRageRow *p = EM_KIND_ROW(gEmRageTbl, em->type);
 
     if (p != NULL) {
         em->rageThreshold = p->threshold;
@@ -101,11 +103,11 @@ void Em_InitRage(Em *em)
  */
 void Em_InitStatusThresholds(Em *em)
 {
-    EmStatusParam *status1Param = gEmStatus1Params[em->type];
-    EmPoisonParam *poisonParam = gEmStatusParams[em->type];
-    EmStatusParam *status4Param = gEmStatus4Params[em->type];
-    EmStatusParam *status2Param = gEmStatus2Params[em->type];
-    EmStatusParam *status5Param = gEmStatus5Params[em->type];
+    EmStatusParam *status1Param = EM_KIND_ROW(gEmStatus1Params, em->type);
+    EmPoisonParam *poisonParam = EM_KIND_ROW(gEmStatusParams, em->type);
+    EmStatusParam *status4Param = EM_KIND_ROW(gEmStatus4Params, em->type);
+    EmStatusParam *status2Param = EM_KIND_ROW(gEmStatus2Params, em->type);
+    EmStatusParam *status5Param = EM_KIND_ROW(gEmStatus5Params, em->type);
 
     em->status1Threshold = status1Param->threshold;
     em->status2Threshold = status2Param->threshold;
@@ -190,7 +192,7 @@ void Em_BeginStatus1(Em *em)
  */
 void Em_EndStatus2(Em *em)
 {
-    EmStatusParam *param = gEmStatus2Params[em->type];
+    EmStatusParam *param = EM_KIND_ROW(gEmStatus2Params, em->type);
 
     em->hitReactMode = EM_HIT_REACT_FLINCH;
     em->statusFlags &= ~3;
@@ -209,7 +211,7 @@ void Em_EndStatus2(Em *em)
  */
 void Em_EndStatus1(Em *em)
 {
-    EmStatusParam *param = gEmStatus1Params[em->type];
+    EmStatusParam *param = EM_KIND_ROW(gEmStatus1Params, em->type);
 
     em->hitReactMode = EM_HIT_REACT_FLINCH;
     em->statusFlags &= ~3;
@@ -242,7 +244,7 @@ void Em_BeginStatus4(Em *em)
  */
 void Em_EndStatus4(Em *em)
 {
-    EmStatusParam *param = gEmStatus4Params[em->type];
+    EmStatusParam *param = EM_KIND_ROW(gEmStatus4Params, em->type);
 
     em->status4Buildup = 0;
     em->status4Decay = 0;
@@ -304,7 +306,7 @@ void Em_BeginStatus5(Em *em)
  */
 void Em_EndStatus5(Em *em)
 {
-    EmStatusParam *param = gEmStatus5Params[em->type];
+    EmStatusParam *param = EM_KIND_ROW(gEmStatus5Params, em->type);
 
     em->status5Buildup = 0;
     em->status5Decay = 0;
@@ -371,7 +373,7 @@ f32 *Em_AreaEntryValue(Em *em, EmIdEntry *entry)
 /* Sets collMask from the kind's entry in gEmCollMasks. */
 void Em_InitCollMask(Em *em)
 {
-    em->collMask = gEmCollMasks[em->type];
+    em->collMask = EM_KIND_ROW(gEmCollMasks, em->type);
 }
 
 /*
@@ -441,9 +443,9 @@ void Em_ApplyActionStatus(Em *em, EmObj *action)
  */
 void Em_InitKindParams(Em *em)
 {
-    em->large = gEmIsLarge[em->type];
-    em->showOnMap = gEmShowsOnMap[em->type];
-    em->startsBattle = gEmStartsBattle[em->type];
+    em->large = EM_IS_LARGE(em->type);
+    em->showOnMap = EM_ON_MAP(em->type);
+    em->startsBattle = EM_BATTLE(em->type);
 }
 
 /* Clears lowHpNeed. */
@@ -464,8 +466,8 @@ void Em_CheckKindRequest(Em *em)
     s32 found = 0;
     s16 *ids;
 
-    if (em->requested == 1 && em->requestId == gEmKindInfo[em->type].lowHpRequest) {
-        ids = gEmRequestIds[em->type];
+    if (em->requested == 1 && em->requestId == EM_KIND_ROW(gEmKindInfo, em->type).lowHpRequest) {
+        ids = EM_KIND_ROW(gEmRequestIds, em->type);
         if (ids != NULL) {
             if (em->combat == 1) {
                 while (*ids != -1) {
@@ -572,7 +574,7 @@ void Em_SpawnLyingPuffs(Em *em, s32 bone, f32 *pos, f32 scale)
 void Em_SpawnStatus4Effect(Em *em, s32 bone)
 {
     if ((gScene.frame & 0x1F) == 0) {
-        Effect06_SpawnAtBone(em, 5, 0, bone, em->scaleX * gEffect06Scales[em->type]);
+        Effect06_SpawnAtBone(em, 5, 0, bone, em->scaleX * EM_KIND_ROW(gEffect06Scales, em->type));
     }
 }
 
@@ -585,10 +587,15 @@ void Em_SpawnStatus4Effect(Em *em, s32 bone)
  */
 s16 *Em_NextAreas(Em *em)
 {
-    EmNextAreaSet **sets = gEmIdSets[em->type];
+    EmNextAreaSet **sets = EM_KIND_ROW(gEmIdSets, em->type);
     EmNextAreaSet *set;
     EmNextAreaEntry *entry;
     s16 i;
+
+
+
+
+
 
     if (sets == NULL) {
         return 0;
@@ -615,10 +622,15 @@ s16 *Em_NextAreas(Em *em)
  */
 s16 *Em_NextAreasFrom(Em *em, u16 area)
 {
-    EmNextAreaSet **sets = gEmIdSets[em->type];
+    EmNextAreaSet **sets = EM_KIND_ROW(gEmIdSets, em->type);
     EmNextAreaSet *set;
     EmNextAreaEntry *entry;
     s16 i;
+
+
+
+
+
 
     if (sets == NULL) {
         return 0;

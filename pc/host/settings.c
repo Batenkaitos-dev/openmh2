@@ -22,7 +22,8 @@
  *   key.NAME, pad.NAME    the bindings (input.c, input_bind)
  *   vsync = auto|on|off   as --vsync (auto: on in fullscreen only)
  *   ssaa = N, hires = on  the enhancements (off by default; as --ssaa N and
- *                         --hires), drawn by the renderer only;
+ *                         --hires), drawn by the renderer only; hires is off, on (or 2: twice the
+ *                         width and height) or 4 (four times, with 16 samples: --set hires=4);
  *   scaling = smooth|sharp|whole   how the finished picture is scaled to the window (as --scaling; smooth, the GPU's bilinear
  *                         filter, by default), sharpness = low|medium|high the sharp mode's strength (as --sharpness; medium);
  *   texture_dump = on     the textures the game draws are written, once each, as PNGs to the textures folder's dump
@@ -38,7 +39,10 @@
  *   widescreen = on       the 16:9 view (as --widescreen). Unlike the two above it changes the
  *                         game's state: it is the core's --widescreen; the host shows the picture at 16:9,
  *                         the movies at 4:3. Off by default.
- *   offline_hub = on      the village's gate leads to the online town (the game's own, with its two quest counters), played with no
+ *   widescreen_hud = centered|corners   where the HUD stands in widescreen (as --widescreen-hud): centered, as the
+ *                         game draws it, or corners (the clock, the gauges, the map and the item box move to the screen's
+ *                         corners; the core's --hud-corners, given only with widescreen on). The picture only. centered by default.
+ *   offline_hub = on     the village's gate leads to the online town (the game's own, with its two quest counters), played with no
  *                         network (as --offline-hub). It changes the game's state: it is the core's --offline-hub, and a saved session
  *                         or save state made with it is good only with it. Off by default: the game is Dos as it was.
  *   launcher = off        the launcher's window is not shown at the start (Shift held at the start, or --launcher, shows it)
@@ -81,7 +85,8 @@ static struct {
     int menu_stick;
     int ssaa, hires, widescreen, fast_loading, offline_hub, camera_smooth;
     char scaling[12], sharpness[12];
-    int fps;   /* the frame rate: 30, or 60, 120 and 144 with the in-between pictures */
+    char widescreen_hud[12];
+    int fps;  /* the frame rate: 30, or 60, 120 and 144 with the in-between pictures */
     int texture_dump, texture_packs, texture_cache_mb, texture_preload;
     int usb_keyboard;
     char textures[1024];
@@ -92,7 +97,7 @@ static struct {
     char gamepad[64];
     char camera_stick[8], camera_stick_button[12], camera_stick_which[8], camera_stick_invert[8], camera_stick_speed[8];
     int launcher;   /* launcher = off: the launcher's window is not shown at the start (launcher.c) */
-} st = {.fullscreen = -1, .mute = -1, .vsync = -2, .frontier_controls = -2, .launcher = 1};
+} st = {.fullscreen = -1, .mute = -1, .vsync = -2, .frontier_controls = -2, .launcher = 1, .widescreen_hud = "centered"};
 
 static char g_loaded[1200];   /* the settings file read last (the launcher saves into it) */
 
@@ -151,8 +156,9 @@ static const Setting g_rows[] = {
     {.key = "ssaa", .opt = "--ssaa", .arg = "1|2|4|8|16", .type = SET_CHOICE, .how = AP_SSAA, .page = PAGE_PICTURE,
      .effect = FX_RENDERER, .ckind = C_NUM, CFG(ssaa), .dflt = "1", .choices = "1|2|4|8|16", .rule = T_SSAA_RULE,
      .label = T_SSAA, .help = T_SSAA_H, .shown = T_SSAA_SHOWN, INTST(ssaa)},
-    {.key = "hires", .opt = "--hires", .type = SET_FLAG, .how = AP_ON, .page = PAGE_PICTURE, .effect = FX_RENDERER,
-     .ckind = C_FLAG, .onval = 1, CFG(hires), .dflt = "off", .label = T_HIRES, .help = T_HIRES_H, INTST(hires)},
+    {.key = "hires", .opt = "--hires", .type = SET_HIRES, .how = AP_HIRES, .page = PAGE_PICTURE, .effect = FX_RENDERER,
+     .ckind = C_HIRES, .onval = 1, CFG(hires), .dflt = "off", .choices = "off|on|4", .rule = T_HIRES_RULE, .label = T_HIRES,
+     .help = T_HIRES_H, .shown = T_HIRES_SHOWN, INTST(hires)},
     {.key = "fps", .opt = "--fps", .arg = "30|60|120|144", .type = SET_CHOICE, .how = AP_FPS, .page = PAGE_PICTURE,
      .effect = FX_RENDERER, .ckind = C_NUM, CFG(fps), .dflt = FPS_DEFAULT, .choices = "30|60|120|144", .rule = T_FPS_RULE,
      .label = T_FPS, .help = T_FPS_H, INTST(fps)},
@@ -194,6 +200,11 @@ static const Setting g_rows[] = {
     {.key = "widescreen", .opt = "--widescreen", .type = SET_FLAG, .how = AP_ON, .page = PAGE_GAME, .effect = FX_COMPUTED,
      .restart = 1, .ckind = C_FLAG, .onval = 2, CFG(widescreen), .dflt = "off", .label = T_WIDESCREEN,
      .help = T_WIDESCREEN_H, INTST(widescreen)},
+    /* where the HUD stands in widescreen: the host hands the core --hud-corners for corners (launcher_widescreen). No HostConfig
+     * field: the command line's value is kept in g_hud_cli and shown through st */
+    {.key = "widescreen_hud", .opt = "--widescreen-hud", .arg = "centered|corners", .type = SET_TEXT, .how = AP_NONE,
+     .page = PAGE_GAME, .effect = FX_RENDERER, .restart = 1, .dflt = "centered", .choices = "centered|corners",
+     .label = T_WIDESCREEN_HUD, .help = T_WIDESCREEN_HUD_H, .shown = T_WIDESCREEN_HUD_SHOWN, TXTST(widescreen_hud)},
     /* the offline hub (Offline Dundorma): the Game page lists it in launcher.c */
     {.key = "offline_hub", .opt = "--offline-hub", .type = SET_FLAG, .how = AP_ON, .page = PAGE_GAME, .effect = FX_COMPUTED,
      .restart = 1, .ckind = C_FLAG, .onval = 1, CFG(offline_hub), .dflt = "off", .label = T_OFFLINE_HUB, .help = T_OFFLINE_HUB_H,
@@ -385,6 +396,16 @@ static void apply(const char *key, const char *v, int line)
         case SET_TRI:
             *(int *)s->st = flag(v) ? 1 : -1;
             break;
+        case SET_HIRES:   /* off, on or 2 (twice), 4 (four times); anything else is refused with the rule's line */
+            if (!strcmp(v, "4"))
+                *(int *)s->st = 4;
+            else if (!strcmp(v, "2") || flag(v))
+                *(int *)s->st = 1;
+            else if (!strcmp(v, "0") || !SDL_strcasecmp(v, "off") || !SDL_strcasecmp(v, "no") || !SDL_strcasecmp(v, "false"))
+                *(int *)s->st = 0;
+            else
+                note("%s: %s is %s: ignored", at(line), s->key, TX(s->rule));
+            break;
         case SET_VSYNC:
             *(int *)s->st = !SDL_strcasecmp(v, "auto") ? -1 : flag(v);
             break;
@@ -450,6 +471,19 @@ static void apply(const char *key, const char *v, int line)
 /* ------------------------------------------------------------ the command line's setting options */
 
 static unsigned char g_given[sizeof(g_rows) / sizeof(g_rows[0])];
+static char g_hud_cli[12];   /* the command line's --widescreen-hud (the file's value goes under it: settings_apply) */
+
+/* V is one word of a "a|b|c" list (the case of a letter does not matter). */
+static int in_words(const char *list, const char *v)
+{
+    while (*list) {
+        size_t n = strcspn(list, "|");
+        if (n == strlen(v) && !SDL_strncasecmp(list, v, n))
+            return 1;
+        list += n + (list[n] == '|');
+    }
+    return 0;
+}
 
 static void *cfg_at(size_t off)
 {
@@ -471,6 +505,13 @@ int settings_cli(int argc, char **argv, int *i)
         if (*i + 1 >= argc)
             return -1;
         const char *v = argv[++*i];
+        if (!s->cfg && s->type == SET_TEXT && s->choices) {   /* a choice with no field of the configuration: widescreen_hud */
+            if (!in_words(s->choices, v) || strlen(v) >= sizeof(g_hud_cli))
+                return -1;
+            snprintf(g_hud_cli, sizeof(g_hud_cli), "%s", v);
+            g_given[k] = 1;
+            return 1;
+        }
         switch (s->ckind) {
         case C_STR:
             *(const char **)cfg_at(s->cfg) = v;
@@ -505,6 +546,13 @@ void settings_usage_words(FILE *f)
     }
 }
 
+/* What --help says of S: its name, and its help text when it has one ("Mute.", "V-Sync. Prevents screen tearing. ..."). */
+static void help_line(FILE *f, const char *left, const Setting *s)
+{
+    const char *name = TX(s->label), *text = TX(s->help);
+    fprintf(f, "  %-26s %s%s%s", left, name, *name && *text ? ". " : "", text);
+}
+
 void settings_help(FILE *f)
 {
     for (int k = 0; k < NROWS; k++) {
@@ -513,16 +561,18 @@ void settings_help(FILE *f)
             continue;
         char left[80];
         snprintf(left, sizeof(left), "%s%s%s", s->opt, s->arg ? " " : "", s->arg ? s->arg : "");
-        const char *text = TX(s->help ? s->help : s->label);
-        fprintf(f, "  %-26s %s%s%s%s\n", left, text, s->key ? " (mh2.ini: " : "", s->key ? s->key : "", s->key ? ")" : "");
+        help_line(f, left, s);
+        fprintf(f, "%s%s%s\n", s->key ? " (mh2.ini: " : "", s->key ? s->key : "", s->key ? ")" : "");
     }
     fprintf(f, "\nSettings of mh2.ini that have no option:\n");
     for (int k = 0; k < NROWS; k++) {
         const Setting *s = &g_rows[k];
         if (s->opt || s->hidden || s->type == SET_OLD || !s->help)
             continue;
-        fprintf(f, "  %-26s %s\n", s->prefix ? "key.NAME, pad.NAME" : s->key, TX(s->help));
+        help_line(f, s->prefix ? "key.NAME, pad.NAME" : s->key, s);
+        fputc('\n', f);
     }
+    fprintf(f, "\n%s\n", TX(T_KEYS_NOTE));   /* (the keys' rows do not say it one by one) */
 }
 
 /* One `key = value` line (comments and blanks gone); LINE 0: --set's. */
@@ -638,10 +688,12 @@ void settings_load(const char *explicit_path)
     apply_sets();
 }
 
-/* ssaa and hires, as the settings leave them: hires implies ssaa 4 at least; 1 is off. */
+/* ssaa and hires, as the settings leave them: hires implies ssaa 4 at least (4x: 16); 1 is off. */
 void settings_normalize(void)
 {
-    if (g_cfg.hires && g_cfg.ssaa < 4)
+    if (g_cfg.hires == 4)
+        g_cfg.ssaa = 16;
+    else if (g_cfg.hires && g_cfg.ssaa < 4)
         g_cfg.ssaa = 4;
     if (g_cfg.ssaa == 1)
         g_cfg.ssaa = 0;
@@ -652,6 +704,8 @@ void settings_apply(int cli_fullscreen, int cli_mute)
 {
     (void)cli_fullscreen;   /* an option of the command line has set its field already: the file only adds (AP_ON) */
     (void)cli_mute;
+    if (g_hud_cli[0])
+        snprintf(st.widescreen_hud, sizeof(st.widescreen_hud), "%s", g_hud_cli);
     for (int k = 0; k < NROWS; k++) {
         const Setting *s = &g_rows[k];
         size_t at = s->merge ? s->merge : s->cfg;
@@ -686,6 +740,10 @@ void settings_apply(int cli_fullscreen, int cli_mute)
             if (!g_cfg.ssaa)
                 g_cfg.ssaa = st.ssaa;
             break;
+        case AP_HIRES:   /* hires: the file's (0, 1 or 4), unless --hires gave 2x */
+            if (!g_cfg.hires)
+                g_cfg.hires = st.hires;
+            break;
         case AP_FPS:   /* fps: the file's, unless the command line gave one (--fps or --fps60) */
             if (!g_cfg.fps)
                 g_cfg.fps = st.fps;
@@ -711,7 +769,7 @@ static int owned(int i)
 {
     const Setting *s = &g_rows[i];
     return s->page != PAGE_NONE && s->page != PAGE_DEV &&
-           (s->type == SET_FLAG || s->type == SET_VSYNC || s->type == SET_CHOICE || s->type == SET_TEXT ||
+           (s->type == SET_FLAG || s->type == SET_VSYNC || s->type == SET_CHOICE || s->type == SET_TEXT || s->type == SET_HIRES ||
             s->type == SET_RANGE || s->type == SET_TRI);
 }
 
@@ -733,6 +791,11 @@ const char *settings_text(int i)
         case C_VSYNC: {
             int v = *(int *)cfg_at(s->cfg);
             snprintf(b, SBUF, "%s", v == 1 ? "on" : v == 0 ? "off" : "auto");
+            break;
+        }
+        case C_HIRES: {
+            int v = *(int *)cfg_at(s->cfg);
+            snprintf(b, SBUF, "%s", v == 4 ? "4" : v ? "on" : "off");   /* (2x is written as on, as the files before it) */
             break;
         }
         case C_NUM: {
@@ -886,6 +949,9 @@ void settings_put(int i, const char *text)
         case C_VSYNC:
             *(int *)cfg_at(s->cfg) = !SDL_strcasecmp(text, "auto") ? -1 : flag(text);
             break;
+        case C_HIRES:
+            *(int *)cfg_at(s->cfg) = !strcmp(text, "4") ? 4 : (!strcmp(text, "2") || flag(text)) ? 1 : 0;
+            break;
         case C_NUM:
             *(int *)cfg_at(s->cfg) = atoi(text);
             break;
@@ -946,6 +1012,8 @@ int settings_step(int i, int dir)
     return strcmp(before, g_cur[i]) != 0;
 }
 
+/* A gamepad that no file or option gave reads as an empty text here, which is not "first": no caller asks that row (the launcher's device row
+ * tests itself, empty or first being its default, and the save asks only rows that changed). */
 int settings_is_default(int i)
 {
     const Setting *s = &g_rows[i];
@@ -1253,14 +1321,19 @@ int settings_save(char *err, size_t cap)
 const char *settings_enhancements(void)
 {
     static char b[160];
+    if (g_cfg.ssaa_asked && g_cfg.ssaa >= 2) {   /* gs.c: 4x was asked, the card could not make 16 samples: 2x with 4 samples */
+        snprintf(b, sizeof(b), "ssaa %d, hires on (4x asked: the graphics card could not make %d samples; 2x with %d samples)", g_cfg.ssaa,
+                 g_cfg.ssaa_asked, g_cfg.ssaa);
+        return b;
+    }
     if (g_cfg.ssaa_asked) {   /* gs.c: the renderer could not make the samples and runs at one */
         snprintf(b, sizeof(b), "off (ssaa %d%s asked: the graphics card could not make the samples; one sample)", g_cfg.ssaa_asked,
-                 g_cfg.hires_asked ? ", hires" : "");
+                 g_cfg.hires_asked == 4 ? ", hires 4x" : g_cfg.hires_asked ? ", hires" : "");
         return b;
     }
     if (g_cfg.ssaa < 2 && !g_cfg.hires)
         return "off";
-    snprintf(b, sizeof(b), "ssaa %d, hires %s", g_cfg.ssaa < 2 ? 1 : g_cfg.ssaa, g_cfg.hires ? "on" : "off");
+    snprintf(b, sizeof(b), "ssaa %d, hires %s", g_cfg.ssaa < 2 ? 1 : g_cfg.ssaa, g_cfg.hires == 4 ? "4x" : g_cfg.hires ? "on" : "off");
     return b;
 }
 
@@ -1410,6 +1483,18 @@ void launcher_widescreen(void)
         return;
     if (g_cfg.widescreen == 2 && !has_arg("--widescreen"))
         launcher_core_flag("--widescreen");
+    /* The HUD at the screen's corners (widescreen_hud = corners): the core moves it, in the picture only, and only with the
+     * widescreen on. With centered, or with the widescreen off, the core is given nothing. */
+    if (g_cfg.widescreen == 2) {
+        int hud = settings_find("widescreen_hud");
+        const char *w = hud >= 0 ? settings_text(hud) : "";
+        if (!SDL_strcasecmp(w, "corners")) {
+            if (!has_arg("--hud-corners"))
+                launcher_core_flag("--hud-corners");
+            host_log("widescreen_hud: corners (the HUD's groups at the screen's edges)");
+        } else if (*w && SDL_strcasecmp(w, "centered"))
+            host_log("widescreen_hud: \"%s\" is not centered or corners: centered", w);
+    }
     host_log("widescreen: on (the camera and the 2D picture are 16:9; movies are shown at 4:3)");
 }
 
@@ -1523,6 +1608,8 @@ void settings_test_reset(void)
     st.vsync = -2;
     st.frontier_controls = -2;
     st.launcher = 1;
+    snprintf(st.widescreen_hud, sizeof(st.widescreen_hud), "centered");
+    g_hud_cli[0] = 0;
     memset(g_given, 0, sizeof(g_given));
     memset(g_base, 0, sizeof(g_base));
     memset(g_cur, 0, sizeof(g_cur));

@@ -17,6 +17,8 @@
 #include "rand.h"
 #include "text.h"
 #include "vec_math.h"
+#include "content_area.h"
+#include "content_map.h"
 
 void Draw_SetBlendFlags(u16 flags);
 extern u8 gAreaKindColors[];
@@ -322,7 +324,7 @@ void Effect_GetColor(s32 area, u8 *red, u8 *green, u8 *blue, u8 *alpha)
 {
     s32 ofs;
 
-    ofs = gAreaKinds[area & 0xFFFF] * 4;
+    ofs = AREA_AT(AT_KIND, gAreaKinds, area & 0xFFFF) * 4;
     *red = *(gAreaKindColors + ofs);
     *green = *(D_0041CF01 + ofs);
     *blue = *(D_0041CF02 + ofs);

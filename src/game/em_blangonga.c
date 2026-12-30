@@ -25,6 +25,8 @@
  * MotionSoundsCongalala and MotionSoundsRajang its sounds.
  */
 #include "common.h"
+#include "content_area.h"
+#include "content_map.h"
 #include "scene.h"
 #include "quest.h"
 #include "em.h"
@@ -48,6 +50,9 @@
 #include "vibration.h"
 #include "vec_math.h"
 #include "em_script.h"
+
+
+
 /* prototypes of callees */
 
 /* prototypes */
@@ -3307,7 +3312,7 @@ void EmBlangonga_EnterNewArea(Em *em)
     em->area = em->nextArea;
     pts = ((EmAreaPoints *)Em_FindAreaEntry(em, (struct EmIdEntry *)EmBlangonga_AreaEntries, em->area))->pts;
     if (pts == NULL) {
-        Vec_Copy(&em->posX, &gStartPos[em->area * 3]);
+        Vec_Copy(&em->posX, &AREA_AT3(AT_STARTPOS, gStartPos, em->area, 0));
         em->rotY = 0;
     } else {
         switch (Area_DayId(em->area)) {
@@ -6636,6 +6641,27 @@ void EmBlangonga_HeldStatusEnd(Em *em)
     }
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * BLANG_REACT_HOLD2: held by the second hold (Em_SetHold2 every frame, root
  * motion off) until the kind timer runs out, then
@@ -6803,6 +6829,11 @@ void EmBlangonga_RunReactState(Em *em, EmWork *work)
     case BLANG_REACT_STUN_DOWNED_END:
         EmBlangonga_TrappedStruggle(em);
         break;
+
+
+
+
+
     case BLANG_REACT_HOLD2:
         EmBlangonga_Hold2(em);
         break;
@@ -7114,7 +7145,7 @@ void EmBlangonga_Reappear(Em *em, s32 unused)
                 EmBlangonga_ChangeState(em, EM_GROUP_IDLE, BLANG_IDLE, EM_SYNC_LOCAL);
                 break;
             }
-            em->posY = gAreaGroundY[em->area];
+            em->posY = AREA_AT(AT_GROUNDY, gAreaGroundY, em->area);
             em->stance = EM_STANCE_AIR;
             EmBlangonga_ChangeState(em, EM_GROUP_FLY, BLANG_LEAP_DROP_IN, EM_SYNC_LOCAL);
             break;
@@ -8230,6 +8261,11 @@ void EmBlangonga_Update(Em *em)
         Em_ResetKindTimer(em);
         EmBlangonga_ChangeState(em, EM_GROUP_REACT, BLANG_REACT_HOLD2, EM_SYNC_OWNER);
         break;
+
+
+
+
+
     case EM_DMG_STATUS5:
         if ((em->stateGroup != EM_GROUP_REACT || em->state != BLANG_REACT_FALL) && (em->stateGroup != EM_GROUP_REACT || em->state != BLANG_REACT_STUN_DOWNED)) {
             if ((s8) em->holdTimer != 0) {

@@ -332,4 +332,8 @@ void EmKutku_MoveByVelYCurve(Em *em, s32 kind);
 void EmKutku_StartCurves(Em *em, u8 kind);
 u8 EmKutku_UpdateCurves(Em *em);
 
+
+
+
+
 #endif

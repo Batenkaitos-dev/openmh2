@@ -20,6 +20,7 @@
  * shapes and sounds use the same bones) but their own sound bank.
  */
 #include "common.h"
+#include "content_area.h"
 #include "scene.h"
 #include "quest.h"
 #include "em.h"
@@ -3618,7 +3619,7 @@ void EmKushala_RiseToHeight(Em *em, EmWork *work, s32 variant)
         }
         switch (variant) {
         case 0:
-            if (!(em->posY < gAreaGroundY[em->area])) {
+            if (!(em->posY < AREA_AT(AT_GROUNDY, gAreaGroundY, em->area))) {
                 reached = 1;
             }
             break;

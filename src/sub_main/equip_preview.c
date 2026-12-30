@@ -14,6 +14,7 @@
  */
 #include "common.h"
 #include "em.h"
+#include "content_empak.h"
 #include "player.h"
 #include "camera.h"
 #include "objhead.h"
@@ -584,7 +585,7 @@ void Em_DrawParts(DrawSlot *drawSlot)
     Mtx_Concat3x3(world, scaleMtx);
     Mtx_Copy(&em->worldMtx[0][0], world);
     Gfx_SetTexFilter(GFX_TEX_BILINEAR);
-    nextSkip = *(skipList = gEmNoAlphaTestLists[em->type]);
+    nextSkip = *(skipList = EM_KIND_ROW(gEmNoAlphaTestLists, em->type));
     if (em->type == EM_KIND_KELBI || em->type == EM_KIND_ANTEKA) {
         setCount = 1;
         sets = emModel->matSets + em->gender;

@@ -18,6 +18,7 @@
  * drills is all cleared; the townspeople's talk uses them too.
  */
 #include "common.h"
+#include "content_map.h"
 #include "village_cond.h"
 #include "chat_log.h"
 #include "window.h"
@@ -1700,7 +1701,7 @@ void DojoMenu_DrawDrillDetails(s16 x, s16 y, QuestInfo *quest)
     Text_PrintfColored(gDojoTextFmt, Quest_GetText(id, QUEST_TEXT_CLIENT));
     Font_SetPos(x + 126, y += 24);
     /* the map is read as a halfword, as the game's code loads it */
-    Text_PrintfColored(gStageNames[Map_Group(*(u16 *)&quest->map)]);
+    Text_PrintfColored(MAP_AT(MT_NAME, gStageNames, Map_Group(*(u16 *)&quest->map)));
     Font_SetPos(x + 126, y += 24);
     if (Save_IsQuestCleared(id) == 0 || Dojo_GetBestScore(id) == 0) {
         sprintf(wide, gDojoTextFmt, gQuestSheetTexts[QUEST_SHEET_TEXT_NO_VALUE]);
@@ -1823,13 +1824,13 @@ void DojoMenu_DrawQuestPage(s16 x, s16 y)
         if (dojo->list[i] == 0) {
             break;
         }
-        tabs[i] = Map_Group(Quest_GetDiscInfo(dojo->list[i])->map);
+        tabs[i] = Map_Group(MAP_LIKE(Quest_GetDiscInfo(dojo->list[i])->map));   /* a pack map's tab takes its like map's colour */
         if (i == dojo->questCursor) {
             tabs[i] = -tabs[i];
         }
     }
     /* the map is read as a halfword, as the game's code loads it */
-    Menu_DrawQuestSheet(x, y, 340, 360, tabs, dojo->questCursor, gMapGroupMapIds[Map_Group(*(u16 *)&quest->map)][0], -1);
+    Menu_DrawQuestSheet(x, y, 340, 360, tabs, dojo->questCursor, MAP_AT(MT_FRAME, gMapGroupMapIds, Map_Group(*(u16 *)&quest->map))[0], -1);
     Font_SetColor(QUEST_SHEET_INK);
     if (dojo->questPicked == 0) {
         Menu_DrawPageNum(540, y + 14, dojo->page, QUEST_SHEET_PAGES, 1);

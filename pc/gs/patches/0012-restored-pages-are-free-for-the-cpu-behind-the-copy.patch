@@ -1,0 +1,49 @@
+Pages put back after speculative drawing are free for the CPU only behind the copy
+
+end_speculation() and rewind_speculation() (patch 0005) copy the pages that speculative drawing wrote back on the GPU. They
+marked the pages in the page tracker and flushed first, and submitted the copy after that flush, so the timeline value the
+tracker held for the pages was signalled before the copy had run.
+
+Where the CPU and the GPU share local memory (the library's log: "UMA-style device detected"), that value is all that keeps
+the CPU away: a HOST -> LOCAL transfer of a single page whose value is reached is written straight into local memory, and a
+small texture is read straight from it. In the time between the value and the end of the copy, such a transfer was
+overwritten by the page's old content. What was drawn with it lost its texture: whole draws were missing from a picture or
+wrong in it, and a texture that is uploaded only once stayed wrong until it was uploaded again.
+
+With local memory of the GPU's own, the CPU writes into a copy of its own and the transfer queue orders the two (patch
+0005), so nothing was lost there; but the CPU's copy of these pages was read back before they were restored.
+
+The copy is now submitted first, then the pages are marked and flushed: the value they get is signalled behind the copy, and
+what is read back is what was restored. The number of submissions is the same.
+
+The control: the test knob of patch 0005 (a stall before the restore) on a device that shares its memory. Without this patch
+nearly every picture is wrong, with it none.
+
+This patch changes lines of patch 0005, so the patches come off in reverse order.
+
+paraLLEl-GS is LGPL-3.0-or-later; this patch is published with the port under the same license.
+
+diff --git a/gs/gs_interface.cpp b/gs/gs_interface.cpp
+index 6cbb1bb..b534a70 100644
+--- a/gs/gs_interface.cpp
++++ b/gs/gs_interface.cpp
+@@ -423,6 +423,11 @@ void GSInterface::rewind_speculation()
+ 	tracker.end_write_log();
+ 	const std::vector<uint32_t> bits = tracker.get_write_log();
+ 
++	// The copy back goes to the queue first and the pages are marked after it: the timeline value the tracker then gives
++	// them is signalled behind the copy. Where the CPU and the GPU share local memory (UMA) that value is all that keeps
++	// an upload or a texture made on the CPU from touching a page the copy has not written yet.
++	renderer.restore_vram_pages(bits);
++
+ 	// What was cached from the pages written is not what they will hold.
+ 	PageRect rect = {};
+ 	rect.page_height = 1;
+@@ -443,7 +448,6 @@ void GSInterface::rewind_speculation()
+ 		}
+ 	}
+ 	flush();
+-	renderer.restore_vram_pages(bits);
+ 
+ 	// The CLUT cache: the instance of the start, copied to a fresh one (the instances only move forward).
+ 	if (render_pass.clut_instance != speculation_clut_instance)

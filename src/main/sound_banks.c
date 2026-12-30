@@ -45,7 +45,13 @@ enum SndLoadStep {
 
 
 
+
+
+
+
 #define SNDLOAD_LIST_N          SNDLOAD_LIST_MAX
+#define SNDLOAD_EM_BANK(k)      gEmSeBankFiles[k]
+#define SNDLOAD_EM_FILE_ID(b)   SND_BANK_FILE((b) + SND_BANK_EM)
 #define SNDLOAD_EM_KIND(list, i) ((list)[i])
 #define SNDLOAD_KIND(i)         gSndLoad.kinds[i]
 
@@ -122,7 +128,7 @@ s32 SndLoad_EmBanks(u8 *buf, u8 *emKinds)
             }
             break;
         }
-        bankKind = gEmSeBankFiles[emKind];
+        bankKind = SNDLOAD_EM_BANK(emKind);
         if (bankKind == 0) {
             if (++gSndLoad.index >= gSndLoad.count) {
                 done = 1;
@@ -162,7 +168,7 @@ s32 SndLoad_EmBanks(u8 *buf, u8 *emKinds)
             break;
         }
         SNDLOAD_KIND(gSndLoad.index) = bankKind;
-        Sound_QueueBank(SND_BANK_FILE(bankKind + SND_BANK_EM), buf + SNDLOAD_EM_FILE);
+        Sound_QueueBank(SNDLOAD_EM_FILE_ID(bankKind), buf + SNDLOAD_EM_FILE);
         gSndLoad.state++;
         break;
     case SNDLOAD_WAIT_NEXT:

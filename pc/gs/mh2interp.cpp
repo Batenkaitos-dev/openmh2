@@ -136,7 +136,7 @@ void Capture::anchor(uint32_t id, const float *point, const float *cam)
     cur_.anchors.push_back(a);
 }
 
-void Capture::model(uint32_t handle, uint32_t flags, uint32_t prog, const float *world, const float *cam, uint32_t site)
+void Capture::model(uint32_t handle, uint32_t flags, uint32_t prog, const float *world, const float *cam, uint32_t site, uint32_t owner)
 {
     close_kick();
     if (!handle)
@@ -149,7 +149,8 @@ void Capture::model(uint32_t handle, uint32_t flags, uint32_t prog, const float 
     m.flags = flags;
     m.prog = prog;
     m.site = site;
-    m.occ = occ_[handle]++;
+    m.owner = owner;
+    m.occ = occ_[(uint64_t(handle) << 32) | owner]++;
     m.first_kick = uint32_t(cur_.kicks.size());
     memcpy(m.world, world, sizeof(m.world));
     /* its camera: the one of the draw before when it is the same, else the same as an earlier draw's, else a new one */
@@ -466,7 +467,7 @@ void Index::build(const Step &s)
 {
     clear();
     for (uint32_t i = 0; i < s.models.size(); i++)
-        by_model[(uint64_t(s.models[i].handle) << 32) | s.models[i].occ] = int32_t(i);
+        by_model[model_key(s.models[i])] = int32_t(i);
     for (uint32_t i = 0; i < s.anchors.size(); i++)
         by_anchor[(uint64_t(s.anchors[i].id) << 32) | s.anchors[i].occ] = int32_t(i);
     for (uint32_t i = 0; i < s.kicks.size(); i++)
@@ -770,7 +771,7 @@ bool plan_interp(const Step &base, const Step &a, const Index &ia, const Step &b
             return r != 0;
         r = 0;
         const ModelDraw &md = base.models[size_t(mi)];
-        const uint64_t mk = (uint64_t(md.handle) << 32) | md.occ;
+        const ModelKey mk = model_key(md);
         auto fa = ia.by_model.find(mk);
         auto fb2 = live ? ia.by_model.end() : ib.by_model.find(mk);
         if (fa == ia.by_model.end() || (!live && fb2 == ib.by_model.end()))
@@ -864,8 +865,8 @@ bool plan_interp(const Step &base, const Step &a, const Index &ia, const Step &b
         if (p.c3log && md_dbg(k))
         {
             const ModelDraw &md = base.models[size_t(k.model)];
-            auto fa = ia.by_model.find((uint64_t(md.handle) << 32) | md.occ);
-            auto fb2 = live ? ia.by_model.end() : ib.by_model.find((uint64_t(md.handle) << 32) | md.occ);
+            auto fa = ia.by_model.find(model_key(md));
+            auto fb2 = live ? ia.by_model.end() : ib.by_model.find(model_key(md));
             if (fa != ia.by_model.end() && (live || fb2 != ib.by_model.end()))
             {
                 const ModelDraw &ma = a.models[size_t(fa->second)];
@@ -959,7 +960,7 @@ bool plan_interp(const Step &base, const Step &a, const Index &ia, const Step &b
         {
             /* classified by the draw's identity: a model whose matrix changed between the steps is moving, whatever 0.5 px says of this kick */
             const ModelDraw &md = base.models[base.kicks[i].model];
-            auto fm = ia.by_model.find((uint64_t(md.handle) << 32) | md.occ);
+            auto fm = ia.by_model.find(model_key(md));
             if (fm == ia.by_model.end() || memcmp(a.models[fm->second].world, md.world, sizeof(float) * 16) != 0)
                 return false;
         }
@@ -968,7 +969,7 @@ bool plan_interp(const Step &base, const Step &a, const Index &ia, const Step &b
         {
             const Kick &k = base.kicks[i];
             const ModelDraw &md = base.models[k.model];
-            hkey = fnv(fnv(fnv(FNV_BASIS, md.handle), md.occ), fnv(k.key, om));
+            hkey = fnv(fnv(fnv(fnv(FNV_BASIS, md.handle), md.owner), md.occ), fnv(k.key, om));
             hkey_ok = true;
             auto f = p.hmap->find(hkey);
             if (f != p.hmap->end())
@@ -1017,7 +1018,7 @@ bool plan_interp(const Step &base, const Step &a, const Index &ia, const Step &b
             if (lbl)
             {
                 const ModelDraw &md = base.models[k.model];
-                auto fm = ix.by_model.find((uint64_t(md.handle) << 32) | md.occ);
+                auto fm = ix.by_model.find(model_key(md));
                 if (fm == ix.by_model.end())
                     return false;
                 auto fk = ix.by_mkey.find(mkey(fm->second, k.key));

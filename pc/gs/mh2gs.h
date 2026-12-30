@@ -22,7 +22,7 @@ extern "C" {
 
 /* 7: the preload (texture_no_preload, texture_threads, texture_progress). 6: the texture packs are a list (texture_pack_dirs), and mh2gs_abi_version is exported, so the host can look
  * before it fills a config. */
-#define MH2GS_ABI_VERSION 8
+#define MH2GS_ABI_VERSION 9
 /* Pictures kept for mh2gs_get_frame: an id stays valid until this many
  * later readbacks have started. */
 #define MH2GS_READBACKS 16
@@ -39,8 +39,11 @@ typedef struct mh2gs_config {
     mh2gs_event_fn on_event;
     void *user;
     /* With super_sampling >= 4: scan out the samples at twice the width and
-     * height (paraLLEl-GS's high_resolution_scanout). The guest's view of
-     * VRAM stays single-sampled. */
+     * height (paraLLEl-GS's high_resolution_scanout; any nonzero value). The
+     * guest's view of VRAM stays single-sampled. The value 4 (with 16 samples)
+     * makes it four times the width and height (every sample a pixel); 0 is
+     * off and any other nonzero value twice. In development builds the
+     * environment variable MH2GS_SCANOUT=4 asks for the same. */
     uint32_t high_resolution_scanout;
     /* Textures (mh2tex.hpp). Folders as UTF-8 paths; empty or NULL: off.
      * texture_dump_dir: every texture the game draws is written there once, as a PNG named by its key.
@@ -127,12 +130,13 @@ typedef void (*mh2gs_interp_status_fn)(mh2gs_interp_status *out);
 typedef void (*mh2gs_interp_set_alphas_fn)(const double *alphas, uint32_t n);
 typedef uint32_t (*mh2gs_interp_mids_fn)(uint64_t *ids, uint32_t cap);
 typedef void (*mh2gs_interp_stop_fn)(void);
+typedef int (*mh2gs_interp_resume_fn)(void);
 typedef int (*mh2gs_frame_poll_fn)(uint64_t id, mh2gs_frame *out);
 typedef uint32_t (*mh2gs_precompile_first_left_fn)(void);
 typedef void (*mh2gs_notify_fn)(void *user, uint64_t id, int index);
 typedef void (*mh2gs_set_notify_fn)(mh2gs_notify_fn fn, void *user);
 typedef void (*mh2gs_camera_fn)(const float *m);
-typedef void (*mh2gs_model_fn)(uint32_t handle, uint32_t flags, uint32_t prog, const float *world, const float *cam, uint32_t site);
+typedef void (*mh2gs_model_fn)(uint32_t handle, uint32_t flags, uint32_t prog, const float *world, const float *cam, uint32_t site, uint32_t owner);
 typedef void (*mh2gs_anchor_fn)(uint32_t id, const float *point, const float *cam);
 typedef void (*mh2gs_pass_fn)(uint32_t kind, uint32_t arg, const void *data, size_t bytes);
 typedef void (*mh2gs_pass2_fn)(uint32_t arg0, uint32_t arg1, const void *data, size_t bytes);
@@ -189,6 +193,11 @@ MH2GS_API uint32_t mh2gs_interp_mids(uint64_t *ids, uint32_t cap);
  * instead), -1 when the id is no longer kept. mh2gs_interp_stop: no in-between pictures from now on (the card cannot keep up;
  * mh2gs_interp_status says 3). */
 MH2GS_API void mh2gs_interp_stop(void);
+/* The way back after a give-up (mh2gs_interp_stop, or the library's own: mh2gs_interp_status says 3): the in-between pictures are made again,
+ * the late history cleared and the interval begun anew at the next real step (nothing held from before the give-up is compared or shown).
+ * Returns 1; 0 where there is nothing to resume (no second renderer, state 4, or the pictures are on). A host finds it by name; a library
+ * without it has no way back, so it needs no new ABI version. */
+MH2GS_API int mh2gs_interp_resume(void);
 MH2GS_API int mh2gs_frame_poll(uint64_t id, mh2gs_frame *out);
 /* The first start (no pipeline cache file yet): the shader variants of the first screens (mh2gs_first.hpp) not compiled yet; the host
  * waits for 0 before its first picture. 0 at once on a start with the cache file. */
@@ -206,9 +215,9 @@ MH2GS_API void mh2gs_set_notify(mh2gs_notify_fn fn, void *user);
 MH2GS_API void mh2gs_camera(const float *m);
 
 /* The label of a model draw (MH2IPC_REC_MODEL), in the order of the stream: the path 1 data that follows, up to the next label, is that draw's (handle:
- * the game's model pool handle; flags: the draw's; prog: its VU1 program; world: 16 floats, the model's matrix; cam: 32 floats, the view and the projection it was drawn with). The in-between pictures pair the
- * draws by handle and occurrence. A library without the setting ignores it. */
-MH2GS_API void mh2gs_model(uint32_t handle, uint32_t flags, uint32_t prog, const float *world, const float *cam, uint32_t site);
+ * the game's model pool handle; flags: the draw's; prog: its VU1 program; world: 16 floats, the model's matrix; cam: 32 floats, the view and the projection it was drawn with; owner: the draw's owner, the guest address of the node whose callback made it, 0 for none). The in-between
+ * pictures pair the draws by handle, owner and occurrence. A library without the setting ignores it. */
+MH2GS_API void mh2gs_model(uint32_t handle, uint32_t flags, uint32_t prog, const float *world, const float *cam, uint32_t site, uint32_t owner);
 /* The label of a 2D element placed from a 3D point (MH2IPC_REC_ANCHOR), in the order of the stream: the path 2 data that follows, up to the next label, is that
  * element's (id: the call site's number and the thing it belongs to; point: 3 floats, the world point; cam: 32 floats, the view and the projection at the game's call;
  * id 0: the end of the packet). The in-between pictures move the element with the point's place on the screen. A library without the setting ignores it. */

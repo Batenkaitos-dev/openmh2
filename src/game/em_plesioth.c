@@ -26,6 +26,7 @@
 #include "scene.h"
 #include "quest.h"
 #include "em.h"
+#include "content_empak.h"
 #include "shadow.h"
 #include "em_plesioth.h"
 #include "objattach.h"
@@ -3266,7 +3267,7 @@ void EmPlesioth_PulledAshore(Em *em, EmWork *work)
         em->accelY = -10.0f;
         em->velY = (em->goal[1] - em->posY) / (f32) em->timer - (em->accelY * (f32) em->timer) / 2.0f;
         em->velZ = Vec_DistanceXZ(&em->posX, em->goal) / (f32) em->timer;
-        Em_SetCombat(em, 1, gEmCombatInit[em->type]);
+        Em_SetCombat(em, 1, EM_KIND_ROW(gEmCombatInit, em->type));
         work->moveAngBX = 0;
         work->moveAngBZ = 0;
         Em_RestartScript(em);

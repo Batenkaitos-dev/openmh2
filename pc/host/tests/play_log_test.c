@@ -3,6 +3,12 @@
  *                                 old standard error (a file here) both hold the line, and the line saying that the reader stopped early comes first
  *   play_log_test FOLDER nodrain  the same with the final drain left out: the line is lost, so the checks fail and the program exits 1 (the control:
  *                                 the CMake test of this one is WILL_FAIL)
+ *   play_log_test FOLDER console  (Windows) the program starts itself with a console of its own, as a double-click does, opens the log and lets the console go: a line of the host's
+ *                                 and one of standard output written after it are in the log file
+ *   play_log_test FOLDER consolectl  the same without log_fds_again: the host's line is lost, so the program exits 1 (the control: WILL_FAIL)
+ *   play_log_test FOLDER busy     (Windows) as console, thirty times, while other threads of the program make handles all the time: no line is lost in any, and each ends
+ *   play_log_test FOLDER busyctl  the same without log_numbers_protect: in one of them a line is lost or the program hangs on a thread whose handle is gone, so it exits 1 (the control: WILL_FAIL)
+ *   play_log_test FOLDER words    play_log_words: a line's paths cut to their last names, and the same lines left alone in a build that does not ask for it
  * A development build's test (the hooks are play_log_test in play.c). */
 #include <stdarg.h>
 #include <stdio.h>
@@ -13,6 +19,7 @@
 #include <fcntl.h>
 #include <io.h>
 #include <process.h>
+#include <windows.h>
 #define GETPID _getpid
 #else
 #include <fcntl.h>
@@ -81,12 +88,141 @@ static void wait_for(const char *path, const char *word)
     }
 }
 
+/* play_log_words: {the line, what a release's log gets} */
+static int words(void)
+{
+    static const char *t[][2] = {
+        {"paraLLEl-GS renderer loaded (D:\\Games\\Open MH2, the port\\mh2gs.dll)", "paraLLEl-GS renderer loaded (mh2gs.dll)"},
+        {"mh2-core started (C:\\Users\\Some One\\AppData\\Roaming\\mh2-decomp\\mh2\\core\\mh2-core.exe, pid 31640)", "mh2-core started (mh2-core.exe, pid 31640)"},
+        {"cards: C:\\Users\\Some One\\AppData\\Roaming\\mh2-decomp\\mh2\\cards", "cards: cards"},
+        {"cards: copied C:\\Users\\a to b\\x\\Mcd001.ps2 to C:\\Users\\a to b\\cards\\Mcd001.ps2", "cards: copied Mcd001.ps2 to Mcd001.ps2"},
+        {"save states: folder C:\\Users\\Some One\\states; Home saves, End loads", "save states: folder states; Home saves, End loads"},
+        {"textures: dump off, packs on, folder D:/Some One/packs/ (graphics only)", "textures: dump off, packs on, folder packs (graphics only)"},
+        {"translation pack: \\\\server\\Some One\\english\\", "translation pack: english"},
+        {"game archive: E:\\", "game archive: E:"},
+        {"mh2: 16x super-sampling, 4x-resolution picture", "mh2: 16x super-sampling, 4x-resolution picture"},
+        {"see https://example.org/a and section 8: this", "see https://example.org/a and section 8: this"},
+        {"cards: memcard1/memcard2 in the settings", "cards: memcard1/memcard2 in the settings"},
+        {"", ""},
+    };
+    int bad = 0;
+    char s[300];
+    for (size_t i = 0; i < sizeof(t) / sizeof(t[0]); i++) {
+        snprintf(s, sizeof(s), "%s", t[i][0]);
+        play_log_words(s);
+        bad += strcmp(s, t[i][0]) != 0;   /* a build that does not ask for it: as it was */
+    }
+    play_log_test(4);
+    for (size_t i = 0; i < sizeof(t) / sizeof(t[0]); i++) {
+        snprintf(s, sizeof(s), "%s", t[i][0]);
+        play_log_words(s);
+        if (strcmp(s, t[i][1])) {
+            printf("play_log_test words: \"%s\" gave \"%s\"\n", t[i][0], s);
+            bad++;
+        }
+    }
+    printf("play_log_test words: %d wrong of %d\n", bad, 2 * (int)(sizeof(t) / sizeof(t[0])));
+    return bad ? 1 : 0;
+}
+
+#ifdef _WIN32
+/* A thread that makes handles and keeps them, as the launcher's and the driver's do at any time: it takes a number that has just been closed. */
+static SDL_AtomicInt sBusy;
+static int SDLCALL busy_thread(void *arg)
+{
+    enum { KEPT = 4096 };
+    static SDL_AtomicInt made;
+    (void)arg;
+    while (SDL_GetAtomicInt(&sBusy) && SDL_AddAtomicInt(&made, 1) < KEPT * 16)
+        (void)CreateEventA(NULL, FALSE, FALSE, NULL);
+    return 0;
+}
+
+enum { CHILD, CHILD_CTL, CHILD_BUSY, CHILD_BUSYCTL };
+static const char *const kChild[] = {"consolechild", "consolechildctl", "busychild", "busychildctl"};
+
+/* In a console of its own: the log opened, the console let go, two lines after it. */
+static int console_child(const char *logp, int how)
+{
+    if (play_log_open(logp) != 0)
+        return 2;
+    if (how == CHILD_CTL)
+        play_log_test(3);
+    if (how == CHILD_BUSYCTL)
+        play_log_test(5);
+    SDL_Thread *t[4] = {0};
+    if (how >= CHILD_BUSY) {
+        SDL_SetAtomicInt(&sBusy, 1);
+        for (int i = 0; i < 4; i++)
+            t[i] = SDL_CreateThread(busy_thread, "busy", NULL);
+        SDL_Delay(2);
+    }
+    play_console_detach();
+    SDL_SetAtomicInt(&sBusy, 0);
+    for (int i = 0; i < 4; i++)
+        SDL_WaitThread(t[i], NULL);
+    if (GetConsoleWindow())
+        return 3;   /* it was not let go: nothing is shown by this run */
+    host_log("a line of the host's after the console");
+    fputs("a line of standard output after the console\n", stdout);
+    play_log_close();
+    return 0;
+}
+
+static int console(const char *me, const char *folder, int how)
+{
+    char logp[1100], cmd[2600];
+    snprintf(logp, sizeof(logp), "%s/play_con%d_%d.log", folder, how, (int)GETPID());
+    snprintf(cmd, sizeof(cmd), "\"%s\" \"%s\" %s", me, logp, kChild[how]);
+    STARTUPINFOA si = {.cb = sizeof(si), .dwFlags = STARTF_USESHOWWINDOW, .wShowWindow = SW_HIDE};
+    PROCESS_INFORMATION pi;
+    if (!CreateProcessA(NULL, cmd, NULL, NULL, FALSE, CREATE_NEW_CONSOLE, NULL, NULL, &si, &pi))
+        return 2;
+    DWORD rc = 99;
+    if (WaitForSingleObject(pi.hProcess, how == CHILD_BUSYCTL ? 5000 : 30000) != WAIT_OBJECT_0)
+        TerminateProcess(pi.hProcess, 98);
+    GetExitCodeProcess(pi.hProcess, &rc);
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+    char *s = slurp(logp);
+    int a = holds(s, "a line of the host's after the console"), b = holds(s, "a line of standard output after the console");
+    if (how < CHILD_BUSY || rc || !a || !b)
+        printf("play_log_test %s: exit %lu; after the console's end the log has the host's line: %s, standard output's: %s\n", kChild[how], (unsigned long)rc, a ? "yes" : "no", b ? "yes" : "no");
+    if (rc && how == CHILD_CTL)
+        return 0;   /* the control must fail by the lines alone: anything else turns it over */
+    free(s);
+    return rc == 0 && a && b ? 0 : 1;
+}
+
+/* console() thirty times with busy threads beside it: the first loss ends it */
+static int busy(const char *me, const char *folder, int how)
+{
+    enum { TIMES = 30 };
+    int n = 0;
+    while (n < TIMES && console(me, folder, how) == 0)
+        n++;
+    printf("play_log_test %s: %d of %d without a loss\n", kChild[how], n, TIMES);
+    return n < TIMES;
+}
+#endif
+
 int main(int argc, char **argv)
 {
     if (argc < 3) {
-        fprintf(stderr, "usage: play_log_test FOLDER drain|nodrain\n");
+        fprintf(stderr, "usage: play_log_test FOLDER drain|nodrain|console|consolectl|busy|busyctl|words\n");
         return 2;
     }
+    if (!strcmp(argv[2], "words"))
+        return words();
+#ifdef _WIN32
+    for (int how = CHILD; how <= CHILD_BUSYCTL; how++)
+        if (!strcmp(argv[2], kChild[how]))
+            return console_child(argv[1], how);
+    if (!strncmp(argv[2], "console", 7))
+        return console(argv[0], argv[1], argv[2][7] ? CHILD_CTL : CHILD);
+    if (!strncmp(argv[2], "busy", 4))
+        return busy(argv[0], argv[1], argv[2][4] ? CHILD_BUSYCTL : CHILD_BUSY);
+#endif
     int nodrain = !strcmp(argv[2], "nodrain");
     char logp[1100], errp[1100];
     snprintf(logp, sizeof(logp), "%s/play_log_%d.log", argv[1], (int)GETPID());

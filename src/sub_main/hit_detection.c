@@ -10,6 +10,7 @@
  */
 #include "common.h"
 #include "em.h"
+#include "content_empak.h"
 #include "scene.h"
 #include "player.h"
 #include "objhead.h"
@@ -810,7 +811,7 @@ void ObjAttach_DamageEm(ObjAttach *attach, Player *attacker, Em *em, HitShape *l
     atk = 1.0f;
     fire = 0.0f;
     crit = 0;
-    zoneRow = gEmHitzoneTables[em->type][(s8)em->hitzoneSet];
+    zoneRow = EM_KIND_ROW(gEmHitzoneTables, em->type)[(s8)em->hitzoneSet];
     zoneRow += elist->zone;
     thunder = 0.0f;
     water = 0.0f;
@@ -850,6 +851,13 @@ void ObjAttach_DamageEm(ObjAttach *attach, Player *attacker, Em *em, HitShape *l
 
 
 
+
+
+
+
+
+
+
         if (Player_TestFlags(attach, ATKF_OWNER_CONTACT) != 0) {
             attacker->hitStopAdd = attach->hitStop;
             attacker->contact = em;
@@ -865,7 +873,7 @@ void ObjAttach_DamageEm(ObjAttach *attach, Player *attacker, Em *em, HitShape *l
             attacker->hitPending |= 0x80;
             shellOpen = 1;
             /* (f32 *)&out, as the game: the address of the pointer out, not the hit point */
-            Em_PlaySeChecked(em, 45, 0, (f32 *)&out, gSeVolumeByType[em->type], 0);
+            Em_PlaySeChecked(em, 45, 0, (f32 *)&out, EM_KIND_ROW(gSeVolumeByType, em->type), 0);
         }
         if (attacker->isEm != 0) {
             Sound_PlayPlayerSe(em, 96, 0, out, 1, 0);
@@ -3971,7 +3979,7 @@ void ObjAttach_HitTarget(ObjAttach *attach, Player *attacker, ObjHead *target)
             }
         } else {
             em = (Em *)target;
-            elist = gEmBoneHits[em->type];
+            elist = EM_KIND_ROW(gEmBoneHits, em->type);
             while (elist->bone != HIT_BONE_END) {
                 switch (elist->bone) {
                 case HIT_BONE_AT_POS:

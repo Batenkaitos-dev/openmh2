@@ -7,6 +7,9 @@
 #include "cse.h"
 #include "pal.h"
 
+
+
+
 typedef struct CseReqInit {
     u32 cmd;
     u32 seq;
@@ -247,7 +250,15 @@ s32 Cse_ReqUpload(u32 src, u32 dst, u32 size)
 
 #if PLATFORM_PC
     /* The IOP's DMA reads the bank from src: the PS2's address of the host's bytes. */
+
+
+
+
+
+
+
     req.src = DataC_Ps2Of((const void *)src);
+
 #else
     req.src = src;
 #endif

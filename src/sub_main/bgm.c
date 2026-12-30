@@ -15,6 +15,8 @@
  * music keeps each side's data together.
  */
 #include "common.h"
+#include "content_map.h"
+#include "content_empak.h"
 #include "sprite.h"
 #include "chat_log.h"
 #include "quest.h"
@@ -155,7 +157,7 @@ s32 Bgm_IsBattle(void)
     if (gScene.eventRunning != 0) {
         return 0;
     }
-    if (gScene.campArea == pl->area) {
+    if (CAMP_AREA() == pl->area) {
         return 0;
     }
     if (gQuest.flags & 0x600) {
@@ -173,7 +175,7 @@ s32 Bgm_IsBattle(void)
                 found = 1;
             }
         }
-        if (gEmIsLarge[em->type] == 1 && em->stateGroup != EM_GROUP_DEFEAT && em->combat == 1 &&
+        if (EM_IS_LARGE(em->type) == 1 && em->stateGroup != EM_GROUP_DEFEAT && em->combat == 1 &&
             em->area == pl->area && em->type != EM_KIND_ROCK) {
             if (em->type == EM_KIND_CHAMELEOS) {
                 if (em->rage != 0) {
@@ -880,7 +882,14 @@ void Bgm_PlayBattle(void)
             }
         }
         if (id == 0xFFFF) {
+
+
+
+
+
+
             id = gMapBattleBgm[gScene.map];
+
         }
     } else {
         found = 0;
@@ -947,8 +956,8 @@ s32 Bgm_AreaTune(u8 area)
 u16 Bgm_GetAreaMusic(u16 area)
 {
     AreaMusicAlt *alt = gAreaMusicAlts;
-    u8 vol = gAreaMusic[area].vol;
-    u16 id = gAreaMusic[area].id;
+    u8 vol = AREA_AT(AT_MUSIC, gAreaMusic, area).vol;
+    u16 id = AREA_AT(AT_MUSIC, gAreaMusic, area).id;
 
     if (gBgmVariant != 0) {
         while (alt->area != BGM_LIST_END) {
@@ -1018,7 +1027,7 @@ void Jingle_OnAreaChange(u16 area)
         case MAP_TOWER:
         case MAP_TOWER_B:
         case MAP_TOWER_C:
-            if (gScene.campArea != area) {
+            if (CAMP_AREA() != area) {
                 Jingle_Play(&gPlayers[gScene.localPlayer], BGM_TUNE_RANDOM_START);
             }
             break;

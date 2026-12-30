@@ -44,6 +44,11 @@
 #include "camera.h"
 #include "em_script.h"
 #include "hud.h"
+#include "content_area.h"
+#include "content_map.h"
+
+
+
 /* prototypes of callees */
 struct EmIdEntry;
 f32 *Em_AreaEntryValue(Em *em, struct EmIdEntry *entry);
@@ -2029,7 +2034,7 @@ void EmChameleos_Ascend(Em *em, EmWork *work)
                 em->velY += 0.75f;
             }
         }
-        if (!(em->posY < gAreaGroundY[em->area])) {
+        if (!(em->posY < AREA_AT(AT_GROUNDY, gAreaGroundY, em->area))) {
             em->step++;
             Player_ClearVelocity(em);
         }
@@ -3062,6 +3067,26 @@ void EmChameleos_FlinchC(Em *em)
     }
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * CHAM_REACT_STATUS4: under status 4 (EM_DMG_STATUS4, entered with
  * Em_BeginStatus4): CHAM_MOT_STATUS4 with the status-4 effect until the
@@ -3752,6 +3777,11 @@ void EmChameleos_RunReactState(Em *em, EmWork *work)
     case CHAM_REACT_FLINCH_C:
         EmChameleos_FlinchC(em);
         break;
+
+
+
+
+
     case CHAM_REACT_STATUS4:
         EmChameleos_Status4(em);
         break;
@@ -3848,6 +3878,11 @@ void EmChameleos_Update(Em *em)
     case EM_DMG_HIT:
     case EM_DMG_ATTACK13:
         break;
+
+
+
+
+
     case EM_DMG_KILLED:
     case EM_DMG_DEAD:
         if (em->stance == EM_STANCE_AIR) {

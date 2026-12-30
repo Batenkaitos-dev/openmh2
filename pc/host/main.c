@@ -51,6 +51,8 @@ void host_log(const char *fmt, ...)
         return;
     if (n > (int)sizeof(line) - 7)
         n = (int)sizeof(line) - 7;
+    play_log_words(line + 5);
+    n = (int)strlen(line + 5);
     memcpy(line, "mh2: ", 5);
     line[5 + n] = '\n';
     fwrite(line, 1, (size_t)n + 6, stderr);

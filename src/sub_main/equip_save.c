@@ -161,11 +161,21 @@ u8 Equip_GetBladeSpecial(EquipItem *item)
     return 0;
 }
 
+
+
+
+
 /* The weapon class (WEAPON_*) of a weapon by its type and id. Ids above 900 read the byte table
  * that starts 11 bytes into gStageFileTbls_4, at the id: no weapon table goes that far.
  */
 u8 Weapon_GetClass(u8 type, u16 id)
 {
+
+
+
+
+
+
 
 
 
@@ -589,9 +599,16 @@ s32 LongSword_GaugeAtLeast(Player *pl, s16 amount)
 
 
 
+
+
+
 /* Sets the player's attack percent and its base from the weapon class (gWeaponClassAttack). */
 void Player_ResetAttackPercent(Player *pl)
 {
+
+
+
+
 
 
 

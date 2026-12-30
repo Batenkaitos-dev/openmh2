@@ -21,6 +21,7 @@ enum {
     SET_BIND,    /* key.NAME, pad.NAME: a binding (input.c) */
     SET_OLD,     /* a key of the original's, said to be ignored */
     SET_PACK,    /* pack.NAME: a texture pack on or off (packs.c) */
+    SET_HIRES,   /* high resolution: off, on or 2 (twice the width and height), 4 (four times) */
 };
 /* How the file's value joins the command line's (settings_apply). */
 enum {
@@ -38,13 +39,14 @@ enum {
     AP_PRELOAD,   /* texture_preload: on unless the file says off */
     AP_FPS,       /* fps: the file's, unless the command line gave one */
     AP_FPS60,     /* fps60 = on: 60, unless fps or the command line says */
+    AP_HIRES,     /* hires: the file's, unless the command line gave --hires */
 };
 /* The pages of the launcher; PAGE_NONE: not on a page of its own (kept in the file, or development only). */
 enum { PAGE_NONE, PAGE_HOME, PAGE_PICTURE, PAGE_GAME, PAGE_CARDS, PAGE_DISC, PAGE_CONTENT, PAGE_DEV, PAGE_CONTROLLER };
 /* What changing it changes: the renderer's picture only; what the game computes; or where the game starts. */
 enum { FX_RENDERER, FX_COMPUTED, FX_START };
 /* How the command line's option writes HostConfig, and the effective value reads from it. */
-enum { C_NONE, C_FLAG, C_STR, C_NUM, C_VSYNC };
+enum { C_NONE, C_FLAG, C_STR, C_NUM, C_VSYNC, C_HIRES };
 
 typedef struct Setting {
     const char *key;      /* the ini key (a prefix, ending in a dot, for the bindings) */

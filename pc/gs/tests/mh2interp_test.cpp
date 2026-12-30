@@ -297,13 +297,13 @@ int main()
         float world[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 6, 7, 1}, cam[32] = {0};
         Step am;
         capm.gif(3, env.b.data(), env.b.size());
-        capm.model(7, 0, 5, world, cam, 0x1234);
+        capm.model(7, 0, 5, world, cam, 0x1234, 0);
         capm.gif(1, sm1.b.data(), sm1.b.size());
-        capm.model(0, 0, 0, NULL, NULL, 0);
+        capm.model(0, 0, 0, NULL, NULL, 0, 0);
         capm.gif(1, sm2.b.data(), sm2.b.size());
-        capm.model(8, 0, 5, world, cam, 0x1238);
+        capm.model(8, 0, 5, world, cam, 0x1238, 0);
         capm.gif(1, sm3.b.data(), sm3.b.size());
-        capm.model(0, 0, 0, NULL, NULL, 0);
+        capm.model(0, 0, 0, NULL, NULL, 0, 0);
         capm.finish(am);
         CHECK(am.kicks.size() == 3 && am.models.size() == 2);
         if (am.kicks.size() == 3)
@@ -315,11 +315,59 @@ int main()
         Capture capn;
         Step an;
         capn.gif(3, env.b.data(), env.b.size());
-        capn.model(7, 0, 5, world, cam, 0x1234);
+        capn.model(7, 0, 5, world, cam, 0x1234, 0);
         capn.gif(1, sm1.b.data(), sm1.b.size());
         capn.gif(1, sm2.b.data(), sm2.b.size());
         capn.finish(an);
         CHECK(an.kicks.size() == 2 && an.kicks[1].model == 0);
+    }
+
+    /* the owner in the pairing key: two owners' draws of one handle in step A, drawn in the other order in step B, pair by owner; the control: with owner 0 for
+     * both (the key before the owner) the same two steps pair by position, crosswise */
+    {
+        float world[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 6, 7, 1}, cam[32] = {0};
+        Stream so1, so2;
+        strip(so1, 6, 0x8100, 0x8100, 2.0f, 0);
+        strip(so2, 6, 0x8100, 0x8100, 2.0f, 0);
+        for (int pass = 0; pass < 2; pass++)
+        {
+            const uint32_t oa = pass == 0 ? 0x1000 : 0, ob = pass == 0 ? 0x2000 : 0;   /* pass 1: the same draws with no owner */
+            Capture cp;
+            Step sa, sb;
+            cp.gif(3, env.b.data(), env.b.size());
+            cp.model(7, 0, 5, world, cam, 0x1234, oa);   /* step A: owner oa first, then owner ob */
+            cp.gif(1, so1.b.data(), so1.b.size());
+            cp.model(0, 0, 0, NULL, NULL, 0, 0);
+            cp.model(7, 0, 5, world, cam, 0x1234, ob);
+            cp.gif(1, so2.b.data(), so2.b.size());
+            cp.model(0, 0, 0, NULL, NULL, 0, 0);
+            cp.finish(sa);
+            cp.gif(3, env.b.data(), env.b.size());
+            cp.model(7, 0, 5, world, cam, 0x1234, ob);   /* step B: owner ob first, then owner oa */
+            cp.gif(1, so1.b.data(), so1.b.size());
+            cp.model(0, 0, 0, NULL, NULL, 0, 0);
+            cp.model(7, 0, 5, world, cam, 0x1234, oa);
+            cp.gif(1, so2.b.data(), so2.b.size());
+            cp.model(0, 0, 0, NULL, NULL, 0, 0);
+            cp.finish(sb);
+            CHECK(sa.models.size() == 2 && sb.models.size() == 2);
+            if (sa.models.size() == 2 && sb.models.size() == 2)
+            {
+                Index ixa;
+                ixa.build(sa);
+                auto f0 = ixa.by_model.find(model_key(sb.models[0]));
+                auto f1 = ixa.by_model.find(model_key(sb.models[1]));
+                CHECK(sa.models[0].owner == oa && sa.models[1].owner == ob && sb.models[0].owner == ob && sb.models[1].owner == oa);
+                CHECK(f0 != ixa.by_model.end() && f1 != ixa.by_model.end());
+                if (f0 != ixa.by_model.end() && f1 != ixa.by_model.end())
+                {
+                    if (pass == 0)
+                        CHECK(f0->second == 1 && f1->second == 0);   /* B's first draw (owner ob) goes with A's second (owner ob) */
+                    else
+                        CHECK(f0->second == 0 && f1->second == 1);   /* the control: by position, crosswise as to the owners */
+                }
+            }
+        }
     }
 
     /* the moments of a step (the pass's records): a moment above 0 needs the streams moment 0 made; control: the same record after moment 0 is taken */

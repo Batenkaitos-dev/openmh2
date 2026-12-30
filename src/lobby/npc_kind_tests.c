@@ -305,6 +305,11 @@ s32 Npc_HasDrinkMug(Em *npc)
 
 s32 Npc_IsType40(Em *npc)
 {
+
+
+
+
+
     return npc->variant == 64;
 }
 

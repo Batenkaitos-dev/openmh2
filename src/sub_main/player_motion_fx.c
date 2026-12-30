@@ -1523,6 +1523,11 @@ void Player_MotionSounds(Player *pl, PlayerWork *work)
 
 
 
+
+
+
+
+
     switch (pl->weaponType) {
     case WEAPON_HEAVY_BOWGUN:
         switch (work->motion) {
@@ -4007,6 +4012,23 @@ void Player_MotionEffects(Player *pl, PlayerWork *work)
         }
         break;
     }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     switch (pl->weaponType) {
     case WEAPON_HEAVY_BOWGUN:
         switch (work->motion) {

@@ -30,6 +30,47 @@ endif()
 host_add_exe_test(host_mh2gs_state host_mh2gs_state_test)
 set_tests_properties(host_mh2gs_state PROPERTIES SKIP_RETURN_CODE 77)
 
+# The 4x scan-out (MH2GS_SCANOUT=4, development builds): the picture's size and where the 16 samples of a pixel land in it, from triangles a quarter pixel
+# wide (needs a GPU like host_mh2gs_state, and a development build: a release build has no switch).
+add_executable(host_mh2gs_scan4_test "${MH2_ROOT}/pc/gs/tests/mh2gs_scan4_test.cpp"
+               "${MH2_ROOT}/pc/gs/mh2gs.cpp" "${MH2_ROOT}/pc/gs/mh2tex.cpp"
+               "${MH2_ROOT}/pc/gs/mh2interp.cpp")
+target_link_libraries(host_mh2gs_scan4_test PRIVATE parallel-gs Threads::Threads)
+target_include_directories(host_mh2gs_scan4_test PRIVATE "${MH2_ROOT}/pc/gs")
+set_target_properties(host_mh2gs_scan4_test PROPERTIES CXX_STANDARD 14)
+if(MINGW)
+    target_link_options(host_mh2gs_scan4_test PRIVATE -static)
+endif()
+host_add_exe_test(host_mh2gs_scan4 host_mh2gs_scan4_test)
+set_tests_properties(host_mh2gs_scan4 PROPERTIES SKIP_RETURN_CODE 77)
+
+# The card probe (development builds; a release build's program only says it is skipped): the sampler's and the scan-out's results over made-up
+# streams, the frame hash's words against the words drawn, equal texels through both (the self test; its control fails on purpose). A GPU is
+# needed: skipped (exit 77) where mh2gs finds none. The tables mode and the recorder's player are run by hand (tests/mh2gs_probe.cpp).
+add_executable(host_mh2gs_probe "${MH2_ROOT}/pc/gs/tests/mh2gs_probe.cpp"
+               "${MH2_ROOT}/pc/gs/mh2gs.cpp" "${MH2_ROOT}/pc/gs/mh2tex.cpp"
+               "${MH2_ROOT}/pc/gs/mh2interp.cpp")
+target_link_libraries(host_mh2gs_probe PRIVATE parallel-gs Threads::Threads)
+target_include_directories(host_mh2gs_probe PRIVATE "${MH2_ROOT}/pc/gs")
+set_target_properties(host_mh2gs_probe PROPERTIES CXX_STANDARD 14)
+if(MINGW)
+    target_link_options(host_mh2gs_probe PRIVATE -static)
+endif()
+host_add_exe_test(host_mh2gs_probe_selftest host_mh2gs_probe selftest)
+set_tests_properties(host_mh2gs_probe_selftest PROPERTIES SKIP_RETURN_CODE 77)
+host_add_exe_test(host_mh2gs_probe_selftest_ctl host_mh2gs_probe selftest ctl)
+set_tests_properties(host_mh2gs_probe_selftest_ctl PROPERTIES SKIP_RETURN_CODE 77 WILL_FAIL TRUE)
+
+# The frame hash's word order (no GPU): where the GS keeps a 32-bit frame's words, and the memory's hash against the rows'; its control changes one word.
+add_executable(host_frame_hash_test "${MH2_ROOT}/pc/gs/tests/mh2gs_framehash_test.cpp")
+set_target_properties(host_frame_hash_test PROPERTIES CXX_STANDARD 14)
+if(MINGW)
+    target_link_options(host_frame_hash_test PRIVATE -static)
+endif()
+host_add_exe_test(host_frame_hash host_frame_hash_test)
+host_add_exe_test(host_frame_hash_ctl host_frame_hash_test control)
+set_tests_properties(host_frame_hash_ctl PROPERTIES WILL_FAIL TRUE)
+
 # The graphics memory above 4 MB: block pointers of 16384 or more (the bank, patch 0006 of paraLLEl-GS), drawn at 8 MB from
 # streams the test makes, and the same streams as a renderer that ignored the bank would see them (the control). A GPU
 # is needed: skipped (exit 77) where mh2gs finds none.
@@ -97,6 +138,48 @@ host_add_exe_test(host_mh2gs_feed_rel_control host_mh2gs_feed_rel_test control)
 # The vertex worker's buffers read only through mh2gs_pic (pc/gs/mh2gs_pic.hpp), without a GPU, in both forms: a step the
 # worker was not started for, or another step's buffer, is refused, and a buffer is handed out after its wait; the control runs the
 # cases against the direct read as it was, whose checks must then fail.
+# The picture timer's records (pc/gs/mh2gs_ptime.hpp, MH2GS_PICTIME: a development measure), without a GPU; the control is
+# the same test built with a wrong measure, whose checks must then fail.
+add_executable(host_mh2gs_ptime_test "${MH2_ROOT}/pc/gs/tests/mh2gs_ptime_test.cpp")
+target_include_directories(host_mh2gs_ptime_test PRIVATE "${MH2_ROOT}/pc/gs")
+set_target_properties(host_mh2gs_ptime_test PROPERTIES CXX_STANDARD 14)
+host_add_exe_test(host_mh2gs_ptime host_mh2gs_ptime_test "${CMAKE_BINARY_DIR}/mh2gs_ptime_test.out")
+add_executable(host_mh2gs_ptime_wrong_test "${MH2_ROOT}/pc/gs/tests/mh2gs_ptime_test.cpp")
+target_include_directories(host_mh2gs_ptime_wrong_test PRIVATE "${MH2_ROOT}/pc/gs")
+target_compile_definitions(host_mh2gs_ptime_wrong_test PRIVATE MH2GS_PTIME_CONTROL)
+set_target_properties(host_mh2gs_ptime_wrong_test PROPERTIES CXX_STANDARD 14)
+host_add_exe_test(host_mh2gs_ptime_control host_mh2gs_ptime_wrong_test "${CMAKE_BINARY_DIR}/mh2gs_ptime_control.out")
+set_tests_properties(host_mh2gs_ptime_control PROPERTIES WILL_FAIL TRUE)
+# The reader of a timer file's sources (pc/gs/mh2gs_srcrec.hpp, MH2GS_SRCREC: a development measure), without a GPU; the control swaps the
+# letters a picture is drawn from, and its checks must then fail.
+add_executable(host_mh2gs_srcrec_test "${MH2_ROOT}/pc/gs/tests/mh2gs_srcrec_test.cpp")
+target_include_directories(host_mh2gs_srcrec_test PRIVATE "${MH2_ROOT}/pc/gs")
+set_target_properties(host_mh2gs_srcrec_test PROPERTIES CXX_STANDARD 14)
+host_add_exe_test(host_mh2gs_srcrec host_mh2gs_srcrec_test "${CMAKE_BINARY_DIR}/mh2gs_srcrec_test.out")
+add_executable(host_mh2gs_srcrec_wrong_test "${MH2_ROOT}/pc/gs/tests/mh2gs_srcrec_test.cpp")
+target_include_directories(host_mh2gs_srcrec_wrong_test PRIVATE "${MH2_ROOT}/pc/gs")
+target_compile_definitions(host_mh2gs_srcrec_wrong_test PRIVATE MH2GS_SRCREC_CONTROL)
+set_target_properties(host_mh2gs_srcrec_wrong_test PROPERTIES CXX_STANDARD 14)
+host_add_exe_test(host_mh2gs_srcrec_control host_mh2gs_srcrec_wrong_test "${CMAKE_BINARY_DIR}/mh2gs_srcrec_control.out")
+set_tests_properties(host_mh2gs_srcrec_control PROPERTIES WILL_FAIL TRUE)
+# The comparison of MH2GS_STASHCHK (pc/gs/stashchk.hpp, a development measure), without a renderer; the control makes the stash differ and asks for a clean result, which must fail.
+add_executable(host_mh2gs_stashchk_test "${MH2_ROOT}/pc/gs/tests/stashchk_test.cpp")
+target_include_directories(host_mh2gs_stashchk_test PRIVATE "${MH2_ROOT}/pc/gs")
+set_target_properties(host_mh2gs_stashchk_test PROPERTIES CXX_STANDARD 14)
+host_add_exe_test(host_mh2gs_stashchk host_mh2gs_stashchk_test)
+add_executable(host_mh2gs_stashchk_wrong_test "${MH2_ROOT}/pc/gs/tests/stashchk_test.cpp")
+target_include_directories(host_mh2gs_stashchk_wrong_test PRIVATE "${MH2_ROOT}/pc/gs")
+target_compile_definitions(host_mh2gs_stashchk_wrong_test PRIVATE STASHCHK_CONTROL)
+set_target_properties(host_mh2gs_stashchk_wrong_test PROPERTIES CXX_STANDARD 14)
+host_add_exe_test(host_mh2gs_stashchk_control host_mh2gs_stashchk_wrong_test)
+set_tests_properties(host_mh2gs_stashchk_control PROPERTIES WILL_FAIL TRUE)
+add_executable(host_mh2gs_stashchk_step_wrong_test "${MH2_ROOT}/pc/gs/tests/stashchk_test.cpp")
+target_include_directories(host_mh2gs_stashchk_step_wrong_test PRIVATE "${MH2_ROOT}/pc/gs")
+target_compile_definitions(host_mh2gs_stashchk_step_wrong_test PRIVATE STASHCHK_STEP_CONTROL)
+set_target_properties(host_mh2gs_stashchk_step_wrong_test PROPERTIES CXX_STANDARD 14)
+host_add_exe_test(host_mh2gs_stashchk_step_control host_mh2gs_stashchk_step_wrong_test)
+set_tests_properties(host_mh2gs_stashchk_step_control PROPERTIES WILL_FAIL TRUE)
+
 add_executable(host_mh2gs_pic_test "${MH2_ROOT}/pc/gs/tests/mh2gs_pic_test.cpp")
 target_include_directories(host_mh2gs_pic_test PRIVATE "${MH2_ROOT}/pc/gs")
 set_target_properties(host_mh2gs_pic_test PROPERTIES CXX_STANDARD 14)
@@ -107,3 +190,4 @@ target_compile_definitions(host_mh2gs_pic_rel_test PRIVATE MH2_RELEASE=1)
 set_target_properties(host_mh2gs_pic_rel_test PROPERTIES CXX_STANDARD 14)
 host_add_exe_test(host_mh2gs_pic_rel host_mh2gs_pic_rel_test)
 host_add_exe_test(host_mh2gs_pic_rel_control host_mh2gs_pic_rel_test control)
+

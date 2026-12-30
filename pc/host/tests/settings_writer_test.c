@@ -183,6 +183,10 @@ static void run(const char *name, const char *ini, const char *const *args, cons
             ok = 0;
             fprintf(stderr, "%s: read \"%s\", expected \"%s\"\n", name, fps_read, cfg_check);
         }
+    } else if (cfg_check && !strncmp(cfg_check, "hires=", 6)) {   /* "hires=4": the session's value in HostConfig (0 off, 1 twice, 4 four times) */
+        char got[64];
+        snprintf(got, sizeof(got), "hires=%d", g_cfg.hires);
+        ok = ok && !strcmp(got, cfg_check);
     } else if (cfg_check) {   /* "ssaa=4": the session's value in HostConfig */
         char got[64];
         snprintf(got, sizeof(got), "ssaa=%d", g_cfg.ssaa);
@@ -236,6 +240,12 @@ int main(int argc, char **argv)
     run("a text value", NULL, NULL, (Step[]){{"textures", "/my textures"}, {0}}, "[launcher]\ntextures = /my textures\n", NULL);
     run("the key's case stays", "SSAA = 2\n", NULL, (Step[]){{"ssaa", "8"}, {0}}, "SSAA = 8\n", NULL);
     run("hires implies ssaa", NULL, NULL, (Step[]){{"hires", "on"}, {0}}, "[launcher]\nssaa = 4\nhires = on\n", NULL);
+    run("hires 4 implies ssaa 16", NULL, NULL, (Step[]){{"hires", "4"}, {0}}, "[launcher]\nssaa = 16\nhires = 4\n", "hires=4");
+    run("an old hires = on is read as 2x and not written over", "ssaa = 4\nhires = on\n", NULL, (Step[]){{"fullscreen", "on"}, {0}},
+        "ssaa = 4\nhires = on\n\n[launcher]\nfullscreen = on\n", "hires=1");
+    run("hires = 2 is read as 2x too", "ssaa = 4\nhires = 2\n", NULL, (Step[]){{0}}, "ssaa = 4\nhires = 2\n", "hires=1");
+    run("4x, then 2x again: written as on", "ssaa = 4\nhires = on\n", NULL, (Step[]){{"hires", "4"}, {"hires", "on"}, {0}},
+        "ssaa = 16\nhires = on\n", "hires=1");
     run("skip the launcher", NULL, NULL, (Step[]){{"launcher", "off"}, {0}}, "[launcher]\nlauncher = off\n", NULL);
     run("a blank line before the section is not doubled", "mute = on\n\n", NULL, (Step[]){{"vsync", "off"}, {0}},
         "mute = on\n\n[launcher]\nvsync = off\n", NULL);

@@ -66,6 +66,7 @@ static struct {
         double refresh_ns;           /* the display's refresh period */
         int divider;                 /* one picture every divider-th refresh */
         int display_index, hz_given;   /* the window's display (its place in SDL's list; -1 none); the rate given (MH2_DISPLAY_HZ), not read */
+        uint32_t display_last;       /* the window's display at the last look at the rate (SDL's display id; 0 none) */
         double hz_read;              /* the rate the window's display reports */
         double grid_ref;             /* the time of a refresh (the return of a present that waited), ns of SDL_GetTicksNS; 0: none yet */
         double next;                 /* the refresh the next present is for */
@@ -323,8 +324,10 @@ static double hf_now(void)
 static void hf_refresh_update(void)
 {
     double hz = 0;
+    pr.hf.display_last = 0;
     if (pr.window) {
         SDL_DisplayID d = SDL_GetDisplayForWindow(pr.window);
+        pr.hf.display_last = (uint32_t)d;
         const SDL_DisplayMode *m = d ? SDL_GetCurrentDisplayMode(d) : NULL;
         if (m && m->refresh_rate > 20.0f)
             hz = (double)m->refresh_rate;
@@ -479,7 +482,10 @@ int present_wait_ms(void)
 static int hf_pick(void)
 {
     double now = hf_now();
-    if ((uint64_t)now >= pr.hf.t_check || !pr.hf.refresh_ns)
+    /* the window's display looked at once a pick (a call that goes on to choose a picture): moved to another display, its rate is read at once */
+    const int picks = !pr.hf.pick_at || pr.hf.pick_at - now < 1.3e6;
+    const uint32_t disp = picks && pr.window ? (uint32_t)SDL_GetDisplayForWindow(pr.window) : pr.hf.display_last;
+    if (hfr_refresh_due(now, (double)pr.hf.t_check, pr.hf.refresh_ns, disp, pr.hf.display_last))
         hf_refresh_update();
     const double rd = pr.hf.refresh_ns, R = rd * pr.hf.divider;
     const double margin = 2.5e6 < 0.4 * R ? 2.5e6 : 0.4 * R;
@@ -760,7 +766,7 @@ void present_draw(void)
     if (pr.hf.on)
         hf_presented(hf_t0, hf_now());
     if (!pr.shown++)
-        host_log("first picture shown (%ux%u)", w, h);
+        host_log("first frame shown (%ux%u)", w, h);
 }
 
 void present_shutdown(void)

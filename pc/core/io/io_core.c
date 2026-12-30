@@ -233,7 +233,7 @@ int Io_Start(void)
             r = Host_DiscOpen(disc = tries[i]);
     }
     if (r != 0)
-        Io_Log("no game archive (%s): give --disc FILE or MH2_DISC, or make it in the launcher (the Game archive page: Make the archive from a disc image)",
+        Io_Log("no game archive (%s): give --disc FILE or MH2_DISC, or make it in the launcher (Game archive, Create from disc image)",
                (u32)disc, 0);
     if (r == 0 && g_optPack && Host_DiscPackOpen(g_optPack) != 0)
         Host_DiscPackRefuse();   /* a pack that was asked for is never silently left out: the run ends, and says why */

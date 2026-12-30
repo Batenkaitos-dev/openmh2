@@ -39,9 +39,43 @@ void SndSys_Post(void)
 /* An EE address that crosses to the IOP is the PS2's: the IOP's DMAs to and from the EE take it to the host address that holds it, the data module's
  * DataC_TryAt (a resident block's at its PS2 offset, else the RAM block's). An address TryAt doesn't map
  * (a block's hole, an overlay's block, 32 MiB or more) stops the core with the address. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#define EeTry DataC_TryAt
+
+
 static u8 *EePtr(u32 ee)
 {
-    u8 *p = (u8 *)DataC_TryAt(ee);
+    u8 *p = (u8 *)EeTry(ee);
     if (!p) {
         static const char hex[] = "0123456789ABCDEF";
         char msg[64] = "an IOP DMA at EE address 0x00000000 that no memory holds";
@@ -59,7 +93,7 @@ static u32 EeRun(u32 ee, u32 size)
 {
     u8 *p = EePtr(ee);
     u32 n = 16 - (ee & 15);
-    while (n < size && (u8 *)DataC_TryAt(ee + n) == p + n) {
+    while (n < size && (u8 *)EeTry(ee + n) == p + n) {
         n += 16;
     }
     return n < size ? n : size;

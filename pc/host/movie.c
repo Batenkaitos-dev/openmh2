@@ -206,7 +206,7 @@ static void movie_free(void)
     host_log("movie %u: %u frames shown, %u sound frames mixed, %u frames late (the decoder)", mv.id, mv.shown, mv.taken,
              mv.delay);
     if (mv.shown > 1)
-        host_log("movie %u: pictures shown from %.1f ms before to %.1f ms after their time on the sound's clock", mv.id,
+        host_log("movie %u: frames shown from %.1f ms before to %.1f ms after their time on the sound's clock", mv.id,
                  -mv.lead_min * 1e3, mv.lead_max * 1e3);
     mv.thread = NULL;
     if (mv.m)

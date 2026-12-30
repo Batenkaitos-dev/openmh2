@@ -19,6 +19,8 @@
 #include "em.h"
 #include "objhead.h"
 #include "area.h"
+#include "content_area.h"
+#include "content_map.h"
 #include "area_draw.h"
 #include "bgm.h"
 #include "place_rules.h"
@@ -108,7 +110,7 @@ s16 Player_GetAreaPitModel(Player *pl)
     if (Scene_CanPlaceKind2() == 0) {
         return -1;
     }
-    return gAreaFxModels[pl->area][0];
+    return AREA_OR(AT_FXMODELS, gAreaFxModels, pl->area, Pal_ContentNoFx())[0];
 }
 
 /* 1 while the player doesn't flinch: its own timer, an item's

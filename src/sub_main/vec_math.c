@@ -11,6 +11,9 @@
 #include "vec_math.h"
 #include "engine_math.h"
 
+
+
+
 /* A 16-bit angle (ANGLE_TURN to a turn) in radians. */
 f32 Math_AngleToRad(s32 angle)
 {
@@ -285,6 +288,15 @@ f32 Tri_Cross2D(f32 *cornerA, f32 *cornerB, f32 *cornerC)
 
     products[0] = (cornerB[0] - cornerA[0]) * (cornerC[1] - cornerA[1]);
     products[1] = (cornerC[0] - cornerA[0]) * (cornerB[1] - cornerA[1]);
+
+
+
+
+
+
+
+
+
     bitsB = *(s32 *)&products[1];
     bitsA = *(s32 *)&products[0];
     if (bitsA == bitsB + 1) {
