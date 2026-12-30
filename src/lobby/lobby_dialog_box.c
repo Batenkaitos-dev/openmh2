@@ -36,6 +36,7 @@
 #include "menu_widgets.h"
 #include "name_tags.h"
 #include "libc.h"
+#include "pal.h"
 
 /* As this file's calls use it, with s16 coordinates and an s32 kind: with the definition's
  * s32 coordinates and s16 kind, LobbyDialog_DrawWin's and LobbyDialog_Draw's calls compile
@@ -451,6 +452,7 @@ void LobbyDialog_Draw(void)
 
                 Font_SetPos(lineX, y);
             }
+            PC_TEXT_LINE(buf, gLobbyDialogText, (y - (gLobbyDialogY + 30)) / DIALOG_LINE_H);
             Text_Printf(buf);
             if (newline == NULL) {
                 break;

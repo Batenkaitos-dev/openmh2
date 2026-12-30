@@ -19,6 +19,7 @@
 #include "stageobj.h"
 #include "stream.h"
 #include "screen_fade.h"
+#include "pal.h"
 extern u16 gFrameTick; /* sub_main: the frame counter */
 #include "pad.h"
 #include "render_state.h"
@@ -2166,13 +2167,13 @@ void Psp_DrawTexts(void)
     y = gPspStepTextPos[gPspWork->textStep][1];
     for (; *lines != NULL; lines++, y += 24) {
         str = buf;
-        strcpy(buf, *lines);
+        strcpy(buf, PC_TEXT_ICONS(*lines, sizeof(buf)));
         if (buf[0] == '%' && buf[1] == 'a') {
             if (gFrameTick & 0x10) {
                 continue;
             }
             prompt = gPspPromptTexts[1];
-            strcpy(buf, *prompt);
+            strcpy(buf, PC_TEXT_ICONS(*prompt, sizeof(buf)));
             textX = Str_Length(*prompt);
             textX = (640.0f - 10.0f * textX) / 2.0f;
             Font_SetPos(textX, y);
@@ -2182,7 +2183,7 @@ void Psp_DrawTexts(void)
                 continue;
             }
             prompt = gPspPromptTexts[0];
-            strcpy(buf, *prompt);
+            strcpy(buf, PC_TEXT_ICONS(*prompt, sizeof(buf)));
             textX = Str_Length(*prompt);
             textX = (640.0f - 10.0f * textX) / 2.0f;
             Font_SetPos(textX, y);
@@ -2225,13 +2226,13 @@ void Psp_DrawTexts(void)
         y = gPspStepTextPos[3][1];
         for (; *lines != NULL; lines++, y += 24) {
             str = buf;
-            strcpy(buf, *lines);
+            strcpy(buf, PC_TEXT_ICONS(*lines, sizeof(buf)));
             if (buf[0] == '%' && buf[1] == 'a') {
                 if (gFrameTick & 0x10) {
                     continue;
                 }
                 prompt = gPspPromptTexts[1];
-                strcpy(buf, *prompt);
+                strcpy(buf, PC_TEXT_ICONS(*prompt, sizeof(buf)));
                 textX = Str_Length(*prompt);
                 textX = (640.0f - 10.0f * textX) / 2.0f;
                 Font_SetPos(textX, y);
@@ -2241,7 +2242,7 @@ void Psp_DrawTexts(void)
                     continue;
                 }
                 prompt = gPspPromptTexts[0];
-                strcpy(buf, *prompt);
+                strcpy(buf, PC_TEXT_ICONS(*prompt, sizeof(buf)));
                 textX = Str_Length(*prompt);
                 textX = (640.0f - 10.0f * textX) / 2.0f;
                 Font_SetPos(textX, y);
@@ -2285,13 +2286,13 @@ void Psp_DrawTexts(void)
         y = gPspLinePos[0][1];
         for (; *lines != NULL; lines++, y += 24) {
             str = buf;
-            strcpy(buf, *lines);
+            strcpy(buf, PC_TEXT_ICONS(*lines, sizeof(buf)));
             if (buf[0] == '%' && buf[1] == 'a') {
                 if (gFrameTick & 0x10) {
                     continue;
                 }
                 prompt = gPspPromptTexts[1];
-                strcpy(buf, *prompt);
+                strcpy(buf, PC_TEXT_ICONS(*prompt, sizeof(buf)));
                 textX = Str_Length(*prompt);
                 textX = (640.0f - 10.0f * textX) / 2.0f;
                 Font_SetPos(textX, y);
@@ -2301,7 +2302,7 @@ void Psp_DrawTexts(void)
                     continue;
                 }
                 prompt = gPspPromptTexts[0];
-                strcpy(buf, *prompt);
+                strcpy(buf, PC_TEXT_ICONS(*prompt, sizeof(buf)));
                 textX = Str_Length(*prompt);
                 textX = (640.0f - 10.0f * textX) / 2.0f;
                 Font_SetPos(textX, y);

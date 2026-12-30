@@ -1,6 +1,6 @@
 # Making a translation pack
 
-A translation pack changes the words the game shows: the quests' texts, the townspeople's lines, the menus and the help. The
+A translation pack changes the words the game shows: the quests' texts, the townspeople's lines, the menus and the help.
 OpenMH2 ships no translation. It supplies the tools that make a pack, and this guide is for the people who use them. The
 choice of words, and the knowledge of the language they are in, are the author's.
 
@@ -12,15 +12,13 @@ A save state made with a pack loads only if the same pack is chosen again (secti
 | The text | Where it lives | How a pack replaces it |
 |---|---|---|
 | The townspeople's lines (13 dialogue tables), the quests' titles, goals, messages and notices (1,968 quest files) | files of the game's disc | `out`, then `in` (section 3.1) |
-| The menus, the help texts, the names of items and monsters that the game's code draws (about 10,900 strings) | the game's code | `strings`, then `table` (section 3.2) |
+| The menus, the help texts, the names of items and monsters that the game's code draws (about 12,300 strings) | the game's code | `strings`, then `table` (section 3.2) |
 | The letters a language needs and the game's font lacks (accents, `¿`, `ß`) | the font file | `glyphs`, then `font` (section 3.3) |
 
 What a pack **cannot** change:
 
 - **Text that is an image** (a title drawn as a texture, a sign): use a texture pack for those.
 - **Text that players type**: names and chat come from the keyboard, which has no accents.
-- **Strings the game fills in with a float or a code of its own** (`%6.1f`, `%a`, `%y`, `%1`): the table cannot take them. The
-  `strings` command lists them at the end of its file, in comments.
 - **The game's rules.** A pack changes what is drawn. Where the game measures a string to centre it or size a box, it measures
   the original, so a translated title sits as if it were as long as the Japanese one.
 
@@ -101,29 +99,38 @@ From a development tree:
 python3 tools/pc/textpack.py strings --gen build/gen --to work/strings.tsv
 ```
 
-writes one line for every string of the game that has Japanese in it (about 10,900; `--all` adds strings with English words):
+writes one line for every string of the game that has Japanese in it (about 12,300; `--all` adds strings with English words):
 
 ```
 KEY<TAB>SIG<TAB>ORIGINAL<TAB>TEXT
 ```
 
+`--from OLD.TSV` takes over the translations of an older list. The list of a release does so by itself when the game is built
+again. 1.2.1's list has about 1,400 strings that the lists before it left out, among them many with the character `ム` in it.
+
 - `KEY` is the first 8 bytes of the string's SHA-256, as 16 hex digits. The game finds your replacement by it.
-- `SIG` is the string's `%` conversions in order (`%d%-8s`), or `-` for none.
+- `SIG` is the string's `%` codes in order (`%d%-8s`), or `-` for none.
 - `ORIGINAL` is the Japanese, to translate from.
 - `TEXT` is empty. **Write your translation there** in the strings you translate, and leave the others empty. Do not change the
   first three columns.
 
-Your `TEXT` must have **the same `%` conversions as `SIG`, in the same order**: the game hands the original's numbers and names
-to the string. `%d pieces of %-8s` becomes `%d pièces de %-8s`, not `%s pièces`. Colour codes and icons (`~C05`, `~B07`) are yours
-to place. Where the game puts a number or a name into a string before drawing it, the string is looked up after that, so
-translate those lines in the dialogue table instead.
+Your `TEXT` must have **the same `%` codes as `SIG`, in the same order**: the game hands the original's numbers and names
+to the string. `%d pieces of %-8s` becomes `%d pièces de %-8s`, not `%s pièces`. Codes such as `%r`, `%t` or `%1` are the game's
+own and stay too: a button, a blinking line, a number. Colour codes and icons (`~C05`, `~B07`) are yours to place.
+
+**Names inside other lines** (since 1.2.1). Give each name one row and each template one row: `ポーション` once, and the line with
+the `%s` or the `$` once. The game's line is then made from your template and your names, whatever the number in it. A row for one
+whole line, name and number included, still wins over the parts. What players type, their names and their chat, always stays as it is.
+A text with line breaks is one row: keep as many lines as the original has.
 
 ```
-python3 tools/pc/textpack.py table --from work/strings.tsv --pack PACK --charmap charmap.txt
+python3 tools/pc/textpack.py table --from work/strings.tsv --pack PACK --name "My pack" --charmap charmap.txt
 ```
 
-reads your file and writes `PACK/text.tsv`, for the strings whose `TEXT` you filled in, checking each as the game checks it. **One
-fault and nothing is written**; each fault is listed with its line in `strings.tsv`. A Japanese character that you kept is
+reads your file and writes `PACK/text.tsv`, for the strings whose `TEXT` you filled in, and `PACK/pack.ini` if there is none yet. Leave
+`--charmap` out if your language needs no letters of its own. Each text is checked as the game checks it. **One
+fault and nothing is written**; each fault is listed with its line in `strings.tsv`. A line of 128 bytes or more gets a warning:
+the game's boxes cut it. A Japanese character that you kept is
 written as its bytes (`\x82\xa0`), which the game wants, and your letters stay as they are.
 
 ### 3.3 The letters
@@ -263,9 +270,9 @@ Each begins `text.tsv, line N:`.
 | bytes that are not UTF-8 | |
 | the character U+XXXX is not in the character map (a Japanese character is written as its Shift-JIS bytes, \xNN) | add the letter to the map, or write the Japanese character's bytes |
 | a ~ that is not ~~, ~%, ~Cnn, ~Ann or ~Bnn (nn two digits) | |
-| a % that is not a conversion (diouxXcsp, or %%) | write `%%` for a percent sign |
+| a %n, which is no code of the game's (write %% for a percent sign) | |
 | too many conversions | |
-| the replacement's conversions are "...", and the original's (SIG) are not the same | the numbers and names the game hands over must be there, in order |
+| the replacement's % codes are "...", and the original's (SIG) are not the same | the numbers and names the game hands over, and its own codes, must be there, in order; write `%%` for a percent sign |
 | the text is N bytes; the game's text buffer holds 1023 | shorten it |
 
 ### Files
@@ -309,12 +316,14 @@ python3 tools/pc/textpack.py build --archive ARCHIVE --from SOURCE --pack PACK
 ## 7. The limits
 
 - A dialogue table's size may not grow; a quest file may not pass 32,768 bytes.
-- A string is 1,023 bytes or less.
+- A string is 1,023 bytes or less, and a line in one of the game's boxes 127.
 - A character map has 63 letters. The letters share the bytes of the half-width katakana.
 - The fixed boxes of the game are the original's: a Latin letter is half a Japanese character wide, so the text of a box often
   fits, but there is no wrapping. Where a title is centred, it is centred as the original.
+- In a list, a name stands in a column as wide as the game made it: 10 letters for a skill in the skill table, usually 16 for an item and
+  20 for a piece of equipment. A shorter name leaves the rest of its column empty. A longer one moves what stands after it to the right; the
+  skill table cuts it.
 - The game's fonts are monospaced; a letter is 10 pixels wide at most.
-- Strings that contain a float or one of the game's own codes cannot be replaced.
 - Names and chat typed on the game's keyboard stay ASCII and katakana.
 - The tools read the text of the game version this port runs.
 

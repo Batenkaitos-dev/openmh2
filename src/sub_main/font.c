@@ -551,7 +551,13 @@ void Font_Printf(char *fmt, ...)
         if (gFontCache->glyphMode == 0) {
             run->glyphs = (s16 *)(gFontCache->text + gFontCache->textLen);
             va_start(args, fmt);
+#if PLATFORM_PC
+            if (Pal_TextPack) {
+                gFontCache->textLen += Pal_TextFormatRun((char *)run->glyphs, FONT_TEXT_SIZE - gFontCache->textLen, fmt, args);
+            } else
+#endif
             gFontCache->textLen += vsprintf((char *)run->glyphs, fmt, args);
+            PC_TEXT_DRAWN(run->glyphs);
             if (gFontCache->textLen >= FONT_TEXT_SIZE) {
                 gFontCache->textLen = FONT_TEXT_SIZE - 1;
             }
@@ -1249,6 +1255,7 @@ void Sjis_Widen(char *text, char *out)
         }
     }
     *dst = 0;
+    PC_TEXT_SAME(out, text);
 }
 
 extern char gSjisDigits[];

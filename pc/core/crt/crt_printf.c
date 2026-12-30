@@ -48,7 +48,10 @@ typedef struct Sink {
 
 typedef struct CrtVa {
     va_list *ap;
+    const char *(*insert)(const char *s);   /* what a %s puts in for its argument (the text pack); NULL: the argument */
 } CrtVa;
+
+const CrtText *crt_text __attribute__((section("hostbss")));   /* crt_text.h */
 
 /* An integer or pointer argument, widened as the EE's register holds it. */
 static u64 crt_va_int(CrtVa *v)
@@ -545,6 +548,8 @@ static u32 crt_vformat(Sink *s, const u8 *fmt, CrtVa *va)
                     size = prec;
                 break;
             }
+            if (va->insert)
+                gcp = va->insert(gcp);
             gstr = 1;
             size = 0;
             if (prec >= 0) {
@@ -685,7 +690,7 @@ done:
 }
 
 /* -------------------------------------------------------- the functions */
-static s32 fmt_to_buf(char *buf, u32 size, const char *fmt, va_list ap)
+static s32 fmt_to_buf_with(char *buf, u32 size, const char *fmt, va_list ap, const char *(*insert)(const char *s))
 {
     Sink s;
     __builtin_memset(&s, 0, sizeof(s));
@@ -693,7 +698,7 @@ static s32 fmt_to_buf(char *buf, u32 size, const char *fmt, va_list ap)
     s.room = size ? size - 1 : 0;
     va_list ap2;
     va_copy(ap2, ap);
-    CrtVa va = {&ap2};
+    CrtVa va = {&ap2, insert};
     u32 n = crt_vformat(&s, (const u8 *)fmt, &va);
     va_end(ap2);
     if (size) {
@@ -703,20 +708,39 @@ static s32 fmt_to_buf(char *buf, u32 size, const char *fmt, va_list ap)
     return (s32)n;
 }
 
+static s32 fmt_to_buf(char *buf, u32 size, const char *fmt, va_list ap)
+{
+    return fmt_to_buf_with(buf, size, fmt, ap, NULL);
+}
+
+s32 crt_format_text(char *buf, u32 size, const char *fmt, va_list ap, const char *(*insert)(const char *s))
+{
+    return fmt_to_buf_with(buf, size, fmt, ap, insert);
+}
+
 /* The taps (crt_tap.h): the variable arguments are not described (the
  * format string is, and the text written). */
 s32 ps2_sprintf(char *buf, const char *fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
+    if (crt_text)
+        crt_text->print(fmt, ap);
     s32 n = fmt_to_buf(buf, 0xFFFFFFFFu, fmt, ap);
+    if (crt_text)
+        crt_text->made(buf);
     va_end(ap);
     return n;
 }
 
 s32 vsprintf(char *buf, const char *fmt, va_list ap)
 {
-    return fmt_to_buf(buf, 0xFFFFFFFFu, fmt, ap);
+    if (crt_text)
+        crt_text->print(fmt, ap);
+    s32 n = fmt_to_buf(buf, 0xFFFFFFFFu, fmt, ap);
+    if (crt_text)
+        crt_text->made(buf);
+    return n;
 }
 
 s32 vsnprintf(char *buf, s32 size, const char *fmt, va_list ap)
@@ -738,7 +762,7 @@ static s32 Printf(const char *fmt, va_list *ap)
     s.console = 1;
     s.room = 0xFFFFFFFEu;
     crt_so_begin();
-    CrtVa va = {ap};
+    CrtVa va = {ap, NULL};
     u32 n = crt_vformat(&s, (const u8 *)fmt, &va);
     return crt_so_end() ? -1 : (s32)n;
 }

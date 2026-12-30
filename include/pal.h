@@ -47,6 +47,21 @@
  * - PC_TEXT(s) at the top of each of the text layer's entry points (text_layer.c, font.c): s is the string the function was
  *   given, and the text pack (if one is chosen) may answer with its replacement for it (pc/core/io/host_text.c); the same
  *   string without one. Nothing on the PS2.
+ * - The text pack in the lines that the game makes itself (pc/core/pal_text.c has the rules). What the game holds stays the original;
+ *   these name a line's origin, so that the pack's is drawn for it. The first five (to PC_TEXT_SAID) are the string itself on the PS2, the others nothing.
+ *   PC_TEXT_LINES(s, room): the pack's replacement for s, which is copied line by line into a buffer of room bytes: each line is cut to
+ *   it at a whole character. PC_TEXT_ICONS(s, room): the same for a buffer that takes all of it, by a function that draws a button where
+ *   %r stands. PC_TEXT_RUN(s): a run of a finished line that is used as a format. PC_TEXT_PART(part, text): part was cut from text.
+ *   PC_TEXT_SAID(row, who): a row of the chat, said by who (255: the system, whose words are the game's).
+ *   PC_TEXT_FIT(s, room): s becomes its replacement, for a buffer of room bytes.
+ *   PC_TEXT_LINE(out, text, n): out is line n (from 0) of text.
+ *   PC_TEXT_SAME(out, text): out is text by another way than the C library's (full-width letters, a struct's copy). PC_TEXT_SHORT(out, n, text):
+ *   out is text cut to n bytes, with dots. PC_TEXT_PUT(out, text, mark, put): out is text with put (NULL: a
+ *   number, or what a player typed) in the place of its mark, the last '$' or the first '%' and its letter. PC_TEXT_PUT_ALL(out, text, mark,
+ *   fmt, name): out is text with name, printed with fmt, in the place of every mark.
+ *   PC_TEXT_FORMAT_AGAIN(out, call, text): out was made from text by a function that fills in codes of its own; call makes it once more, from
+ *   the pack's text (packText) into packOut. PC_TEXT_NOTICE(text, shown, width): the notice window's text, of which shown characters
+ *   show.
  * - PC_CAM_LATCH(ctl, allowed), PC_CAM_KEYS(ctl, work, camControl), PC_CAM_TURN_STEP(ctl, step), PC_CAM_BLEND(...) and
  *   PC_CAM_TILT_RESET(work): the modern camera's seven places in the game's camera code (pc/core/pal_modcam.c; see Pal_SmoothCamera
  *   below). CamCtl_ReadPad latches the stick; CamFollow_GetKeys turns the stick into the D-pad's key for the turn and moves the tilt;
@@ -82,6 +97,20 @@
 #define PC_SCENE_BEGIN()
 #define PC_SCENE_END()
 #define PC_TEXT(s) ((void)0)
+#define PC_TEXT_DRAWN(s) ((void)0)
+#define PC_TEXT_LINES(s, room) (s)
+#define PC_TEXT_ICONS(s, room) (s)
+#define PC_TEXT_RUN(s) (s)
+#define PC_TEXT_PART(part, text) (part)
+#define PC_TEXT_SAID(row, who) (row)
+#define PC_TEXT_FIT(s, room) ((void)0)
+#define PC_TEXT_LINE(out, text, n) ((void)0)
+#define PC_TEXT_SAME(out, text) ((void)0)
+#define PC_TEXT_SHORT(out, n, text) ((void)0)
+#define PC_TEXT_PUT(out, text, mark, put) ((void)0)
+#define PC_TEXT_PUT_ALL(out, text, mark, fmt, name) ((void)0)
+#define PC_TEXT_FORMAT_AGAIN(out, call, text) ((void)0)
+#define PC_TEXT_NOTICE(text, shown, width) ((void)0)
 #define PC_LOADING_SCREEN(on) ((void)0)
 #define PC_GS_CAMERA(view, proj) ((void)0)
 #define PC_GS_MODEL(handle, top, end, flags, prog, world, mask) ((void)0)
@@ -122,6 +151,33 @@
 #define PC_FREECAM_END() Pal_FreecamEnd()
 #define PC_FREECAM_STAGE(stage) Pal_FreecamStage(stage);
 #define PC_TEXT(s) ((s) = (void *)Pal_Text((const char *)(s)))
+/* The text layer's vsnprintf, for a file that makes its own calls by this name. Without a pack the call is the game's own, from the game's
+ * own file: the comparison with the original sees who calls (Pal_TextFormat is no way round it). */
+#define PC_TEXT_VSNPRINTF(buf, size, fmt, ap) \
+    (Pal_TextPack ? (void)Pal_TextFormat((buf), (size), (fmt), (ap)) : (void)(vsnprintf)((buf), (size), (fmt), (ap)))
+#define PC_TEXT_DRAWN(s) ((void)0)
+#define PC_TEXT_LINES(s, room) ((void *)Pal_TextLines((const char *)(s), (room)))
+#define PC_TEXT_ICONS(s, room) ((char *)Pal_TextIcons((const char *)(s), (room)))
+#define PC_TEXT_RUN(s) ((char *)Pal_TextRun((const char *)(s)))
+#define PC_TEXT_PART(part, text) ((char *)Pal_TextPart((const char *)(part), (const char *)(text)))
+#define PC_TEXT_SAID(row, who) ((char *)Pal_TextSaid((const char *)(row), (who)))
+#define PC_TEXT_FIT(s, room) ((s) = (void *)Pal_TextFit((const char *)(s), (room)))
+#define PC_TEXT_LINE(out, text, n) Pal_TextLine((const char *)(out), (const char *)(text), (n))
+#define PC_TEXT_SAME(out, text) Pal_TextSame((const char *)(out), (const char *)(text))
+#define PC_TEXT_SHORT(out, n, text) Pal_TextShort((const char *)(out), (n), (const char *)(text))
+#define PC_TEXT_PUT(out, text, mark, put) Pal_TextPut((const char *)(out), (const char *)(text), (mark), (const char *)(put))
+#define PC_TEXT_PUT_ALL(out, text, mark, fmt, name) Pal_TextPutAll((const char *)(out), (const char *)(text), (mark), (fmt), (name))
+#define PC_TEXT_FORMAT_AGAIN(out, call, text)                        \
+    do {                                                             \
+        char *packText = (char *)Pal_TextAgain((const char *)(text)); \
+        if (packText != NULL) {                                      \
+            char packOut[2048]; /* a pack's text (TEXT_BUF_SIZE) and what is filled in */ \
+            packOut[0] = 0;                                          \
+            call;                                                    \
+            Pal_TextPair((const char *)(out), packOut);              \
+        }                                                            \
+    } while (0)
+#define PC_TEXT_NOTICE(text, shown, width) ((text) = Pal_TextNotice((text), &(shown), (width)))
 #define PC_LOADING_SCREEN(on) Pal_LoadingScreen(on)
 #define PC_GS_CAMERA(view, proj) Pal_GsCamera((view), (proj))
 #define PC_CAM_LATCH(ctl, allowed) Pal_CamLatch((ctl), (allowed))
@@ -470,8 +526,28 @@ s32 Pal_OfflineHub(void);
  * Pal_HudPivot(x): the pivot, in the 640-wide coordinates the emitters take; Pal_HudPivotEnd: the centre again.
  */
 void Pal_HudMark(void);
-/* PC_TEXT: the text pack's replacement for a string, or the string (pc/core/pal_text.c). */
+/* PC_TEXT and the macros beside it (pc/core/pal_text.c). Pal_TextOf: the replacement, or NULL. Pal_TextFormat and Pal_TextFormatRun are the
+ * text layer's vsnprintf and vsprintf with a pack (AP is a va_list). */
 const char *Pal_Text(const char *s);
+const char *Pal_TextOf(const char *s);
+const char *Pal_TextAgain(const char *s);
+const char *Pal_TextFit(const char *s, u32 room);
+const char *Pal_TextIcons(const char *s, u32 room);
+const char *Pal_TextPart(const char *part, const char *text);
+const char *Pal_TextSaid(const char *row, u32 who);
+void Pal_TextLine(const char *out, const char *text, s32 n);
+const char *Pal_TextLines(const char *s, u32 room);
+const char *Pal_TextRun(const char *s);
+void Pal_TextSame(const char *out, const char *text);
+void Pal_TextShort(const char *out, u32 n, const char *text);
+void Pal_TextPut(const char *out, const char *text, char mark, const char *put);
+void Pal_TextPutAll(const char *out, const char *text, const char *mark, const char *fmt, const char *name);
+void Pal_TextPair(const char *out, const char *with);
+char *Pal_TextNotice(char *text, s32 *shown, s32 width);
+extern int Pal_TextPack;   /* 1 with a pack that has a table of texts */
+void Pal_TextDrawn(const char *s);
+s32 Pal_TextFormat(char *buf, s32 size, const char *fmt, __builtin_va_list ap);
+s32 Pal_TextFormatRun(char *buf, s32 room, const char *fmt, __builtin_va_list ap);
 void Pal_HudPacket(u32 *packet, s32 frameWidth);
 void Pal_HudPivot(s32 x);
 void Pal_HudPivotEnd(void);

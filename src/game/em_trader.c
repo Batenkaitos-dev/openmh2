@@ -35,6 +35,7 @@
 #include "libc.h"
 #include "vec_math.h"
 #include "save.h"
+#include "pal.h"
 /* prototypes of callees */
 s32 EmMotion_PassedFrameScaled(void *p, f32 frame, s32 layer);
 /* unit's own declaration: declared here as the callers use it; with the definition's s16 (void *obj, u8 state, u8 sub), the calls in EmTrader_TurnToYaw and EmPlesioth_WaitForBait compile differently */
@@ -272,6 +273,7 @@ void EmTrader_FormatMessage(Em *em, EmTraderWork *w)
         }
     }
     *dst = 0;
+    PC_TEXT_PUT_ALL(gEmTraderMsgBufs + (w->msgBuf << 8), w->msg.text, "||", "~C05%s~C00", gItemNames[em->msgItem]);
 }
 
 /*

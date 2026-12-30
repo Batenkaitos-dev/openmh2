@@ -65,6 +65,11 @@ extern unsigned char DataC_sub_main_BssLo[], DataC_sub_main_BssHi[];
 /* The overlay active in each window (pal_ovcall.h): what a call by address reaches. */
 int Pal_OverlayWindowActive[PAL_OVCALL_WINDOWS];
 
+/* The image each window's overlay was loaded with, its code and data without the .bss (PS2 addresses). */
+static struct Image {
+    unsigned int lo, hi;
+} sImage[PAL_OVCALL_WINDOWS];
+
 /* MH2_OVERLAY_BSS=poison: the end (a PS2 address) of what the window's loads have written so far. */
 static unsigned int sWindowHigh[PAL_OVCALL_WINDOWS];
 
@@ -161,7 +166,16 @@ void Pal_OverlayActivate(int id, unsigned int load, int imageSize, int bssSize)
     /* 3. The window's active overlay (an OverlayId this file doesn't list, a test's: no window). */
     if (o) {
         Pal_OverlayWindowActive[o->group] = id;
+        sImage[o->group].lo = load;
+        sImage[o->group].hi = load + (unsigned int)imageSize;
     }
+}
+
+int Pal_OverlayImage(int window, const char **at, unsigned int *size)
+{
+    *at = (const char *)Pal_EeRam + sImage[window].lo;
+    *size = sImage[window].hi - sImage[window].lo;
+    return Pal_OverlayWindowActive[window];
 }
 
 /* ---- calls by address (pal_ovcall.h) ---- */

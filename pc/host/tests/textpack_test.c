@@ -125,7 +125,7 @@ int main(int argc, char **argv)
     put(dir, "text.tsv", "0123456789abcdef\t-\tHello\n0123456789abcdef\t-\tAgain\n");
     Check(textpack_check(dir, why, sizeof(why)) != 0 && strstr(why, "line 2") && strstr(why, "twice"), "a key given twice");
     put(dir, "text.tsv", "0123456789abcdef\t%d\tHello\n");
-    Check(textpack_check(dir, why, sizeof(why)) != 0 && strstr(why, "conversions"), "a replacement with other conversions than the original");
+    Check(textpack_check(dir, why, sizeof(why)) != 0 && strstr(why, "% codes"), "a replacement with other conversions than the original");
 
     /* the launcher's check names the pack as it is shown, and no path of this machine */
     {

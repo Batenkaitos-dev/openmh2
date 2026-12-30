@@ -18,6 +18,7 @@
 #include "stageobj.h"
 #include "stream.h"
 #include "screen_fade.h"
+#include "pal.h"
 extern s32 gVSyncCount; /* main: +1 every VBlank */
 extern s32 gLoadLastVSync; /* sub_main: gVSyncCount when the loader last ran a frame */
 extern u16 gFrameTick; /* sub_main: the frame counter */
@@ -1309,7 +1310,7 @@ void Gallery_DrawList(GalWork *gal)
         numberX = x + Str_Length(num) * 9;
         Font_SetSpacing(16, 16);
         Font_SetPos(numberX, y + 1);
-        strcpy(buf, gal->names[gal->listTop + i]);
+        strcpy(buf, PC_TEXT_ICONS(gal->names[gal->listTop + i], sizeof(buf)));
         for (;;) {
             scan = strchr(buf, '%');
             if (!scan != 0) {
@@ -1404,7 +1405,7 @@ void Gallery_DrawEntryPage(GalWork *gal)
             if (strcmp(head, D_006D06F0) == 0) {
                 x = (36 - Str_Length(*line)) * 8 / 2;
                 Font_SetPos(x + 308, y);
-                strcpy(buf, *line);
+                strcpy(buf, PC_TEXT_ICONS(*line, sizeof(buf)));
                 centredX = x + 308;
                 for (;;) {
                     scan = strchr(buf, '%');
@@ -1420,7 +1421,7 @@ void Gallery_DrawEntryPage(GalWork *gal)
                 Font_Printf(buf);
             } else if (strlen(*line) != 0) {
                 Font_SetPos(308, y);
-                strcpy(buf, *line);
+                strcpy(buf, PC_TEXT_ICONS(*line, sizeof(buf)));
                 for (;;) {
                     scan = strchr(buf, '%');
                     if (!scan != 0) {

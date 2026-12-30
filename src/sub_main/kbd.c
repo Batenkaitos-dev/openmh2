@@ -27,6 +27,7 @@
 #include "camera.h"
 #include "pad.h"
 #include "sound.h"
+#include "pal.h"
 #pragma optimization_level 4
 
 #include "ee_stdarg.h"
@@ -42,6 +43,9 @@
 #include "font.h"
 #include "libusbkb.h"
 void vsnprintf(char *buf, s32 size, const char *fmt, va_list ap); /* vsnprintf */
+#if PLATFORM_PC
+#define vsnprintf(buf, size, fmt, ap) PC_TEXT_VSNPRINTF(buf, size, fmt, ap) /* what a %s puts in may come from the text pack (pal.h) */
+#endif
 void Font_Printf(const char *fmt, ...);
 extern s32 gTextOff;
 char *strcat(char *dst, char *src); /* strcat */
@@ -2651,6 +2655,7 @@ void Kbd_Printf(const char *fmt, ...)
     char buf[1024];
     va_list args;
 
+    PC_TEXT(fmt);
     if (gTextOff == 0) {
         va_start(args, fmt);
         vsnprintf(buf, 1023, fmt, args);

@@ -59,6 +59,23 @@ HOST void Host_TextClose(void);
 HOST const char *Host_TextWhy(void);
 HOST unsigned int Host_TextCount(void);
 HOST const char *Host_TextLookup(const char *s);
+/* 1 when a table is loaded; and the table's row for a string, or NULL. */
+HOST int Host_TextOn(void);
+HOST const char *Host_TextRow(const char *s);
+/* The strings the game makes itself (pc/core/pal_text.c), kept by address and bytes: what the string at s is and what the pack makes of it
+ * (NULL: nothing else). Host_TextMade with TEXT_MADE_NONE forgets it. A string Host_TextMadeOf hands out stays valid until 256 others
+ * have been given up. */
+#define TEXT_MADE_NONE 0   /* not known */
+#define TEXT_MADE_OWN 1    /* the game's own words, whole or in part */
+#define TEXT_MADE_TYPED 2  /* only what a player typed */
+#define TEXT_MADE_OTHER 3  /* neither, in a place where the program's own strings stand */
+HOST void Host_TextMade(const char *s, int kind, const char *with);
+HOST int Host_TextMadeOf(const char *s, const char **with);
+/* 1 for a string of the executable itself: a table's or a literal that still stands as the file has it. Host_TextKeepProgram keeps a copy of
+ * the data that can be written, before the game runs. Host_TextStands: the string at s is that of COPY, a copy of the SIZE bytes at AT. */
+HOST void Host_TextKeepProgram(void);
+HOST int Host_TextInProgram(const char *s);
+HOST int Host_TextStands(const char *s, const char *at, const char *copy, unsigned int size);
 /* The open pack's hash (64 lower-case hex digits and a NUL): 0, or -1 when no pack is open. */
 HOST int Host_DiscPackHash(char hex[65]);
 /* The pack's file for a name (as Host_DiscFind takes it, or a key like "DATA.BIN/0/00050"): 0 with its first sector and

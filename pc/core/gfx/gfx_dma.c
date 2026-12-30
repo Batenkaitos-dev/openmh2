@@ -168,15 +168,15 @@ static void DmaSink(int ch, u32 addr, u32 qwc, int spr)
 
 /* The HUD's corner labels (pc/core/pal_hud.c, --hud-corners): the next labelled packet's data in a transfer, and its bytes handed on
  * moved (a copy) or as they are. */
-s32 Pal_HudCornerNext(u32 from, u32 end, u32 *at, u32 *qwc);
+s32 Pal_HudCornerNext(const void *mem, u32 from, u32 end, u32 *at, u32 *qwc);
 const void *Pal_HudCornerMove(const void *p, u32 n, void *buf);
-s32 Pal_HudHideNext(u32 from, u32 end, u32 *at, u32 *qwc);
+s32 Pal_HudHideNext(const void *mem, u32 from, u32 end, u32 *at, u32 *qwc);
 
 /* DmaSink for a chain's data, which cuts the transfer at the edges of the 2D packets that an anchored element queued (the labels of PC_GS_ANCHOR; VIF1 only): the
  * ring gets MH2IPC_REC_ANCHOR before such a packet's data and after it, so the renderer knows which GIF data is the element's. The VIF takes the same words in the
  * same order (it takes them 64 quadwords at a time in any case); with no label (a release build has none) it is DmaSink.
- * It also cuts the transfer at the HUD's corner labels (pal_hud.c): such a packet's data goes on as one piece, moved in a copy when
- * its bytes are the label's, so the pass and the VIF get the same moved bytes and the game's memory is not written. Each turn takes
+ * It also cuts the transfer at the HUD's corner labels (pal_hud.c) whose packets still lie there: such a packet's data goes on as one
+ * piece, moved in a copy, so the pass and the VIF get the same moved bytes and the game's memory is not written. Each turn takes
  * the lower of the next anchor label and the next corner label; when both start at the same quadword the anchor's is taken (an
  * anchored element is placed from its 3D point and stays). With no corner label (the option off) the loop is the anchors' alone. */
 static void DmaSinkL(int ch, u32 addr, u32 qwc, int spr)
@@ -191,7 +191,7 @@ static void DmaSinkL(int ch, u32 addr, u32 qwc, int spr)
     while (qwc) {
         const u32 from = addr & 0x0FFFFFF0u, end = from + qwc * 16;
         const int a = Ipc_GsAnchorNext(from, end, &at, &n);
-        if (Pal_HudCornerNext(from, end, &cat, &cn) && (!a || cat < at)) {
+        if (Pal_HudCornerNext(Mem(addr & 0x7FFFFFF0u), from, end, &cat, &cn) && (!a || cat < at)) {
             u32 clead = (cat - from) / 16;
             if (clead) {
                 DmaSink(ch, addr, clead, 0);
@@ -223,7 +223,7 @@ static void DmaSinkL(int ch, u32 addr, u32 qwc, int spr)
             u32 left = n, hat, hn;
             while (left) {
                 const u32 f = addr & 0x0FFFFFF0u;
-                if (Pal_HudHideNext(f, f + left * 16, &hat, &hn)) {
+                if (Pal_HudHideNext(Mem(addr & 0x7FFFFFF0u), f, f + left * 16, &hat, &hn)) {
                     u32 hlead = (hat - f) / 16;
                     if (hlead) {
                         DmaSink(ch, addr, hlead, 0);

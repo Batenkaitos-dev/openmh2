@@ -212,12 +212,12 @@ def main():
     (out / "built.txt").write_text(f"kit {kit_id}\n")
     # The program's strings, as the work file a translation starts from (text packs: tools/pc/textpack.py). They are read from the data
     # tables just made, which the work folder's removal takes, so the list is made now. A failure here costs nothing: the game is built,
-    # and the author can make the list again with the tool.
+    # and the author can make the list again with the tool. What an author has filled in in the list of the game before is taken over.
     strings = out / "strings.tsv"
-    strings.unlink(missing_ok=True)
     if (tree / "tools" / "pc" / "textpack.py").exists():
         tmp_s = out / "strings.tsv.tmp"
-        rc, tail = run(py_ + ["tools/pc/textpack.py", "strings", "--gen", "build/gen", "--to", tmp_s], env, tree)
+        rc, tail = run(py_ + ["tools/pc/textpack.py", "strings", "--gen", "build/gen", "--to", tmp_s] +
+                       (["--from", strings] if strings.exists() else []), env, tree)
         if rc == 0 and tmp_s.exists():
             os.replace(tmp_s, strings)
         else:

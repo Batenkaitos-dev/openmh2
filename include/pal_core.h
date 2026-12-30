@@ -47,6 +47,9 @@ void Pal_RegisterLowRange(const char *what, const void *lo, unsigned int size);
  * the file's header.
  */
 void Pal_OverlayActivate(int id, unsigned int load, int imageSize, int bssSize);
+/* The image that a window's overlay was loaded with (its code and data, not its .bss) and the OverlayId; 0 for none. The game uses the
+ * place for other things once it is done with the overlay. */
+int Pal_OverlayImage(int window, const char **at, unsigned int *size);
 /* Pal_OverlayInit reads MH2_OVERLAY_BSS: main calls it before any game code runs
  * (Pal_OverlayActivate calls it too if nobody has). */
 void Pal_OverlayInit(void);

@@ -26,6 +26,7 @@
 #include "item_shop.h"
 #include "my_house.h"
 #include "menu_widgets.h"
+#include "pal.h"
 
 s32 strlen(const char *s);
 s32 Str_Length(char *s);
@@ -118,6 +119,7 @@ char *Text_FillDollar(char *fmt, s32 n)
     }
     Str_FromInt(n, mark);
     strcat(gTextFillBuf, strrchr(fmt, '$') + 1);
+    PC_TEXT_PUT(gTextFillBuf, fmt, '$', NULL);
     return gTextFillBuf;
 }
 
@@ -135,6 +137,7 @@ char *Text_FillDollar2(s32 n)
     }
     Str_FromInt(n, mark);
     strcat(gTextFill2Buf, strrchr(gTextFillBuf, '$') + 1);
+    PC_TEXT_PUT(gTextFill2Buf, gTextFillBuf, '$', NULL);
     return gTextFill2Buf;
 }
 
@@ -152,6 +155,7 @@ char *Text_FillDollarFmt(char *fmt, char *name)
     }
     sprintf(mark, gTextFillNameFmt, name);
     strcat(gTextFillFmtBuf, strrchr(fmt, '$') + 1);
+    PC_TEXT_PUT(gTextFillFmtBuf, fmt, '$', NULL);
     return gTextFillFmtBuf;
 }
 

@@ -43,6 +43,7 @@
 #include "village_offers.h"
 #include "libc.h"
 #include "sprite_queue.h"
+#include "pal.h"
 
 /* The clock's centre on screen, the pivot of its turning pieces. */
 #define CLOCK_CENTER_X 72
@@ -446,6 +447,7 @@ void VillageClock_Draw(void)
         break;
     }
     seasonColor = gSeasonColors[season];
+    PC_HUD_CORNER(PAL_HUD_LEFT);
     VillageClock_DrawRing(faceColor);
     VillageClock_DrawDays();
     Icon_Draw(16, 22, 112, 79, faceColor, ICON_CLOCK_FACE);
@@ -461,6 +463,7 @@ void VillageClock_Draw(void)
         Menu_DrawMailIcon(130, 26);
         VillageClock_DrawChatMark(160, 28);
     }
+    PC_HUD_CORNER_END();
 }
 
 /* The seasons' colours (packed RGBA, by SEASON_*); the fourth entry is

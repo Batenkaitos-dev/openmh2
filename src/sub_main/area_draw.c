@@ -66,6 +66,7 @@
 #include "main.h"
 #include "rand.h"
 #include "vec_math.h"
+#include "pal.h"
 #include "ram_areas.h"   /* RAM_AREA: a pointer into an overlay window (gAreaPropData_43_0) */
 #include "gm_em.h"
 #include "content_area.h"
@@ -8346,6 +8347,7 @@ void TextNotice_Draw(DrawSlot *slot)
                 break;
             }
         }
+        PC_TEXT_LINE(line, banner->text, n);
         Font_SetPos(320.0f - 10.0f * (banner->width[n] / 2.0f), (s16)obj->pos[1] + n * 20);
         Text_Printf("%s", line);
     }

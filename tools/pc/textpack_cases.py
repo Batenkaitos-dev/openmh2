@@ -27,7 +27,10 @@ GOOD_TSV = (
     + K[2] + "\t-\tcaf\u00e9 \u00e0 la m\u00e9r\n"
     + K[3] + "\t-\t~C05 colour ~~ tilde ~% percent ~A02 ~B07\n"
     + K[4] + "\t-\t\\x82\\xa0 kept\n"
-    + K[5] + "\t%5.2d\t%5.2d%% done\\n\n").encode("utf-8")
+    + K[5] + "\t%5.2d\t%5.2d%% done\\n\n"
+    + K[6] + "\t%r\tNo card.%r\n"
+    + K[7] + "\t%02d%3+d%6.1f\t~C%02d%3+d of %6.1f\n"
+    + K[8] + "\t%1%2%\tSlot %1, slot %2: +5%\n").encode("utf-8")
 
 
 class Case:
@@ -123,7 +126,10 @@ def cases():
     add("tsv_japanese_utf8", with_tsv((K[9] + "\t-\t\u3042\n").encode("utf-8")), "a Japanese character in UTF-8")
     add("tsv_bad_tilde", with_tsv((K[9] + "\t-\ta ~X\n").encode()), "a ~ that is no code")
     add("tsv_tilde_short", with_tsv((K[9] + "\t-\t~C5\n").encode()), "~C with one digit")
-    add("tsv_bad_percent", with_tsv((K[9] + "\t-\t100%!\n").encode()), "a % that is no conversion")
+    add("tsv_bad_percent", with_tsv((K[9] + "\t-\t100%!\n").encode()), "a percent sign that the original lacks")
+    add("tsv_percent_n", with_tsv((K[9] + "\t%n\ta %n\n").encode()), "a %n")
+    add("tsv_own_code_missing", with_tsv((K[9] + "\t%r\tNo card.\n").encode()), "a code of the game's own, missing")
+    add("tsv_own_code_other", with_tsv((K[9] + "\t%t\tWait.%r\n").encode()), "another code of the game's own")
     add("tsv_sig_extra", with_tsv((K[9] + "\t-\t%d items\n").encode()), "a conversion the original lacks")
     add("tsv_sig_missing", with_tsv((K[9] + "\t%d\titems\n").encode()), "a conversion the original has, missing")
     add("tsv_sig_order", with_tsv((K[9] + "\t%d%s\t%s %d\n").encode()), "the conversions in another order")

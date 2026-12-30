@@ -40,6 +40,7 @@
 #include "member_card.h"
 #include "name_tags.h"
 #include "libc.h"
+#include "pal.h"
 
 extern NetUser gNetUsers[];
 extern LobbyMenu *gLobbyMenu;
@@ -407,7 +408,9 @@ void LobbyMenu_DrawMemberNames(MenuTask *task)
     u8 flags;
     u8 colorIdx;
 
+    PC_HUD_CORNER(PAL_HUD_LEFT);
     TownPc_DrawTargetBanner(task);
+    PC_HUD_CORNER_END();
     Gs_SetState(RS_ALPHA_REF, 0);
     Text_SetSize(task->textSize);
     Tex_Prepare(1, 341);

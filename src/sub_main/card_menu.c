@@ -39,6 +39,7 @@
 #include "syssave.h"
 #include "syssettings.h"
 #include "qsync.h"
+#include "pal.h"
 #include "sub_main/card_menu.h"   /* the texts this file uses (tools/content_gen.py) */
 #include "render_state.h"
 #include "sound.h"
@@ -1438,12 +1439,14 @@ s16 NetMenu_DrawMessage(s32 x, s16 y, s32 id)
                         *pct = 0;
                         strcat(line, gNetMenuMsgLines40[NETMENU_MSG_OLD_GAME_TITLES - NETMENU_MSG_LINES40][gOldGameKind - 1U]);
                         strcat(line, strchr((char *)text, '%') + 2);
+                        PC_TEXT_PUT(line, text, '%', gNetMenuMsgLines40[NETMENU_MSG_OLD_GAME_TITLES - NETMENU_MSG_LINES40][gOldGameKind - 1U]);
                         break;
                     case 'p':
                         sprintf(num, "%d", menu->oldSlot + 1);
                         Sjis_Widen(num, wideNum);
                         pct[0] = wideNum[0];
                         pct[1] = wideNum[1];
+                        PC_TEXT_PUT(line, text, '%', NULL);
                         break;
                     case 'i':
                         *pct = 0;
@@ -1457,6 +1460,7 @@ s16 NetMenu_DrawMessage(s32 x, s16 y, s32 id)
                         Sjis_Widen(name, wide);
                         strcat(line, wide);
                         strcat(line, strchr((char *)text, '%') + 2);
+                        PC_TEXT_PUT(line, text, '%', NULL);
                         break;
                     case 'q':
                         *pct = 0;
@@ -1474,6 +1478,7 @@ s16 NetMenu_DrawMessage(s32 x, s16 y, s32 id)
                             }
                         }
                         strcat(line, strchr((char *)text, '%') + 2);
+                        PC_TEXT_PUT(line, text, '%', NULL);
                         break;
                     }
                 }

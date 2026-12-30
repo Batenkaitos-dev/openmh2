@@ -42,6 +42,7 @@
 #include "rand.h"
 #include "talk.h"
 #include "town_players.h"
+#include "pal.h"
 
 extern s32 gTownMode;
 extern s32 gTownMenuOpen;
@@ -293,6 +294,8 @@ void HairMenu_LoadPage(s16 page)
             if (HairMenu_IsUnlocked(id) == 1) {
                 if (n >= first && n <= last) {
                     memcpy(((HairMenuWork *)base)->list, src, sizeof(HairStyle));
+                    PC_TEXT_SAME(((HairMenuWork *)base)->list[0].name[0], ((HairStyle *)src)->name[0]);
+                    PC_TEXT_SAME(((HairMenuWork *)base)->list[0].name[1], ((HairStyle *)src)->name[1]);
                     base += sizeof(HairStyle);
                     count++;
                 }

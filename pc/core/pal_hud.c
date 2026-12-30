@@ -74,7 +74,8 @@ void Pal_HudPivot(s32 x)
  * 80 of the 640) toward its side's edge; a vertex at or past a frame edge stays. The game's memory is never written, so
  * the option is the picture's alone: the game's state is the same with it on or off. A label lives until its slot or its address
  * is labelled again, and is good while the bytes hash the same (the game hands the same display list over again on
- * steps where it draws no new one); other bytes at its address are drawn as they are. Nothing of it is state.
+ * steps where it draws no new one). Other bytes at its address (a later frame's model, when the packets lie elsewhere) are
+ * handed on as they are and in one piece with what surrounds them: the lookup passes such a label over. Nothing of it is state.
  */
 #define CORNER_DEPTH 8
 #define CORNER_LABELS 1024u
@@ -284,8 +285,27 @@ static void CornerHideDrop(const u32 *queued)
     }
 }
 
-/* For the DMA emulation (gfx_dma.c): the lowest-addressed label whose data starts in [from, end); its data's address and size. */
-s32 Pal_HudCornerNext(u32 from, u32 end, u32 *at, u32 *qwc)
+/* Whether label idx is good for the bytes at p, its address, of which the transfer holds room quadwords: the label's data is whole in the
+ * transfer, and the bytes are still the ones it was made for. */
+static s32 CornerGood(u32 idx, const u8 *p, u32 room)
+{
+    const CornerLabel *l = &sCornerLabels[idx];
+    u32 skip = 0;
+
+    if (l->qwc > room) {
+        return 0;
+    }
+    if (CornerHash(p - skip, l->qwc * 16 + skip) != l->hash) {
+        return 0;
+    }
+    return 1;
+}
+
+/* For the DMA emulation (gfx_dma.c): the lowest-addressed good label whose data starts in [from, end) (mem: the bytes at from); its data's
+ * address and size. A label that is not good is passed over: a transfer cut at its edges would cut what lies there now, and the second pass
+ * (gfx_pass.c, FindMatrix) looks for a draw's matrix in one piece: a model cut in its first quadwords was left at the step's own place in an
+ * in-between frame, and a gap opened between it and the ground beside it. */
+s32 Pal_HudCornerNext(const void *mem, u32 from, u32 end, u32 *at, u32 *qwc)
 {
     u32 a;
 
@@ -295,6 +315,9 @@ s32 Pal_HudCornerNext(u32 from, u32 end, u32 *at, u32 *qwc)
     for (a = from; a < end; a += 16) {
         u32 k = sCornerMap[(a >> 4) & (CORNER_MAP - 1)];
         if (k && sCornerLabels[k - 1].at == a) {
+            if (!CornerGood(k - 1, (const u8 *)mem + (a - from), (end - a) / 16)) {
+                    continue;
+            }
             *at = a;
             *qwc = sCornerLabels[k - 1].qwc;
             sCornerNext = (s32)k - 1;
@@ -305,7 +328,7 @@ s32 Pal_HudCornerNext(u32 from, u32 end, u32 *at, u32 *qwc)
 }
 
 /* The same for the labels of the freecam's hide alone (inside an anchored element's span the corner labels stay, the hide labels do not). */
-s32 Pal_HudHideNext(u32 from, u32 end, u32 *at, u32 *qwc)
+s32 Pal_HudHideNext(const void *mem, u32 from, u32 end, u32 *at, u32 *qwc)
 {
     u32 a;
 
@@ -314,7 +337,7 @@ s32 Pal_HudHideNext(u32 from, u32 end, u32 *at, u32 *qwc)
     }
     for (a = from; a < end; a += 16) {
         u32 k = sCornerMap[(a >> 4) & (CORNER_MAP - 1)];
-        if (k && sCornerLabels[k - 1].at == a && sCornerLabels[k - 1].side == HUD_HIDE) {
+        if (k && sCornerLabels[k - 1].at == a && sCornerLabels[k - 1].side == HUD_HIDE && CornerGood(k - 1, (const u8 *)mem + (a - from), (end - a) / 16)) {
             *at = a;
             *qwc = sCornerLabels[k - 1].qwc;
             sCornerNext = (s32)k - 1;
@@ -324,20 +347,13 @@ s32 Pal_HudHideNext(u32 from, u32 end, u32 *at, u32 *qwc)
     return 0;
 }
 
-/* The data of the label Pal_HudCornerNext found (n quadwords at p, in the game's memory): a moved copy in buf when the
- * bytes are the label's and whole, else p as it is. */
+/* The data of the label Pal_HudCornerNext found (n quadwords at p, in the game's memory), as a moved copy in buf. */
 const void *Pal_HudCornerMove(const void *p, u32 n, void *buf)
 {
     CornerLabel *l = &sCornerLabels[sCornerNext];
-    u32 *xyz[16], *g, skip = 0;
+    u32 *xyz[16], *g;
     s32 i, count, dx, left, right;
 
-    if (n != l->qwc) {
-        return p;
-    }
-    if (CornerHash((const u8 *)p - skip, n * 16 + skip) != l->hash) {
-        return p;
-    }
     g = (u32 *)buf;
     memcpy(buf, p, n * 16);
     if (l->side == HUD_HIDE) {

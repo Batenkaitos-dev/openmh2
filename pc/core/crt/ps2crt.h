@@ -74,4 +74,6 @@ u32 crt_unseen_count(void);
 int crt_unseen_get(u32 i, const char **func, const char **fmt, u32 *count);
 #define CRT_UNSEEN(func, ...) crt_unseen(func, __VA_ARGS__)
 
+#include "crt_text.h"   /* the text pack's hooks */
+
 #endif /* PS2CRT_H */

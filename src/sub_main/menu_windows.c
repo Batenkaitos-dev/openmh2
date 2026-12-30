@@ -11412,6 +11412,7 @@ void Window_DrawText(void *window, s16 *pos, u8 *text)
     frame.color2 = panel->color2;
     WindowFrame_Draw(&frame, 0);
     if (src != NULL) {
+        src = PC_TEXT_LINES(src, sizeof(buf));
         Font_SetSpacing(panel->charW, panel->charH);
         if (panel->rgbText == 0) {
             Text_SetColor(panel->textColor);
@@ -11580,6 +11581,7 @@ void Window_DrawTextAlpha(Window *win, u8 *text, u8 alpha)
     }
     WindowFrame_Draw(&frame, 0);
     if (text != NULL) {
+        text = PC_TEXT_LINES(text, sizeof(buf));
         y = win->y;
         Gfx_SetBlend(GFX_BLEND_SRC_ALPHA, GFX_BLEND_INV_SRC_ALPHA);
         Font_SetSpacing(win->charW, win->charH);
@@ -13469,6 +13471,7 @@ void Notice_Draw(void)
     step = lineH + gChatSizeLineGaps[i];
     charsLeft = gNoticeShownChars;
     src = gChat.notice;
+    PC_TEXT_NOTICE(src, charsLeft, 22);
     if (charsLeft > 0) {
         do {
             line = src;

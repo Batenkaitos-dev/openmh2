@@ -18,6 +18,7 @@ __attribute__((weak)) void Kern_InitIo(void) {}
 __attribute__((weak)) void Kern_InitGfx(void) {}
 __attribute__((weak)) void Kern_InitSnd(void) {}
 __attribute__((weak)) void Kern_InitVerify(void) {}
+__attribute__((weak)) void Kern_InitText(void) {}
 __attribute__((weak)) void Kern_InitIpc(void) {}
 
 int g_kern_log;
@@ -52,6 +53,7 @@ void Kern_Start(u64 maxFrames, int argc, char **argv)
     KVblank_SetStop(maxFrames);
     Kern_InitIpc();     /* the host's connection first, so that a fatal error from here on reaches it */
     Io_Init(argc, argv);
+    Kern_InitText();    /* the text pack is open: its hooks (pc/core/pal_text.c) */
     Gfx_Init();
     Kern_InitIo();
     Kern_InitGfx();

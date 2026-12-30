@@ -15,6 +15,7 @@ import struct
 import textpack as tp
 
 TEXT_LIMIT = 1024       # the game's text buffer, with its NUL (TEXT_BUF_SIZE)
+LINE_LIMIT = 128        # a line of a box or a help text, with its NUL (Window_DrawText): the core cuts a longer one
 INI_LIMIT = 16384       # pack.ini
 MAP_LIMIT = 8192        # the character map
 FONT_FILE = 5906        # DATA.BIN file 0: the glyph bits of the game's font
@@ -43,9 +44,29 @@ def utf8_one(b, i):
     return ord(ch), n
 
 
+def code_end(s, i):
+    """The end of the % code at s[i], and its kind: 1 a conversion (% flags width .precision length letter, the flags and digits in any
+    order), 2 a %n, 0 a code of the game's own (%r, %t, %1) or a percent sign alone. The core's CodeEnd."""
+    n = len(s)
+    q = i + 1
+    while q < n and s[q] in b"-+ #0123456789.*":
+        q += 1
+    m = q
+    while m < n and s[m] in b"hlLqjzt":
+        m += 1
+    if m < n and s[m] in b"diouxXcspfeEgGn":
+        return m + 1, 2 if s[m] == 0x6E else 1
+    if q == i + 1 and q < n and (0x61 <= s[q] <= 0x7A or 0x41 <= s[q] <= 0x5A):
+        return q + 1, 0
+    q = i + 1
+    while q < n and 0x30 <= s[q] <= 0x39:
+        q += 1
+    return q, 0
+
+
 def scan_codes(s, strict_tilde=True):
-    """The % conversions of the bytes s written one after the other, and a reason (None when the ~ codes and the conversions are
-    well formed). The core's CheckCodes: a two-byte character is skipped as a unit. With strict_tilde false a ~ that is not a code
+    """The % codes of the bytes s written one after the other, and a reason (None when the ~ codes and the % codes are well
+    formed). The core's CheckCodes: a two-byte character is skipped as a unit. With strict_tilde false a ~ that is not a code
     is passed over (the way to read an original, which the core does not check)."""
     conv = b""
     n = len(s)
@@ -68,38 +89,24 @@ def scan_codes(s, strict_tilde=True):
                 i += 2
             elif p1 in b"ABC" and p1 and 0x30 <= at(i + 2) <= 0x39 and 0x30 <= at(i + 3) <= 0x39:
                 i += 4
+            elif p1 in b"ABC" and p1 and at(i + 2) == 0x25:   # its digits are printed (~C%02d)
+                i += 2
             elif strict_tilde:
                 return conv.decode("ascii"), "a ~ that is not ~~, ~%, ~Cnn, ~Ann or ~Bnn (nn two digits)"
             else:
                 i += 1
             continue
         if c == 0x25:   # %
-            j = i + 1
-            if at(j) == 0x25:
-                i = j + 1
+            if at(i + 1) == 0x25:
+                i += 2
                 continue
-            while j < n and s[j] in b"-+ #0":
-                j += 1
-            if at(j) == 0x2A:
-                j += 1
-            else:
-                while 0x30 <= at(j) <= 0x39:
-                    j += 1
-            if at(j) == 0x2E:
-                j += 1
-                if at(j) == 0x2A:
-                    j += 1
-                else:
-                    while 0x30 <= at(j) <= 0x39:
-                        j += 1
-            while j < n and s[j] in b"hlLzjt":
-                j += 1
-            if j >= n or s[j] not in b"diouxXcsp":
-                return conv.decode("ascii"), "a % that is not a conversion (diouxXcsp, or %%)"
-            if len(conv) + (j - i) + 2 >= 200:
+            j, kind = code_end(s, i)
+            if kind == 2:
+                return conv.decode("ascii"), "a %n, which is no code of the game's (write %% for a percent sign)"
+            if len(conv) + (j - i) + 1 >= 200:
                 return conv.decode("ascii"), "too many conversions"
-            conv += s[i:j + 1]
-            i = j + 1
+            conv += s[i:j]
+            i = j
             continue
         i += 1
     return conv.decode("ascii"), None
@@ -181,7 +188,7 @@ def check_entry(l, cmap, seen):
         return None, None, bad
     sig_ok = (conv == "") if sig == b"-" else (conv.encode("ascii") == sig)
     if not sig_ok:
-        return None, None, "the replacement's conversions are \"%s\", and the original's (SIG) are not the same" % conv
+        return None, None, "the replacement's % codes are \"" + conv + "\", and the original's (SIG) are not the same"
     if len(txt) >= TEXT_LIMIT:
         return None, None, "the text is %d bytes; the game's text buffer holds %d" % (len(txt), TEXT_LIMIT - 1)
     return key, txt, None
@@ -562,11 +569,13 @@ def is_text(b, everything):
     """A string worth showing to a translator: it decodes as Shift-JIS from end to end with no control byte but the line feed,
     and has a Japanese character in it (not only one or two half-width katakana, which are most often a table's data) or, with
     everything, a run of two ASCII letters."""
-    if any(c < 0x20 and c != 0x0A for c in b) or any(c in (0x7F, 0x80, 0xA0, 0xFD, 0xFE, 0xFF) for c in b):
+    if any(c < 0x20 and c != 0x0A for c in b):
         return False
     try:
         t = b.decode("cp932")
     except UnicodeDecodeError:
+        return False
+    if any(c in "\x7f\x80\xa0\uf8f1\uf8f2\uf8f3" for c in t):   # bytes that are no character by themselves (0x80 is also the second byte of a common one)
         return False
     jp = [c for c in t if ord(c) >= 0x3000 or 0xFF61 <= ord(c) <= 0xFF9F]
     if jp:
@@ -589,34 +598,76 @@ def read_log(path):
     return out
 
 
+_AT = re.compile(r"[0-9A-F]{8}\.inc")
+_WORDS = re.compile(r"\s*0x[0-9a-f]{1,8}(\s*,\s*0x[0-9a-f]{1,8})*\s*,?\s*")
+
+
+def word_string(txt):
+    """The text of a module that the game's C keeps as an array of words, or None."""
+    txt = re.sub(r"/\*.*?\*/", "", txt, flags=re.S)
+    if len(txt) > 4096 or not _WORDS.fullmatch(txt):
+        return None
+    b = b"".join(int(x, 16).to_bytes(4, "little") for x in txt.replace(",", " ").split())
+    s = b.rstrip(b"\0")
+    if b"\0" in s or len(s) < 4 or len(b) - len(s) > 4 or not is_text(s, False):
+        return None
+    return None if any(0xFF61 <= ord(c) <= 0xFF9F for c in s.decode("cp932")) else s
+
+
 def gen_strings(gen):
-    """The string literals of the generated modules (build/gen): [(file, bytes)] in the files' order."""
+    """The strings of the generated modules (build/gen): [(file, bytes)] in the files' order. A module file is named by its address: a
+    string with no room for its NUL goes on in the next one (a label of the C stands in its middle), and is one string here."""
     out = []
     for dp, dn, fn in os.walk(gen):
         dn.sort()
+        at = {}   # address: the module's string
+        here = []
         for f in sorted(fn):
             if not f.endswith((".inc", ".h")):
                 continue
             full = os.path.join(dp, f)
             with open(full, "r", encoding="latin-1", newline="") as fh:
                 txt = fh.read()
-            if '"' not in txt:
-                continue
             rel = os.path.relpath(full, gen).replace(os.sep, "/")
-            for s in c_strings(txt):
-                out.append((rel, s))
+            if '"' in txt:
+                found = c_strings(txt)
+            else:
+                found = [s for s in [word_string(txt)] if s]
+            if len(found) == 1 and _AT.fullmatch(f):
+                at[int(f[:8], 16)] = found[0]
+                here.append((rel, int(f[:8], 16)))
+            else:
+                out.extend((rel, s) for s in found)
+        for rel, a in here:
+            s = at[a]
+            while s and a + len(s) in at and at[a + len(s)]:
+                s += at[a + len(s)]
+            out.append((rel, s))
     return out
 
 
 def original_sig(b):
-    """The SIG column for an original: its conversions (or -), or None when its % cannot be read."""
+    """The SIG column for an original: its % codes (or -), or None when its % cannot be read."""
     conv, bad = scan_codes(b, strict_tilde=False)
     if bad:
         return None
     return conv if conv else "-"
 
 
-def cmd_strings(gen, logs, to, everything):
+def filled_in(path):
+    """The rows of a strings file that have a TEXT: {key: (SIG, ORIGINAL, TEXT)}, as they stand."""
+    out = {}
+    with open(path, "rb") as f:
+        data = f.read()
+    for num, raw in split_lines(data):
+        cols = raw.decode("utf-8", "replace").split("\t")
+        if raw[:1] != b"#" and len(cols) == 4 and cols[3]:
+            out[cols[0]] = tuple(cols[1:])
+    return out
+
+
+def cmd_strings(gen, logs, to, everything, frm=None):
+    old = filled_in(frm) if frm else {}
     rows = []
     seen = set()
     skipped = 0
@@ -643,7 +694,7 @@ def cmd_strings(gen, logs, to, everything):
     with open(to, "w", encoding="utf-8", newline="\n") as f:
         f.write("# The program's strings. KEY, SIG, ORIGINAL, TEXT, separated by tabs.\n"
                 "# Write the translation in TEXT (the fourth column) of the strings you translate and leave the others empty;\n"
-                "# do not change the first three columns. TEXT must have the same % conversions as SIG, in the same order.\n"
+                "# do not change the first three columns. TEXT must have the same % codes as SIG, in the same order.\n"
                 "# Escapes: \\\\ a backslash, \\n a line feed, \\xNN a byte. Then: textpack.py table.\n")
         for rel, k, b in rows:
             sig = original_sig(b)
@@ -654,12 +705,16 @@ def cmd_strings(gen, logs, to, everything):
             if rel != cur:
                 f.write("# %s\n" % rel)
                 cur = rel
-            f.write("%s\t%s\t%s\t\n" % (k, sig, tp.bytes_to_text(b, cm)))
+            f.write("%s\t%s\t%s\t%s\n" % (k, sig, tp.bytes_to_text(b, cm), old.pop(k)[2] if k in old else ""))
             written += 1
+        if old:
+            f.write("# Rows of the file before that this list does not have:\n")
+            for k, cols in old.items():
+                f.write("\t".join((k,) + cols) + "\n")
         if left:
-            f.write("# These strings have a % that the game's table cannot take (a float, or a code of the game's own), so a pack cannot replace them:\n")
+            f.write("# These strings have a % that the game's table cannot take, so a pack cannot replace them:\n")
             f.writelines(left)
-    print("strings: %d strings in %s (%d left out: a %% that is not a conversion)" % (written, to, skipped))
+    print("strings: %d strings in %s (%d left out: a %% that the table cannot take)" % (written, to, skipped))
 
 
 def cmd_table(frm, pack, name, cm, charmap_file):
@@ -669,6 +724,7 @@ def cmd_table(frm, pack, name, cm, charmap_file):
     cmap = {b: ord(c) for b, c in cm.b2c.items()}
     rows = []
     errors = []
+    warnings = []
     seen = set()
     translated = same = total = 0
     for num, raw in split_lines(data):
@@ -700,15 +756,22 @@ def cmd_table(frm, pack, name, cm, charmap_file):
             continue
         want = original_sig(ob)
         if want is None:
-            errors.append("%s:%d: the original has a %% that is not a conversion; it can't be replaced" % (frm, num))
+            errors.append("%s:%d: the original has a %% that the table cannot take; it can't be replaced" % (frm, num))
             continue
         line = (k + "\t" + want + "\t").encode("ascii") + tsv_text(nb, cm).encode("utf-8")
         key, txt, why = check_entry(line, cmap, set())
         if why:
             errors.append("%s:%d: %s" % (frm, num, why))
             continue
+        long = max(len(x) for x in txt.split(b"\n"))
+        if long >= LINE_LIMIT:
+            warnings.append("%s:%d: a line of %d bytes; a box of the game's takes %d and cuts the rest" % (frm, num, long, LINE_LIMIT - 1))
         rows.append(line)
         translated += 1
+    for w in warnings[:100]:
+        print("warning: " + w)
+    if len(warnings) > 100:
+        print("warning: and %d more" % (len(warnings) - 100))
     if errors:
         for e in errors[:100]:
             print("error: " + e)

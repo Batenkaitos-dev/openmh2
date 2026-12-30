@@ -83,6 +83,9 @@ extern void *gMotions[];
 void *memset(void *p, s32 c, u32 n);
 void sprintf(char *buf, const char *fmt, ...);
 void vsnprintf(char *buf, s32 size, const char *fmt, va_list ap);
+#if PLATFORM_PC
+#define vsnprintf(buf, size, fmt, ap) PC_TEXT_VSNPRINTF(buf, size, fmt, ap) /* what a %s puts in may come from the text pack (pal.h) */
+#endif
 char *strchr(char *s, s32 c);
 char *strcpy(char *dst, char *src);
 /* unit's own declaration: s16 (the definition, returns s32: (s16) of a u8, 0-255); with s32, in every form tried, Text_PrintCodes sign-extends the value before y += (2 more words) */
@@ -1034,7 +1037,7 @@ void Text_DrawColored(char *text)
                     len = Str_Length(rest);
                     if (len != 0) {
                         Font_SetPos(x, y);
-                        Font_Printf(rest);
+                        Font_Printf(PC_TEXT_RUN(rest));
                         x += (s16)(len * (size / 2.0f));
                     }
                     strcpy(rest, tilde + 4);
@@ -1048,7 +1051,7 @@ void Text_DrawColored(char *text)
     } while (tilde != NULL);
     if (Str_Length(buf) != 0) {
         Font_SetPos(x, y);
-        Font_Printf(buf);
+        Font_Printf(PC_TEXT_RUN(buf));
     }
 }
 

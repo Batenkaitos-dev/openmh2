@@ -39,6 +39,7 @@
 #include "packs.h"
 #include "font.h"
 #include "tex_files.h"
+#include "pal.h"
 
 /* Compiled at optimization level 4: Sel_DrawHeader needs it, and every other
  * function of the file matches at both levels. */
@@ -440,7 +441,7 @@ void Title_DrawMenu(void *unused)
     i = 0;
     do {
         if (Str_Length(*texts) != 0) {
-            strcpy(buf, *texts);
+            strcpy(buf, PC_TEXT_ICONS(*texts, sizeof(buf)));
             cursor = buf;
             for (;;) {
                 mark = strchr(cursor, '%');

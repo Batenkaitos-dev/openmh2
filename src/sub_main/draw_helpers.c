@@ -10,6 +10,7 @@
 #include "sprite.h"
 #include "prim.h"
 #include "model.h"
+#include "pal.h"
 #include "sub_main/draw_helpers.h"   /* the texts this file uses (tools/content_gen.py) */
 #include "render_state.h"
 #include "overlay.h"
@@ -160,7 +161,11 @@ char *strcpy(char *dst, const char *src);
  * line count. */
 s32 Text_DrawWrapped(s16 x, s16 y, s16 lineh, char *text, s16 width)
 {
+#if PLATFORM_PC
+    char buf[1024];     /* a text pack's text is longer (TEXT_BUF_SIZE) */
+#else
     char buf[128];
+#endif
     char *rest;
     s32 lineCount;
     s32 i;
@@ -170,6 +175,7 @@ s32 Text_DrawWrapped(s16 x, s16 y, s16 lineh, char *text, s16 width)
     if (text == NULL) {
         return 0;
     }
+    PC_TEXT(text);
     rest = text;
     lineCount = 0;
     y -= lineh;
@@ -200,16 +206,16 @@ s32 Text_DrawWrapped(s16 x, s16 y, s16 lineh, char *text, s16 width)
             }
             y += lineh;
             Font_SetPos(x, y);
-            Text_Draw(buf);
+            Text_Draw(PC_TEXT_PART(buf, text));
         } else if ((newline = strchr(buf, '\n')) != NULL) {
             *newline = 0;
             rest = strchr(rest, '\n') + 1;
             y += lineh;
             Font_SetPos(x, y);
-            Text_Draw(buf);
+            Text_Draw(PC_TEXT_PART(buf, text));
         } else {
             Font_SetPos(x, y + lineh);
-            Text_Draw(buf);
+            Text_Draw(PC_TEXT_PART(buf, text));
             break;
         }
     }

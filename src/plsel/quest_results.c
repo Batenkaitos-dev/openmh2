@@ -32,9 +32,7 @@ extern u16 gFrameTick; /* sub_main: the frame counter */
 #include "scene.h"
 #include "save.h"
 #include "quest.h"
-
-
-
+#include "pal.h"
 #include "area.h"
 #include "qsync.h"
 #include "sound.h"
@@ -4988,6 +4986,7 @@ void Plsel_BuildNoticeText(void)
                         strcat(spliced, title);
                         strcat(spliced, pct + 2);
                         strcpy(buf, spliced);
+                        PC_TEXT_PUT(buf, *tbl, '%', title);
                     }
                     sprintf(w->lines[w->lineCount++], gPlselStrFmt, buf);
                 }
@@ -5140,6 +5139,7 @@ void Plsel_BuildTitleText(void)
         if (newline != NULL) {
             *newline = 0;
         }
+        PC_TEXT_LINE(w->lines[w->lineCount], desc, 0);
         w->lineCount++;
         secondLine = strchr(desc, '\n');
         if (secondLine == NULL) {
@@ -5152,6 +5152,7 @@ void Plsel_BuildTitleText(void)
         if (newline != NULL) {
             *newline = 0;
         }
+        PC_TEXT_LINE(w->lines[w->lineCount], desc, 1);
         w->lineCount++;
         newline = strchr(secondLine + 1, '\n');
         if (newline == NULL) {
@@ -5159,6 +5160,7 @@ void Plsel_BuildTitleText(void)
             continue;
         }
         strcpy(w->lines[w->lineCount], newline + 1);
+        PC_TEXT_LINE(w->lines[w->lineCount], desc, 2);
         w->lineCount++;
     }
     w->lineCount /= 4;

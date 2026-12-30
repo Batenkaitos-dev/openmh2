@@ -23,6 +23,7 @@ extern s32 gTexHandles[];
 #include "camera.h"
 #include "pad.h"
 #include "plsel.h"
+#include "pal.h"
 #include "task.h"
 #include "player.h"
 #include "scene.h"
@@ -2004,10 +2005,10 @@ void Plsel_DrawChatLog(u8 skip, s32 y, s32 all, u8 size)
                 Font_SetPos(24, lineY + yOffUp);
                 if (row[PLSEL_CHAT_ROW_LEN] != 0) {
                     Font_SetSpacing(small, fsz);
-                    Text_Draw(row);
+                    Text_Draw(PC_TEXT_SAID(row, entry->who));
                     Font_SetSpacing(size, fsz);
                 } else {
-                    Text_Draw(row);
+                    Text_Draw(PC_TEXT_SAID(row, entry->who));
                 }
                 lineY -= lineH;
                 if (lineY < lim) {
@@ -2050,10 +2051,10 @@ void Plsel_DrawChatLog(u8 skip, s32 y, s32 all, u8 size)
                 Font_SetPos(24, lineY + yOffDown);
                 if (row[PLSEL_CHAT_ROW_LEN] != 0) {
                     Font_SetSpacing(small, fsz);
-                    Text_Draw(row);
+                    Text_Draw(PC_TEXT_SAID(row, entry->who));
                     Font_SetSpacing(size, fsz);
                 } else {
-                    Text_Draw(row);
+                    Text_Draw(PC_TEXT_SAID(row, entry->who));
                 }
                 lineY += lineH;
                 if (lineY >= 420) {

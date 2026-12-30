@@ -5,18 +5,29 @@
  *
  * The pack's text.tsv (UTF-8, one entry a line): KEY, a tab, SIG, a tab, TEXT. A line that starts with '#', and a blank line, is
  * a comment. KEY is 16 lower-case hex digits: the first 8 bytes of the SHA-256 of the original string's bytes (without the NUL)
- * as the text layer is given it, a printf format string before its arguments are inserted. SIG is the original's % conversions
+ * as the text layer is given it, a printf format string before its arguments are inserted. SIG is the original's % codes
  * written one after the other (%d%-8s), or - for none; the replacement must have exactly those, in that order (the game passes
- * the arguments of the original). TEXT is the replacement: ASCII, the characters of the pack's character map (charmap.txt: one for
+ * the arguments of the original, and some of its functions look for codes of their own: %r, %t, %1). TEXT is the replacement:
+ * ASCII, the characters of the pack's character map (charmap.txt: one for
  * each of the bytes 0xA1 to 0xDF, the first line is 0xA1), and \xNN for any byte as it is; \\ is a backslash, \n a line feed, \t, \r.
- * A pack that keeps Japanese characters writes their Shift-JIS bytes as \xNN. Each entry is checked at load: the conversions
- * against SIG, the ~ codes well-formed (~~, ~%, ~Cnn, ~Ann, ~Bnn), no NUL, and a length that fits the text buffer (TEXT_BUF_SIZE,
- * 1,024 bytes with the NUL). A table that fails a check is refused as a whole, with its line.
+ * A pack that keeps Japanese characters writes their Shift-JIS bytes as \xNN. Each entry is checked at load: the codes
+ * against SIG, the ~ codes well-formed (~~, ~%, ~Cnn, ~Ann, ~Bnn; nn two digits, or a conversion that prints them, ~C%02d), no
+ * NUL, and a length that fits the text buffer (TEXT_BUF_SIZE, 1,024 bytes with the NUL). A table that fails a check is refused as
+ * a whole, with its line.
+ *
+ * The strings the game makes. A line that the game puts together itself (sprintf, strcat) stays as the game made it: its memory
+ * is the same with a pack and without one. What the pack makes of it is kept beside it here, by the line's address and its bytes
+ * (Host_TextMade), and the text layer draws that. pc/core/pal_text.c says which strings are looked up.
  */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
 
 #include "host.h"
 #include "host_file.h"
@@ -30,8 +41,33 @@ typedef struct Entry {
     char *text;       /* NULL: free */
 } Entry;
 
+/* A string's answer, kept by a quick hash, so that a line drawn in every frame costs its SHA-256 once. */
+#define MEMO_SIZE 8192    /* a power of two */
+typedef struct Memo {
+    uint64_t hash;    /* 0: free */
+    unsigned int len;
+    const char *text; /* the replacement; NULL: the table has none */
+} Memo;
+
+/* A string the game made: what it is (TEXT_MADE_*, io_host.h) and what the pack makes of it. */
+#define MADE_SETS 2048    /* a power of two */
+#define MADE_WAYS 4
+#define GONE_SIZE 256     /* replacements given up last: their readers may still hold them */
+typedef struct Made {
+    unsigned int addr;    /* where the string stands; 0: free */
+    unsigned int len;
+    uint64_t hash;
+    unsigned int used;    /* when it was last set or asked for (g_clock) */
+    int kind;
+    char *with;           /* NULL: as the game made it */
+} Made;
+
 static Entry *g_tab;
 static unsigned int g_cap, g_count;
+static Memo *g_memo;
+static Made *g_made;
+static char *g_gone[GONE_SIZE];
+static unsigned int g_goneAt, g_clock;
 static char g_why[600];
 
 static uint64_t KeyOf(const char *s)
@@ -94,6 +130,16 @@ HOST void Host_TextClose(void)
     free(g_tab);
     g_tab = NULL;
     g_cap = g_count = 0;
+    free(g_memo);
+    g_memo = NULL;
+    for (unsigned int i = 0; g_made && i < MADE_SETS * MADE_WAYS; i++)
+        free(g_made[i].with);
+    free(g_made);
+    g_made = NULL;
+    for (unsigned int i = 0; i < GONE_SIZE; i++) {
+        free(g_gone[i]);
+        g_gone[i] = NULL;
+    }
 }
 
 HOST const char *Host_TextWhy(void)
@@ -235,9 +281,33 @@ bad:
     return NULL;
 }
 
-/* The ~ codes and % conversions of a converted string. ~~ ~% ~Cnn ~Ann ~Bnn; a conversion is % flags width .precision
- * length letter, or %%. Returns NULL when well-formed, or a reason. */
-static const char *CheckCodes(const char *s, char *conv, size_t convCap)
+/* The end of the % code at p (the '%'). A conversion is % flags width .precision length letter, the flags and digits in any order
+ * (the C library reads them so). Another letter right after the percent sign is a code of the game's own (%r, %t, %q); anything else is
+ * the percent sign with its digits (%1). *conv is 1 for a conversion, and 2 for %n, which would write to memory. */
+static const unsigned char *CodeEnd(const unsigned char *p, int *conv)
+{
+    const unsigned char *q = p + 1, *m;
+    *conv = 0;
+    while (*q && strchr("-+ #0123456789.*", *q))
+        q++;
+    m = q;
+    while (*m && strchr("hlLqjzt", *m))
+        m++;
+    if (*m && strchr("diouxXcspfeEgGn", *m)) {
+        *conv = *m == 'n' ? 2 : 1;
+        return m + 1;
+    }
+    if (q == p + 1 && ((*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z')))
+        return q + 1;
+    for (q = p + 1; *q >= '0' && *q <= '9'; q++)
+        ;
+    return q;
+}
+
+/* The ~ codes and % codes of a converted string: conv is the % codes one after the other. ~~ ~% ~Cnn ~Ann ~Bnn; %% is no code.
+ * With onlyArgs, conv is the conversions alone (the codes that take an argument) and the ~ codes are not checked. Returns NULL when
+ * well-formed, or a reason. */
+static const char *CheckCodes(const char *s, char *conv, size_t convCap, int onlyArgs)
 {
     size_t cl = 0;
     conv[0] = 0;
@@ -255,37 +325,28 @@ static const char *CheckCodes(const char *s, char *conv, size_t convCap)
                 p++;
             } else if ((p[1] == 'A' || p[1] == 'B' || p[1] == 'C') && p[2] >= '0' && p[2] <= '9' && p[3] >= '0' && p[3] <= '9') {
                 p += 3;
-            } else {
+            } else if ((p[1] == 'A' || p[1] == 'B' || p[1] == 'C') && p[2] == '%') {
+                p++;   /* the digits are printed: the conversion is read next */
+            } else if (!onlyArgs) {
                 return "a ~ that is not ~~, ~%, ~Cnn, ~Ann or ~Bnn (nn two digits)";
             }
         } else if (*p == '%') {
-            const unsigned char *spec = p;   /* the '%' */
-            p++;
-            if (*p == '%')
+            const unsigned char *spec = p, *end;
+            int isConv;
+            if (p[1] == '%') {
+                p++;
                 continue;
-            while (*p && strchr("-+ #0", *p))
-                p++;
-            if (*p == '*')
-                p++;
-            else
-                while (*p >= '0' && *p <= '9')
-                    p++;
-            if (*p == '.') {
-                p++;
-                if (*p == '*')
-                    p++;
-                else
-                    while (*p >= '0' && *p <= '9')
-                        p++;
             }
-            while (*p && strchr("hlLzjt", *p))
-                p++;
-            if (!*p || !strchr("diouxXcsp", *p))
-                return "a % that is not a conversion (diouxXcsp, or %%)";
-            if (cl + (size_t)(p - spec) + 2 >= convCap)
+            end = CodeEnd(p, &isConv);
+            if (isConv == 2)
+                return "a %n, which is no code of the game's (write %% for a percent sign)";
+            p = end - 1;
+            if (onlyArgs && !isConv)
+                continue;
+            if (cl + (size_t)(end - spec) + 1 >= convCap)
                 return "too many conversions";
-            memcpy(conv + cl, spec, (size_t)(p - spec) + 1);
-            cl += (size_t)(p - spec) + 1;
+            memcpy(conv + cl, spec, (size_t)(end - spec));
+            cl += (size_t)(end - spec);
             conv[cl] = 0;
         }
     }
@@ -365,13 +426,13 @@ HOST int Host_TextLoad(const char *dir, const char *charmap)
                 char *txt = Convert(tab2 + 1, len - (size_t)(tab2 + 1 - l), why, sizeof(why));
                 if (txt) {
                     char conv[200];
-                    const char *bad = CheckCodes(txt, conv, sizeof(conv));
+                    const char *bad = CheckCodes(txt, conv, sizeof(conv), 0);
                     size_t sl = (size_t)(tab2 - (l + 17));
                     int sigOk = sl == 1 && l[17] == '-' ? conv[0] == 0 : (strlen(conv) == sl && memcmp(conv, l + 17, sl) == 0);
                     if (bad)
                         snprintf(why, sizeof(why), "%s", bad);
                     else if (!sigOk)
-                        snprintf(why, sizeof(why), "the replacement's conversions are \"%s\", and the original's (SIG) are not the same", conv);
+                        snprintf(why, sizeof(why), "the replacement's %% codes are \"%s\", and the original's (SIG) are not the same", conv);
                     else if (strlen(txt) >= TEXT_LIMIT)
                         snprintf(why, sizeof(why), "the text is %u bytes; the game's text buffer holds %d", (unsigned)strlen(txt), TEXT_LIMIT - 1);
                     else if (Insert(key, txt) != 0)
@@ -389,6 +450,14 @@ HOST int Host_TextLoad(const char *dir, const char *charmap)
         }
     }
     free(data);
+    if (rc == 0 && g_count) {
+        g_memo = calloc(MEMO_SIZE, sizeof(Memo));
+        g_made = calloc(MADE_SETS * MADE_WAYS, sizeof(Made));
+        if (!g_memo || !g_made) {
+            snprintf(g_why, sizeof(g_why), "out of memory");
+            rc = -1;
+        }
+    }
     if (rc != 0)
         Host_TextClose();
     return rc;
@@ -397,14 +466,216 @@ HOST int Host_TextLoad(const char *dir, const char *charmap)
 /* ---- the lookup ---- */
 
 
+/* A quick hash of a string and its length (FNV-1a); never 0. */
+static uint64_t QuickHash(const char *s, unsigned int *len)
+{
+    uint64_t h = 0xCBF29CE484222325ull;
+    const char *p = s;
+    for (; *p; p++)
+        h = (h ^ (unsigned char)*p) * 0x100000001B3ull;
+    *len = (unsigned int)(p - s);
+    return h ? h : 1;
+}
+
+/* The table's row for s, or NULL. A replacement whose conversions are not those of s is not used (its SIG was not the
+ * original's): the game's arguments would be read wrongly. */
+static const char *RowOf(const char *s)
+{
+    char own[200], with[200];
+    Entry *e = Find(KeyOf(s));
+    if (!e)
+        return NULL;
+    if (CheckCodes(e->text, with, sizeof(with), 1) || CheckCodes(s, own, sizeof(own), 1) || strcmp(own, with) != 0)
+        return NULL;
+    return e->text;
+}
+
+HOST int Host_TextOn(void)
+{
+    return g_count != 0;
+}
+
+HOST const char *Host_TextRow(const char *s)
+{
+    if (!g_count || !s || !*s)
+        return NULL;
+    unsigned int len;
+    uint64_t h = QuickHash(s, &len);
+    Memo *m = &g_memo[(unsigned int)(h ^ h >> 29) & (MEMO_SIZE - 1)];
+    if (m->hash != h || m->len != len) {
+        m->hash = h;
+        m->len = len;
+        m->text = RowOf(s);
+    }
+    return m->text;
+}
+
 HOST const char *Host_TextLookup(const char *s)
 {
-    if (!g_count
-    )
-        return s;
-    if (!s || !*s)
-        return s;
-    uint64_t key = KeyOf(s);
-    Entry *e = Find(key);
-    return e ? e->text : s;
+    const char *r = Host_TextRow(s);
+    return r ? r : s;
 }
+
+/* ---- the strings the game makes ---- */
+
+static Made *MadeSet(const char *s, uint64_t h)
+{
+    uint64_t k = h ^ (uint64_t)(uintptr_t)s * 0x9E3779B97F4A7C15ull;
+    return &g_made[((unsigned int)(k ^ k >> 31) & (MADE_SETS - 1)) * MADE_WAYS];
+}
+
+static void GiveUp(char *with)
+{
+    free(g_gone[g_goneAt]);
+    g_gone[g_goneAt] = with;
+    g_goneAt = (g_goneAt + 1) % GONE_SIZE;
+}
+
+HOST void Host_TextMade(const char *s, int kind, const char *with)
+{
+    unsigned int len;
+    uint64_t h;
+    Made *m, *at = NULL;
+    if (!g_made || !s || !*s)
+        return;
+    h = QuickHash(s, &len);
+    m = MadeSet(s, h);
+    for (int i = 0; i < MADE_WAYS; i++)
+        if (m[i].addr == (unsigned int)(uintptr_t)s && m[i].hash == h && m[i].len == len)
+            at = &m[i];
+    if (kind == TEXT_MADE_NONE) {
+        if (at) {
+            at->addr = 0;
+            if (at->with)
+                GiveUp(at->with);
+            at->with = NULL;
+        }
+        return;
+    }
+    if (with && !strcmp(with, s))
+        with = NULL;
+    if (!at) {
+        at = m;
+        for (int i = 0; i < MADE_WAYS; i++) {
+            if (!m[i].addr) {
+                at = &m[i];
+                break;
+            }
+            if (g_clock - m[i].used > g_clock - at->used)
+                at = &m[i];
+        }
+    }
+    if (!(at->addr && at->with && with && !strcmp(at->with, with))) {
+        if (at->with)
+            GiveUp(at->with);
+        at->with = with ? malloc(strlen(with) + 1) : NULL;
+        if (at->with)
+            strcpy(at->with, with);
+    }
+    at->addr = (unsigned int)(uintptr_t)s;
+    at->len = len;
+    at->hash = h;
+    at->used = ++g_clock;
+    at->kind = kind;
+}
+
+HOST int Host_TextMadeOf(const char *s, const char **with)
+{
+    unsigned int len;
+    uint64_t h;
+    Made *m;
+    *with = NULL;
+    if (!g_made || !s || !*s)
+        return TEXT_MADE_NONE;
+    h = QuickHash(s, &len);
+    m = MadeSet(s, h);
+    for (int i = 0; i < MADE_WAYS; i++)
+        if (m[i].addr == (unsigned int)(uintptr_t)s && m[i].hash == h && m[i].len == len) {
+            m[i].used = ++g_clock;
+            *with = m[i].with;
+            return m[i].kind;
+        }
+    return TEXT_MADE_NONE;
+}
+
+/* ---- the program's own strings ---- */
+
+/* The executable's data: the read-only part as it is, and the part that can be written with a copy of what it held before the game ran. A
+ * place there can hold something else later, and is the program's only while it holds what the program put there. */
+typedef struct Part {
+    const char *at;
+    size_t size;
+    char *copy;    /* NULL: read-only */
+} Part;
+static Part g_part[16];
+static int g_parts;
+
+static void KeepPart(const char *lo, const char *hi, int written)
+{
+    Part *p = &g_part[g_parts];
+    if (hi <= lo || g_parts == 16)
+        return;
+    p->at = lo;
+    p->size = (size_t)(hi - lo);
+    p->copy = written ? malloc(p->size) : NULL;
+    if (written && !p->copy)
+        return;
+    if (written)
+        memcpy(p->copy, lo, p->size);
+    g_parts++;
+}
+
+#ifdef _WIN32
+extern IMAGE_DOS_HEADER __ImageBase;
+
+HOST void Host_TextKeepProgram(void)
+{
+    const unsigned char *base = (const unsigned char *)&__ImageBase;
+    const IMAGE_NT_HEADERS *nt = (const IMAGE_NT_HEADERS *)(base + __ImageBase.e_lfanew);
+    const IMAGE_SECTION_HEADER *s = IMAGE_FIRST_SECTION(nt);
+    if (g_parts)
+        return;
+    for (int i = 0; i < nt->FileHeader.NumberOfSections; i++, s++) {
+        size_t size = s->Misc.VirtualSize < s->SizeOfRawData ? s->Misc.VirtualSize : s->SizeOfRawData;   /* .bss has none in the file */
+        const char *lo = (const char *)base + s->VirtualAddress;
+        if (!(s->Characteristics & IMAGE_SCN_MEM_EXECUTE) && strncmp((const char *)s->Name, "host", 4) != 0)
+            KeepPart(lo, lo + size, (s->Characteristics & IMAGE_SCN_MEM_WRITE) != 0);
+    }
+}
+#else
+extern char __data_start[], etext[], edata[];
+extern char __start_hostbss[] __attribute__((weak));
+
+HOST void Host_TextKeepProgram(void)
+{
+    /* .data ends where the platform layer's own data begins, or .bss */
+    const char *end = __start_hostbss && __start_hostbss > __data_start && __start_hostbss < edata ? __start_hostbss : edata;
+    if (g_parts)
+        return;
+    KeepPart(etext, __data_start, 0);
+    KeepPart(__data_start, end, 1);
+}
+#endif
+
+/* 1 when the string at s is the one at the same place of a copy, to its NUL. */
+HOST int Host_TextStands(const char *s, const char *at, const char *copy, unsigned int size)
+{
+    size_t i = (size_t)(s - at), n = 0;
+    while (i + n < size && s[n] == copy[i + n]) {
+        if (!s[n])
+            return 1;
+        n++;
+    }
+    return 0;
+}
+
+HOST int Host_TextInProgram(const char *s)
+{
+    for (int i = 0; i < g_parts; i++) {
+        const Part *p = &g_part[i];
+        if (s >= p->at && s < p->at + p->size)
+            return !p->copy || Host_TextStands(s, p->at, p->copy, (unsigned int)p->size);
+    }
+    return 0;
+}
+

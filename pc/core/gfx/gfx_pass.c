@@ -501,7 +501,7 @@ static void Init(void)
     sMode = Pal_GsLabels ? 3 : 0;   /* a release: the pass on (C) exactly when the host made its ring */
     sBack = sMode == 4 ? 2 : 1;
     sDrop = PASS_ENV("MH2_PASS_DROP") ? PASS_ENV("MH2_PASS_DROP")[0] - '0' : 0;
-    sLog = PASS_ENV("MH2_PASS_LOG") ? (PASS_ENV("MH2_PASS_LOG")[0] == '6' ? 6 : PASS_ENV("MH2_PASS_LOG")[0] == '4' ? 4 : PASS_ENV("MH2_PASS_LOG")[0] == '5' ? 5 : PASS_ENV("MH2_PASS_LOG")[0] == '3' ? 3 : PASS_ENV("MH2_PASS_LOG")[0] == '2' ? 2 : 1) : 0;
+    sLog = PASS_ENV("MH2_PASS_LOG") ? (PASS_ENV("MH2_PASS_LOG")[0] == '7' ? 7 : PASS_ENV("MH2_PASS_LOG")[0] == '6' ? 6 : PASS_ENV("MH2_PASS_LOG")[0] == '4' ? 4 : PASS_ENV("MH2_PASS_LOG")[0] == '5' ? 5 : PASS_ENV("MH2_PASS_LOG")[0] == '3' ? 3 : PASS_ENV("MH2_PASS_LOG")[0] == '2' ? 2 : 1) : 0;
     sCtl = c && c[0] == '1';
     sBD = PASS_ENV("MH2_PASS_BD") && PASS_ENV("MH2_PASS_BD")[0] == '2' ? 2 : PASS_ENV("MH2_PASS_BD") && PASS_ENV("MH2_PASS_BD")[0] == '1' ? 1 : 0;
     if (PASS_ENV("MH2_PASS_REPEAT")) {
@@ -949,6 +949,7 @@ static void Chg2DReport(void)
     Host_Log(line);
 #endif
 }
+
 
 void Gfx_PassFinish(void)
 {
@@ -4186,6 +4187,7 @@ int Gfx_PassTestPair(int byowner, int n0, const unsigned *h0, const unsigned *o0
     return 0;
 }
 #endif
+
 
 static void Models(void)
 {

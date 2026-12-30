@@ -108,6 +108,12 @@ static char *CrtImpl_strcpy(char *dst, const char *src)
 
 char *strcpy(char *dst, const char *src)
 {
+    if (crt_text) {
+        crt_text->copy(dst, src, 0xFFFFFFFFu, 0);
+        CrtImpl_strcpy(dst, src);
+        crt_text->made(dst);
+        return dst;
+    }
     return CrtImpl_strcpy(dst, src);
 }
 
@@ -128,6 +134,13 @@ static char *CrtImpl_strncpy(char *dst, const char *src, u32 n)
 
 char *strncpy(char *dst, const char *src, u32 n)
 {
+    if (crt_text && n) {
+        crt_text->copy(dst, src, n, 0);
+        CrtImpl_strncpy(dst, src, n);
+        if (!dst[n - 1])
+            crt_text->made(dst);
+        return dst;
+    }
     return CrtImpl_strncpy(dst, src, n);
 }
 
@@ -147,6 +160,12 @@ static char *CrtImpl_strcat(char *dst, const char *src)
 
 char *strcat(char *dst, const char *src)
 {
+    if (crt_text) {
+        crt_text->copy(dst, src, 0xFFFFFFFFu, 1);
+        CrtImpl_strcat(dst, src);
+        crt_text->made(dst);
+        return dst;
+    }
     return CrtImpl_strcat(dst, src);
 }
 
@@ -169,6 +188,12 @@ static char *CrtImpl_strncat(char *dst, const char *src, u32 n)
 
 char *strncat(char *dst, const char *src, u32 n)
 {
+    if (crt_text) {
+        crt_text->copy(dst, src, n, 1);
+        CrtImpl_strncat(dst, src, n);
+        crt_text->made(dst);
+        return dst;
+    }
     return CrtImpl_strncat(dst, src, n);
 }
 

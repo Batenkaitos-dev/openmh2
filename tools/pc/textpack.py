@@ -6,7 +6,7 @@
     python3 tools/pc/textpack.py in      (--disc DIR | --archive FILE.arc) --from DIR --pack PACK [--name NAME] [--charmap FILE]
     python3 tools/pc/textpack.py changes (--disc DIR | --archive FILE.arc) --from DIR --to DIR [--charmap FILE]
     python3 tools/pc/textpack.py build   (--disc DIR | --archive FILE.arc) --from SOURCE --pack PACK
-    python3 tools/pc/textpack.py strings (--gen DIR ... | --log FILE ...) --to STRINGS.TSV [--all]
+    python3 tools/pc/textpack.py strings (--gen DIR ... | --log FILE ...) --to STRINGS.TSV [--all] [--from OLD.TSV]
     python3 tools/pc/textpack.py table   --from STRINGS.TSV --pack PACK [--name NAME] [--charmap FILE]
     python3 tools/pc/textpack.py check   PACK [--disc DIR | --archive FILE.arc]
     python3 tools/pc/textpack.py glyphs  --ttf FONT.ttf --charmap FILE --to PACK/glyphs.txt [--preview PICTURE.png] [--weight W]
@@ -37,6 +37,7 @@ strings  writes the program's strings as a work file, one line each: KEY, SIG, O
          bytes of the string's SHA-256; SIG its % conversions (or -); ORIGINAL the Japanese; TEXT is empty, for the translator to
          fill in. --gen reads the string literals of the generated modules (the strings with Japanese in them; --all adds the
          strings with English words); --log reads a development build's record of the strings the game drew (MH2_TEXT_LOG).
+         --from takes over what an older strings file has in its TEXT column.
 table    reads the work file and writes PACK/text.tsv (KEY, SIG, TEXT for the lines whose TEXT is filled in), pack.ini when there
          is none (--name) and the character map (--charmap, copied as PACK/charmap.txt). Every entry is checked as the game checks
          it; one fault and nothing is written.
@@ -761,7 +762,7 @@ def main():
         if a.cmd == "strings":
             if not a.to or not (a.gen or a.log):
                 raise SystemExit("strings needs --to FILE and --gen DIR or --log FILE")
-            tt.cmd_strings(a.gen, a.log, a.to, a.all)
+            tt.cmd_strings(a.gen, a.log, a.to, a.all, a.frm)
         elif a.cmd == "table":
             if not a.frm or not a.pack:
                 raise SystemExit("table needs --from FILE and --pack PACK")

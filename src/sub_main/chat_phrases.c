@@ -26,6 +26,7 @@
 #include "window.h"
 #include "chat_phrases.h"
 #include "game_util.h"
+#include "pal.h"
 /* The whole file is compiled at optimization level 4, as the game's code was: its functions
  * match only so. */
 #pragma optimization_level 4
@@ -155,6 +156,7 @@ void Phrase_TruncateNames(void)
 
     do {
         Sjis_Truncate(entry->name, PHRASE_NAME_LEN, entry->text);
+        PC_TEXT_SHORT(entry->name, PHRASE_NAME_LEN, entry->text);
         entry++;
     } while (--n);
 }
@@ -184,6 +186,7 @@ void ChatPhrase_Set(char *text, u8 index)
     } while (n > 0);
     *dst = 0;
     Sjis_Truncate(entry->name, PHRASE_NAME_LEN, text);
+    PC_TEXT_SHORT(entry->name, PHRASE_NAME_LEN, entry->text);
 }
 
 /* Opens the software keyboard on phrase index to edit it, when the field
@@ -229,6 +232,7 @@ void Text_DrawTruncated(u8 n, char *src)
     char buf[48];
 
     Sjis_Truncate(buf, n, src);
+    PC_TEXT_SHORT(buf, n, src);
     Text_Draw(buf);
 }
 

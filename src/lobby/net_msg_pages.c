@@ -26,6 +26,7 @@
 #include "text.h"
 #include "font.h"
 #include "prim.h"
+#include "pal.h"
 
 /* prototypes */
 char * strstr(char *s, char *w);
@@ -326,6 +327,7 @@ s32 LobbyMsg_Format(s32 page, char *src, char *dst)
         strcpy(dst, src);
         break;
     }
+    PC_TEXT_FORMAT_AGAIN(dst, LobbyMsg_Format(page, packText, packOut), src);
     return tag;
 }
 
@@ -411,6 +413,7 @@ void LobbyMsg_Print(char *str, s32 x, s32 y, s32 color, s32 size)
     Font_SetSpacing(size, size);
     Font_SetColorIndex(color);
     Font_SetPos(x, y);
+    PC_TEXT_FIT(str, sizeof(buf));
     strcpy(buf, str);
     mark = strchr(buf, '%');
     if (mark != NULL && mark[1] == 'v') {

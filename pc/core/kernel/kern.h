@@ -305,6 +305,7 @@ void Kern_InitIo(void);
 void Kern_InitGfx(void);
 void Kern_InitSnd(void);
 void Kern_InitVerify(void);
+void Kern_InitText(void);
 void Kern_InitIpc(void);
 
 /* ------------------------------------------------------------- the IOP */
