@@ -117,6 +117,52 @@ void hfr_slow_skip(HfrSlow *s);
 void hfr_slow_hold(HfrSlow *s);
 int hfr_slow_pic(HfrSlow *s, int slow, int rate);
 
+/* Steps that begin behind (120 and 144 at 4x; 60 at 4x on a small card). The game goes on at its own pace while the renderer falls behind: what it
+ * sent waits in the ring (ten frames of it), so everything on the screen came up to 0.4 s after the buttons, and the rules above took 2 to 5 s for
+ * one step down: 9 windows of 32 frames, each of which may only add 2 ms to the lag it judges by. Two rules on the step itself:
+ * - hfr_behind: a step whose VSync record is read LAG_NS after the game reached that VSync, while the oldest copy the card has not finished was
+ *   begun AGE_NS ago (0: none), is behind when the lag alone is HFR_BEHIND_LAG_NS or more, or the two together HFR_BEHIND_NS. Such a step is
+ *   drawn without its in-between frames: the real one alone costs a third of a step at 60 and a seventh at 144, so the next steps catch up.
+ * - hfr_behind_step (each step; LEFT: it was left without them): 1, a step down, when it fell behind HFR_BEHIND_FALLS times within
+ *   HFR_BEHIND_STEPS steps (1.5 s); 2, straight to 30, when HFR_BEHIND_RUN steps behind each other were left without them: the card does not catch up
+ *   with the real frames alone. Steps behind each other are one fall, so a single hitch is no reason: 0.4 s of one leaves some ten steps to catch up.
+ *   hfr_behind_hold (the start, a loaded state) leaves the first HFR_BEHIND_HOLD steps out of the count.
+ * Both only while the game is at its own pace. Built with HFR_BEHIND_OLD: never. */
+#define HFR_BEHIND_LAG_NS 25e6
+#define HFR_BEHIND_NS 60e6
+#define HFR_BEHIND_STEPS 45
+#define HFR_BEHIND_FALLS 4
+#define HFR_BEHIND_RUN 16
+#define HFR_BEHIND_HOLD 60
+typedef struct HfrBehind {
+    uint64_t falls;     /* a bit for each step: it fell behind there (bit 0: the last step) */
+    uint32_t run;       /* the steps left without in-between frames, behind each other up to the last one */
+    uint32_t hold;      /* steps still left out of the count */
+} HfrBehind;
+int hfr_behind(double lag_ns, double age_ns);
+void hfr_behind_hold(HfrBehind *b);
+void hfr_behind_skip(HfrBehind *b);
+int hfr_behind_step(HfrBehind *b, int left);
+
+/* The steps down that the two rules above found due and that wait for a moment between two calls of the renderer. hfr_due_take gives the one to do
+ * and forgets the rest: both rules see the same slow card, so one cause is one step down. hfr_due_clear forgets all of it: at every fall, when the
+ * in-between frames are taken up again at 30, and after a loaded state, where what was due before says nothing. Built with HFR_DUE_OLD: only what is
+ * taken is forgotten, and nothing by hfr_due_clear. */
+#define HFR_DUE_SLOW 1     /* hfr_slow_pic: a step down */
+#define HFR_DUE_BEHIND 2   /* hfr_behind_step's 1: a step down */
+#define HFR_DUE_TO30 3     /* hfr_behind_step's 2: straight to 30 */
+typedef struct HfrDue {
+    int slow;       /* hfr_slow_pic said so */
+    int behind;     /* what hfr_behind_step returned (0: nothing) */
+} HfrDue;
+int hfr_due_take(HfrDue *d);
+void hfr_due_clear(HfrDue *d);
+
+/* The presenter's look at the time (hf_pick in present.c), the next choice of a frame at pick_ns: 1 when the last stretch before it (last_ns) has begun, which is waited out; else 0, and nothing
+ * is drawn. That holds for a window that was asked to paint itself again, too: it is drawn with the next choice, one period later at most. Drawn at once, such a repaint moved the next choice
+ * a period on; with a frame every second refresh a window that was asked all the time (by a program that copies it) never came to a choice and showed one frame for as long as that went on. */
+int hfr_look(double now_ns, double pick_ns, double last_ns);
+
 /* The presenter's look at the display's refresh rate (present.c): due when no rate is read yet (refresh_ns 0), at t_check (a look every
  * 2 s), and at once when the window's display (disp, SDL's display id) is not the one the last look read (disp_last): a window moved to
  * a display of another rate takes that display's rate at the next picture. Built with HFR_REFRESH_OLD (the rule before: the 2 s look

@@ -316,6 +316,8 @@ struct Mid
     uint64_t pw_vs[32] = {};          /* the VSync each of those steps ended at (a development line names the late steps' VSyncs) */
     uint64_t pw_db[32] = {}, pw_ev[32] = {};   /* and the bytes and the events of the step's own chain (what the step drew) */
     uint64_t pw_steps = 0, pw_late_steps = 0, pw_waited = 0;
+    uint32_t pw_calm = 0;             /* the steps behind each other in which every picture had its moment */
+    uint64_t pw_rested = 0;           /* the steps the vertex worker had nothing to do in */
     /* the give-up lets go (plan 11's step 5c, iv-a): after pw_letgo chain steps in B's phase (MH2_PASS_LETGO, default 64; 0: never, the latch as it was), doubled at each give-up after the first */
     uint32_t pw_letgo = 64, pw_b_steps = 0, pw_giveups = 0, pw_b_len = 0;
     uint64_t pw_b_total = 0;
@@ -1225,6 +1227,7 @@ static void th_finish(Mid &m);
 
 #define PT_END() ((void)0)
 
+constexpr uint32_t CALM_STEPS = 60;   /* two seconds */
 uint64_t vsync_rf(Mid &m, uint32_t field, int readback)
 {
     Mh2Interp::Step &seg = m.seg;
@@ -1301,8 +1304,12 @@ uint64_t vsync_rf(Mid &m, uint32_t field, int readback)
         if (!usepass)
             start_worker();
     }
-    else if (pw)
-        start_worker();   /* B's pictures are made beside the pass's wait, for the pictures whose moments are late or none */
+    /* B's pictures are made beside the pass's wait, for the pictures whose moments are late or none. While every moment comes nothing is taken from the worker, and it took a quarter of a core:
+     * after CALM_STEPS such steps behind each other it starts only when a moment is missing (MH2GS_CALM=N, development: after N; 0: it always works, as with the diagnostics that read its plan) */
+    static const uint32_t calm_after = DEV_ENV("MH2GS_STEPLOG") || DEV_ENV("MH2GS_JUDDER") ? 0 : DEV_ENV("MH2GS_CALM") ? uint32_t(atoi(DEV_ENV("MH2GS_CALM"))) : CALM_STEPS;
+    bool worker_on = pw && (!calm_after || m.pw_calm < calm_after), every = pw;
+    if (worker_on)
+        start_worker();
     double tr0 = g->costs ? now_ms() : 0;
     s_b_inside = true;
     SavedRegs saved;
@@ -1488,8 +1495,12 @@ uint64_t vsync_rf(Mid &m, uint32_t field, int readback)
                 {
                     if (st == 0 && k > 0)
                         pw_late_after_first = true;
+                    every = false;
                     if (!pw_bok_known)
                     {
+                        if (!worker_on)
+                            start_worker();
+                        worker_on = true;
                         pw_bok = m.vw->wait_plan();
                         pw_bok_known = true;
                     }
@@ -1575,8 +1586,10 @@ uint64_t vsync_rf(Mid &m, uint32_t field, int readback)
     if (pw)
     {
         /* the wait by picture: the worker was started for every picture; it is waited for before the step is remembered, and the step's pass data is done with */
-        if (m.vw->wait_plan())
+        if (worker_on && m.vw->wait_plan())
             m.vw->wait(n - 1);
+        m.pw_calm = every ? m.pw_calm + 1 : 0;
+        m.pw_rested += !worker_on;
         PT(WORKER, Mh2PTime::NONE);
         piclog(m, n, pw_st);
         th_finish(m);

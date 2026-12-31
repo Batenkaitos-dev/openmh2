@@ -79,9 +79,6 @@ static struct {
         int vs_dirty;                /* apply_vsync again (the rate changed) */
         uint64_t n_present, n_blocked;
         uint64_t n_old_q, n_old_pick;   /* pictures older than the one shown, dropped at the queue and at the choice (hfr_queue_take, hfr_pick) */
-#if defined(MH2_RELEASE) && defined(MH2_RELTEST)
-        FILE *log;                   /* the release test host's MH2_PRESENT_LOG */
-#endif
     } hf;
 } pr;
 
@@ -113,33 +110,12 @@ void present_leave_fullscreen(void)
         set_fullscreen(false);
 }
 
-#if !defined(MH2_RELEASE) || defined(MH2_RELTEST)
-/* --window-mode (the hosted test): hidden windows show nothing, unfocused ones never take the keyboard from the owner. */
-unsigned long long host_window_flags(void)
-{
-    if (!g_cfg.window_mode)
-        return 0;
-    if (!strcmp(g_cfg.window_mode, "hidden"))
-        return SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE;
-    return SDL_WINDOW_NOT_FOCUSABLE;
-}
-#endif
 
 int present_init(void)
 {
     g_present_event = SDL_RegisterEvents(1);
     pr.mu = SDL_CreateMutex();
     SDL_WindowFlags wflags = SDL_WINDOW_RESIZABLE;
-#if !defined(MH2_RELEASE) || defined(MH2_RELTEST)
-    wflags |= host_window_flags();
-#endif
-#if defined(MH2_RELEASE) && defined(MH2_FREECAM_TEST)
-    {   /* the release test build (set by hand, never shipped): MH2_WINDOW_MODE=hidden|unfocused keeps its window off the keyboard's focus */
-        const char *m = hfs_getenv("MH2_WINDOW_MODE");
-        if (m && *m)
-            wflags |= SDL_WINDOW_NOT_FOCUSABLE | (!strcmp(m, "hidden") ? SDL_WINDOW_HIDDEN : 0);
-    }
-#endif
     int win_w = 960, win_h = 720;
     pr.window = SDL_CreateWindow(MH2_WINDOW_TITLE, win_w, win_h, wflags);
     if (!pr.window) {
@@ -342,13 +318,6 @@ static void hf_refresh_update(void)
     if (hz <= 0)
         hz = 60.0;
     pr.hf.hz_read = hz;
-#if !defined(MH2_RELEASE) || defined(MH2_RELTEST)
-    {   /* MH2_DISPLAY_HZ=N (tests and the release test host): the display's rate is taken as N, whatever the window's display says */
-        const char *e = hfs_getenv("MH2_DISPLAY_HZ");
-        if (e && atof(e) > 20.0)
-            hz = atof(e);
-    }
-#endif
     pr.hf.hz_given = hz != pr.hf.hz_read;
     SDL_LockMutex(pr.mu);
     pr.hf.refresh_ns = 1e9 / hz;
@@ -371,10 +340,6 @@ void present_hfr(int rate)
     pr.hf.pick_at = 0;
     pr.hf.t_check = 0;
     pr.hf.vs_dirty = 1;   /* the main thread applies VSync again */
-#if !defined(MH2_RELEASE) || defined(MH2_RELTEST)
-    if (pr.hf.on && !pr.hf.log && hfs_getenv("MH2_PRESENT_LOG"))
-        pr.hf.log = hfs_fopen(hfs_getenv("MH2_PRESENT_LOG"), "w");
-#endif
     SDL_UnlockMutex(pr.mu);
 }
 
@@ -483,7 +448,11 @@ static int hf_pick(void)
 {
     double now = hf_now();
     /* the window's display looked at once a pick (a call that goes on to choose a picture): moved to another display, its rate is read at once */
-    const int picks = !pr.hf.pick_at || pr.hf.pick_at - now < 1.3e6;
+    /* The last stretch before a choice is waited for here: the loop of the window's events waits in whole milliseconds, so it would go round from 2.3 ms to 1.3 ms before the choice, 165 times a
+     * second. Most of the stretch is slept (MH2_PASS_SPIN=1, development: as before). */
+    enum { spin = 0 };
+    const double last = spin ? 1.3e6 : 2.3e6;
+    const int picks = !pr.hf.pick_at || pr.hf.pick_at - now < last;
     const uint32_t disp = picks && pr.window ? (uint32_t)SDL_GetDisplayForWindow(pr.window) : pr.hf.display_last;
     if (hfr_refresh_due(now, (double)pr.hf.t_check, pr.hf.refresh_ns, disp, pr.hf.display_last))
         hf_refresh_update();
@@ -494,14 +463,14 @@ static int hf_pick(void)
         pr.hf.pick_at = pr.hf.next - margin;
     }
     if (now < pr.hf.pick_at) {
-        if (pr.hf.pick_at - now < 1.3e6)   /* the last stretch is waited for here, with the precise timer */
-            SDL_DelayPrecise((Uint64)(pr.hf.pick_at - now));
-        else {
-            SDL_LockMutex(pr.mu);
-            int dirty = pr.dirty && pr.texture;
-            SDL_UnlockMutex(pr.mu);
-            return dirty;   /* a redraw asked for is not held back */
+        if (!hfr_look(now, pr.hf.pick_at, last))
+            return 0;   /* (a redraw that was asked for waits for the choice too) */
+        if (!spin && pr.hf.pick_at - now > 0.4e6) {
+            SDL_DelayNS((Uint64)(pr.hf.pick_at - now - 0.3e6));
+            now = hf_now();
         }
+        if (now < pr.hf.pick_at)   /* with the precise timer, which keeps the processor busy */
+            SDL_DelayPrecise((Uint64)(pr.hf.pick_at - now));
     }
     SDL_LockMutex(pr.mu);
     uint64_t qt[HFR_QUEUE];
@@ -564,10 +533,6 @@ static void hf_presented(double t0, double t1)
     SDL_UnlockMutex(pr.mu);
     pr.hf.n_present++;
     pr.hf.n_blocked += blocked;
-#if defined(MH2_RELEASE) && defined(MH2_RELTEST)
-    if (pr.hf.log)
-        fprintf(pr.hf.log, "%.0f %.0f %llu %d\n", t0, t1, (unsigned long long)pr.hf.shown_tau, blocked);
-#endif
     pr.hf.blocking = blocked;
     pr.hf.last_ret = t1;
 }
@@ -771,10 +736,6 @@ void present_draw(void)
 
 void present_shutdown(void)
 {
-#if defined(MH2_RELEASE) && defined(MH2_RELTEST)
-    if (pr.hf.log)
-        fclose(pr.hf.log);
-#endif
     for (int i = 0; i < HFR_QUEUE; i++)
         free(pr.hf.slot[i].px);
     if (pr.texture)

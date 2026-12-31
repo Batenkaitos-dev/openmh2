@@ -35,7 +35,7 @@
     X(T_HIRES_SHOWN, "off|2x|4x") \
     X(T_HIRES_RULE, "off, on (2x), 2 or 4") \
     X(T_SCALING, "Image scaling") \
-    X(T_SCALING_H, "Whole numbers keeps pixels square and adds black borders.") \
+    X(T_SCALING_H, "Sharp is heavy on the CPU at 4x. Whole numbers adds black borders.") \
     X(T_SCALING_SHOWN, "Smooth|Sharp|Whole numbers") \
     X(T_SHARPNESS, "Sharpness") \
     X(T_SHARPNESS_H, "For Sharp scaling. High can leave halos around edges.") \

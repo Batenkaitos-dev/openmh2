@@ -41,6 +41,8 @@ static u32 sRealLen, sRealCur;
 static IpcLabel *sDraws;         /* Host_Alloc'ed with the pass (an IpcLabel holds the matrix table: 2.4 KB) */
 static u32 sNDraws;
 static int sCur;
+static int sDark = 3;            /* the draws outside the picture (OutputShows): 3 a moment sends nothing of them. MH2_PASS_DARK (development): 0 they are sent like the others;
+                                  * 1 sent without their programs; 2 they are counted and all is run; 4 the control of 3: a band inside the picture counts as outside it */
 static int sLog;                 /* MH2_PASS_LOG=1: a line for each draw of a window; 4: a line for each draw with its class (development) */
 static u64 sStepNo;
 static u32 sOutDraw = 0xFFFFFFFFu;   /* the draw whose piece of the copy the pass is sending */
@@ -311,10 +313,12 @@ static void PassSend(unsigned int kind, unsigned int arg, const void *data, unsi
 #define HQW 24u                  /* the header of a rigid draw: the qwords before the vertices (what PDraw.dh leaves out) */
 #define VQW 176u                 /* the qwords of a draw's data the bones are looked for in */
 
+#define LABEL_SEEN 0x40000000u   /* in the label's flags, in the pass's own copy of the label: the draw stands in the picture or near it (OutputShows) */
 typedef struct PDraw {
     u32 handle, occ, nb, bfirst;
     u32 owner;                   /* the label's owner (0: none, or the pairing by owner off): occ counts the step's draws of the same handle and owner */
     u32 used;                    /* a later step paired with this draw (what is left is a death) */
+    u32 seen;                    /* the draw had the mark LABEL_SEEN by its own step (1 too while no moment was made for that step) */
     u64 dh;                      /* a hash of the draw's data after its matrices (a rigid draw's from qword 24, a skinned one's from 160): the vertices */
     float world[16];
     u32 hqn;                     /* the first HQW qwords of a rigid draw's data (its header: the matrices and the parameters), kept for the next steps' pairing */
@@ -438,6 +442,7 @@ static PDraw *SetAdd(PSet *cs, u32 handle, u32 owner)
     pd->handle = handle;
     pd->owner = sOwnerKey ? owner : 0;
     pd->occ = Occurrence(handle, pd->owner);
+    pd->seen = 1;
     HashAdd(cs, cs->nd);
     cs->nd++;
     return pd;
@@ -569,6 +574,8 @@ static void Init(void)
             sDropE1 = sDropE1 * 10 + (u32)(*q - '0');
     }
     sMomCtl = c && c[0] == '2';
+    if (sMode < 3)
+        sDark = 0;
     sStill = PASS_ENV("MH2_PASS_STILL") && PASS_ENV("MH2_PASS_STILL")[0] == '1';
     sCensus = sMode >= 3 && PASS_ENV("MH2_PASS_CENSUS") && PASS_ENV("MH2_PASS_CENSUS")[0] >= '1' && PASS_ENV("MH2_PASS_CENSUS")[0] <= '2' ? PASS_ENV("MH2_PASS_CENSUS")[0] - '0' : 0;
     if (sCensus) {
@@ -1914,9 +1921,70 @@ static void Stage(int path, const void *data, u32 qwords)
     Emit((u32)path, sScr, qwords);
 }
 
+/* ---- the draws that stand outside the picture ----
+ * The game sends a town's people whether they are seen or not, and in the village two thirds of a moment's time went into those behind the camera. While the game's own step runs its programs,
+ * each labelled draw whose output has a triangle in the picture, or within SEEN_EDGE pixels of it, is marked. The moments between this step and the one before send nothing of a draw that has the
+ * mark in neither (Models: the mark of the step before, from the draw's partner there). */
+#define SEEN_EDGE 128            /* pixels around the picture that count as in it: what stands outside them at both ends of a step does not cross the picture in between */
+
+/* Has this output of a program (whole GIF tags) a triangle in the picture or near it? What is not a triangle's packed vertex counts as seen. */
+static int OutputShows(const u8 *p, u32 qwords)
+{
+    const int e = sDark == 4 ? -SEEN_EDGE : SEEN_EDGE, x0 = (2048 - 256 - e) * 16, x1 = (2048 + 256 + e) * 16, y0 = (2048 - 224 - e) * 16, y1 = (2048 + 224 + e) * 16;
+    u32 q = 0;
+    while (q < qwords) {
+        u64 tag, regs;
+        u32 nloop, nreg, i, k, at = 16;
+        int px[2] = {0, 0}, py[2] = {0, 0}, n = 0;
+        memcpy(&tag, p + q * 16, 8);
+        memcpy(&regs, p + q * 16 + 8, 8);
+        nloop = (u32)(tag & 0x7FFF);
+        nreg = (u32)(tag >> 60) & 15;
+        if (!nreg)
+            nreg = 16;
+        q++;
+        if (!nloop)
+            continue;
+        if (((tag >> 58) & 3) || ((tag >> 46 & 1) && ((tag >> 47 & 7) < 3 || (tag >> 47 & 7) > 5)))
+            return 1;
+        for (k = 0; k < nreg; k++) {
+            const u32 r = (u32)(regs >> (k * 4)) & 15;
+            if (r == 4 || r == 5)
+                at = k;
+        }
+        if (at < 16)
+            for (i = 0; i < nloop && q + i * nreg + at < qwords; i++) {
+                u32 v[4];
+                int x, y, lx, hx, ly, hy;
+                memcpy(v, p + (size_t)(q + i * nreg + at) * 16, 16);
+                x = (int)(v[0] & 0xFFFF);
+                y = (int)(v[1] & 0xFFFF);
+                if (!(v[3] >> 15 & 1) && n >= 2) {
+                    lx = x < px[0] ? x : px[0];
+                    lx = lx < px[1] ? lx : px[1];
+                    hx = x > px[0] ? x : px[0];
+                    hx = hx > px[1] ? hx : px[1];
+                    ly = y < py[0] ? y : py[0];
+                    ly = ly < py[1] ? ly : py[1];
+                    hy = y > py[0] ? y : py[0];
+                    hy = hy > py[1] ? hy : py[1];
+                    if (hx >= x0 && lx <= x1 && hy >= y0 && ly <= y1)
+                        return 1;
+                }
+                px[n & 1] = x;
+                py[n & 1] = y;
+                n++;
+            }
+        q += nloop * nreg;
+    }
+    return 0;
+}
+
 void Pass_Real(int path, const void *data, u32 qwords)
 {
     u32 head[4];
+    if (sDark && path == 1 && sCur >= 0 && !(sDraws[sCur].flags & LABEL_SEEN) && OutputShows((const u8 *)data, qwords))
+        sDraws[sCur].flags |= LABEL_SEEN;
     if (sMode >= 3)
         Walk(&sRS, (const u8 *)data, 0, qwords, 256);
     if (sThread && sMode >= 3)   /* the pass thread compares nothing with the real stream: the stream is not kept */
@@ -4259,6 +4327,12 @@ static void Models(void)
         sCls[d] = l->handle ? 4 : 128;
         sFlipQ[d] = -1;
         u32 ri = sOneV ? RunAdd(d, l) : 0;
+        if (sDark && me && !sShared) {   /* a draw that the step before had in the picture is sent as well */
+            const PDraw *q = past->d && past->have ? Partner(past, me) : 0;
+            me->seen = (l->flags & LABEL_SEEN) != 0;
+            if (!me->seen && q && q->seen)
+                sDraws[d].flags |= LABEL_SEEN;
+        }
         if (!sF[d]) {
             sCls[d] = 8;
             sN.cam_nomatrix++;
@@ -4978,6 +5052,16 @@ static void CzAdd(CzAcc *a, u64 ticks, u32 qw, u64 runs)
     a->runs += runs;
 }
 
+/* one piece of the window: nothing of it where its draw stands outside the picture */
+static u32 SendSeen(u32 off)
+{
+    const PEv *e = (const PEv *)(sEv + off);
+    const int seen = e->draw >= sNDraws || (sDraws[e->draw].flags & LABEL_SEEN) != 0;
+    if (!seen && sDark >= 3 && e->kind != 3)
+        return off + 16 + (e->kind == 2 ? 16u : e->n * 16u);
+    return SendEv(off);
+}
+
 static void Resend(void)
 {
     u32 off = 0;
@@ -4998,6 +5082,8 @@ static void Resend(void)
         }
         if (flip)
             off = SendFlip(off);
+        else if (sDark)
+            off = SendSeen(off);
         else
             off = SendEv(off);
         if (sCensus) {

@@ -321,6 +321,74 @@ void hfr_slow_hold(HfrSlow *s)
     s->hold = HFR_SLOW_HOLD;
 }
 
+int hfr_behind(double lag_ns, double age_ns)
+{
+#ifdef HFR_BEHIND_OLD
+    (void)lag_ns;   /* (the control: every step is drawn whole, whatever waits) */
+    (void)age_ns;
+    return 0;
+#else
+    return lag_ns >= HFR_BEHIND_LAG_NS || lag_ns + age_ns >= HFR_BEHIND_NS;
+#endif
+}
+
+int hfr_look(double now_ns, double pick_ns, double last_ns)
+{
+    return pick_ns - now_ns < last_ns;
+}
+
+void hfr_behind_skip(HfrBehind *b)
+{
+    b->falls = 0;
+    b->run = 0;
+}
+
+void hfr_behind_hold(HfrBehind *b)
+{
+    hfr_behind_skip(b);
+    b->hold = HFR_BEHIND_HOLD;
+}
+
+int hfr_behind_step(HfrBehind *b, int left)
+{
+    b->run = left ? b->run + 1 : 0;
+    b->falls = (b->falls << 1 | (b->run == 1 ? 1u : 0u)) & ((1ull << HFR_BEHIND_STEPS) - 1);
+    if (b->hold) {
+        b->falls = 0;
+        b->hold--;
+        return 0;
+    }
+    const int down = b->run >= HFR_BEHIND_RUN ? 2 : __builtin_popcountll(b->falls) >= HFR_BEHIND_FALLS;
+    if (down)
+        hfr_behind_skip(b);
+    return down;
+}
+
+int hfr_due_take(HfrDue *d)
+{
+    const int what = d->slow ? HFR_DUE_SLOW : d->behind == 2 ? HFR_DUE_TO30 : d->behind ? HFR_DUE_BEHIND : 0;
+#ifdef HFR_DUE_OLD
+    if (d->slow)   /* (the control: the other one is done at the next look, one cause as two steps down) */
+        d->slow = 0;
+    else
+        d->behind = 0;
+#else
+    d->slow = 0;
+    d->behind = 0;
+#endif
+    return what;
+}
+
+void hfr_due_clear(HfrDue *d)
+{
+#ifdef HFR_DUE_OLD
+    (void)d;
+#else
+    d->slow = 0;
+    d->behind = 0;
+#endif
+}
+
 int hfr_slow_pic(HfrSlow *s, int slow, int rate)
 {
 #ifdef HFR_SLOW_OLD

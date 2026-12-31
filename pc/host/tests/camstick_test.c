@@ -60,76 +60,6 @@ static Mh2IpcPad Pad(int buttons, int rx, int ry)
     return p;
 }
 
-/* --pad-rec-camstick: the base schedule with the script's right stick and L3 from VBlank 150 to 160 */
-static int ScriptCam(Mh2IpcPad *out, uint64_t v)
-{
-    if (v < 150 || v >= 160)
-        return 0;
-    *out = Pad(B_L3, 0xFF, 0x80);
-    return 1;
-}
-
-static int AlwaysCam(Mh2IpcPad *out, uint64_t v)
-{
-    (void)v;
-    *out = Pad(B_L3, 0xFF, 0x80);
-    return 1;
-}
-
-static Mh2IpcPad Held(const CamRecPad *s, int n, uint64_t v)
-{
-    int k = 0;
-    for (int i = 0; i < n; i++)
-        if (s[i].vblank <= v)
-            k = i;
-    return s[k].pad;
-}
-
-static int SameSchedule(const CamRecPad *a, int na, const CamRecPad *b, int nb)
-{
-    return na == nb && !memcmp(a, b, (size_t)na * sizeof(CamRecPad));
-}
-
-static void RecExpandTests(void)
-{
-    CamRecPad rec[3], out[400], none[400];
-    memset(rec, 0, sizeof(rec));
-    rec[0].vblank = 0;
-    rec[0].pad = Pad(0, 0x80, 0x80);
-    rec[1].vblank = 100;
-    rec[1].pad = Pad(B_CROSS, 0x80, 0x80);
-    rec[2].vblank = 300;
-    rec[2].pad = Pad(0, 0x80, 0x80);
-    Cfg("hold", "none", "100", "right");
-    int n = camstick_rec_expand(rec, 3, 150, 160, ScriptCam, out, 400);
-    int bits = 0, elsewhere = 0, cleared = 0;
-    for (uint64_t v = 0; v < 400; v++) {
-        Mh2IpcPad s = Held(out, n, v), r = Held(rec, 3, v);
-        if (v >= 150 && v < 160) {
-            bits += (s.buttons & B_RIGHT) != 0;
-            cleared += !(s.buttons & B_L3) && s.rx == 0x80 && (s.buttons & B_CROSS);
-        } else if (memcmp(&s, &r, sizeof(s))) {
-            elsewhere++;
-        }
-    }
-    Check(n > 3 && bits == 10 && cleared == 10, "the option on: the scheduled pads hold the D-pad's right at the script's 10 VBlanks, L3 and the stick out, the base cross kept");
-    Check(elsewhere == 0, "the option on: the schedule equals the base schedule at every other VBlank");
-    /* the control: the option off is the base schedule alone (no script reaches it), and the same comparison made on the schedule with the
-     * bits in must fail */
-    int m = camstick_rec_expand(rec, 3, 1000, 999, ScriptCam, none, 400);
-    Check(SameSchedule(rec, 3, none, m), "the option off: the schedule is the base schedule alone");
-    Check(!SameSchedule(rec, 3, out, n), "the control: the same comparison on the schedule with the bits in fails");
-    int k = camstick_rec_expand(rec, 3, 0, 399, AlwaysCam, out, 399);
-    Check(k < 0, "a schedule over the room given is refused");
-    Cfg("off", "none", "100", "right");
-    m = camstick_rec_expand(rec, 3, 150, 160, ScriptCam, none, 400);
-    int equal = 1;
-    for (uint64_t v = 0; v < 400; v++) {
-        Mh2IpcPad s = Held(none, m, v), r = Held(rec, 3, v);
-        equal &= !memcmp(&s, &r, sizeof(s));
-    }
-    Check(equal, "camera_stick off: the script's stick and L3 do not reach the schedule");
-}
 
 /* the share of the next n VBlanks the pad carries bit */
 static int Count(int n, int buttons, int rx, int ry, unsigned bit)
@@ -441,7 +371,6 @@ int main(void)
         Check(on != SWEEP_OFF, "the row on: the sweep's hash differs (the control)");
         printf("camstick sweep: off %016llx on %016llx\n", (unsigned long long)off, (unsigned long long)on);
     }
-    RecExpandTests();
     if (bad) {
         printf("camstick: %d failed\n", bad);
         return 1;

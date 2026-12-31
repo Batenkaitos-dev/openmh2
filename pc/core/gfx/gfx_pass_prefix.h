@@ -69,6 +69,7 @@
 #define vu1_opm_calc PPN(vu1_opm_calc)
 #define vu1_reset PPN(vu1_reset)
 #define vu1_start PPN(vu1_start)
+#define g_vu1_off PPN(g_vu1_off)
 #define vu1_state PPN(vu1_state)
 #define vu1_stats PPN(vu1_stats)
 #define vu1_upper_undefined PPN(vu1_upper_undefined)

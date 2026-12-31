@@ -669,9 +669,12 @@ static void checked_run(void)
 
 /* ------------------------------------------------------------ interface */
 
+
 void vu1_start(u32 addr)
 {
     vu.tpc = addr & VU1_CODE_MASK;
+    if (VU1_OFF)
+        return;
     if (sCheck) {
         checked_run();
         return;
@@ -683,6 +686,8 @@ void vu1_start(u32 addr)
 
 void vu1_continue(void)
 {
+    if (VU1_OFF)
+        return;
     if (sCheck) {
         checked_run();
         return;

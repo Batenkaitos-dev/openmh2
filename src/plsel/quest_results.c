@@ -2222,6 +2222,7 @@ void Plsel_BuildRewardLines(PlselList *list)
                                 strcat(wide, gPlselPadSpace);
                             } while (++padLen < 28);
                         }
+                        PC_TEXT_COLUMN(wide, 28);
                         strcpy(LINE(list), wide);
                         strcat(LINE(list), gPlselValueSep);
                         if (n == 2 || n == 3) {
@@ -2297,6 +2298,7 @@ void Plsel_BuildRewardLines(PlselList *list)
                             strcat(wide, gPlselPadSpace);
                         } while (++padLen < 30);
                     }
+                    PC_TEXT_COLUMN(wide, 30);
                     strcpy(buf, wide);
                     strcpy(LINE(list), buf);
                     strcat(LINE(list), gPlselValueSep);
@@ -2326,6 +2328,7 @@ void Plsel_BuildRewardLines(PlselList *list)
                             strcat(wide, gPlselPadSpace);
                         } while (++itemPadLen < 30);
                     }
+                    PC_TEXT_COLUMN(wide, 30);
                     strcpy(LINE(list), wide);
                     sprintf(wide, gPlselPointsFmt, list->val[i]);
                     Sjis_Widen(wide, buf);
@@ -2873,6 +2876,7 @@ void Plsel_BuildResultText(s32 kind)
                                 strcat(bufA, gPlselPadSpace);
                             } while (++kind < 20);
                         }
+                        PC_TEXT_COLUMN(bufA, 20);
                         sprintf(WLINE(w), gPlselStrFmt, bufA);
                         goalNeed = gQuest.huntGoals[goal].need;
                         if (goalNeed == 0) {
@@ -2908,6 +2912,7 @@ void Plsel_BuildResultText(s32 kind)
                             strcat(bufA, gPlselPadSpace);
                         } while (++nameLen < 20);
                     }
+                    PC_TEXT_COLUMN(bufA, 20);
                     sprintf(WLINE(w), gPlselStrFmt, bufA);
                     for (index = 0; index < 3; index++) {
                         if (gQuest.huntGoals[index].type == gPlselBonus.recs[kind].type && gQuest.huntGoals[index].kind == gPlselBonus.recs[kind].id) {
@@ -3033,6 +3038,7 @@ void Plsel_BuildResultText(s32 kind)
                         strcat(bufA, gPlselPadSpace);
                     } while (++kind < 20);
                 }
+                PC_TEXT_COLUMN(bufA, 20);
                 sprintf(WLINE(w), gPlselStrFmt, bufA);
                 itemValue = gItemData[gPlselBonus.items[index].item].value;
                 sprintf(bufA, fmts[23], gPlselBonus.items[index].count, itemValue * gPlselBonus.items[index].count);
@@ -3045,6 +3051,7 @@ void Plsel_BuildResultText(s32 kind)
                         strcat(bufA, gPlselPadSpace);
                     } while (++kind < 20);
                 }
+                PC_TEXT_COLUMN(bufA, 20);
                 sprintf(WLINE(w), gPlselStrFmt, bufA);
                 sprintf(bufA, fmts[23], gQuest.huntGoals[2].need, gQuest.huntGoals[2].reward);
                 Sjis_Widen(bufA, bufB);

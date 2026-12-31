@@ -98,10 +98,6 @@ typedef struct HostConfig {
      * no network. It changes the game's state, so a save state made with it loads only with it. */
     int offline_hub;
     int camera_smooth;
-#if defined(MH2_RELEASE) && defined(MH2_RELTEST)   /* the release test host (built for the checks, never shipped): its listed interface (main.c), last, so that
-                                                     * every other member keeps its place */
-    const char *pad_script, *data_dir, *window_mode;
-#endif
 } HostConfig;
 
 extern HostConfig g_cfg;
@@ -138,9 +134,6 @@ void launcher_frontier_controls(void);   /* the core's --frontier-controls when 
 void launcher_menu_stick(void);   /* the core's --menu-stick when the setting is on and the pad is a live one (settings.c) */
 void launcher_smooth_camera(void);  /* the core's --smooth-camera when the setting is on and the camera stick is (settings.c) */
 void launcher_offline_hub(void);  /* the core's --offline-hub when the setting is on (settings.c) */
-#if !defined(MH2_RELEASE) || defined(MH2_RELTEST)
-unsigned long long host_window_flags(void);   /* SDL_WindowFlags of --window-mode: for every window mh2 opens */
-#endif
 /* The windows' title: the project's own name, with the game named as what it runs (Capcom's name is its trademark). */
 #define MH2_WINDOW_TITLE "OpenMH2 for Monster Hunter 2 (Dos)"
 int launcher_disc(void);
@@ -220,9 +213,6 @@ void camstick_apply_at(Mh2IpcPad *pad, uint64_t vb);   /* the same, for the pad 
 void camstick_apply(Mh2IpcPad *pad);   /* the camera on the right stick: the stick as the D-pad the game reads (camstick.c) */
 void input_shutdown(void);
 SDL_Gamepad *input_gamepad(void);   /* the open gamepad, or NULL */
-#if defined(MH2_RELEASE) && defined(MH2_RELTEST)
-int input_pad_script(const char *path);   /* the release test host's --pad-script: the buttons of a route's script (input.c) */
-#endif
 
 /* keyboard.c: the PC keyboard as the game's USB keyboard (the keys, the typing toggle, the Japanese keys' bindings) */
 int kbd_setting(const char *key, const char *value);   /* usb_keyboard_toggle, usb_key_NAME: 0, -1 (no such setting), -2 (no such key) */
@@ -261,9 +251,6 @@ int pace_script_cmd(const char *tok, const char *rest);    /* input.c's --pad-sc
 int freecam_active(void);                                  /* the freecam is on */
 int freecam_controls(void);                                /* on, and not held, and the keyboard is not typing: the keys are its */
 int freecam_game_pad(void);                                /* freecam_game_input = pad: the gamepad still plays */
-#if !defined(MH2_RELEASE) || defined(MH2_FREECAM_TEST)
-int freecam_script_cmd(const char *tok, const char *rest); /* input.c's --pad-script: FCTOGGLE@V ...; 0 taken, -1 bad, -2 not ours */
-#endif
 /* present.c: a note over the picture (and in the window title) for a few seconds */
 void present_note(const char *msg);
 void present_set_pace(const char *line);                   /* the pause's or fast-forward's words over the picture's top left and in the title (empty: none) */

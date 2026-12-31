@@ -280,7 +280,7 @@ The game's picture is small by today's standards, so it is stretched to fit your
 
 - `smooth`, the default, is soft and fills the window.
 - `sharp` keeps edges and small details crisper. `sharpness` sets how much; `high` is the crispest, and may show a thin
-  halo along hard edges. It uses a little processor time.
+  halo along hard edges. It uses a little processor time, and a lot of it with high resolution at 4x.
 - `whole` makes each of the game's pixels a crisp square, with nothing blurred. The picture can then only grow in whole
   steps, so it has black borders (at 4:3, it is three times the original on a 1440p screen and four times on a 4K one).
   With high resolution on, the steps are two or four times as large, so the picture can be smaller than with `smooth`. If

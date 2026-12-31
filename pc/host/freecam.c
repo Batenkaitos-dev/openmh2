@@ -576,249 +576,6 @@ void freecam_event(const SDL_Event *e)
 
 /* ---- a development script (input.c's --pad-script: FCTOGGLE, FCON, FCOFF, FCRESET, FCHOLD, FCKEY, FCLOOK, FCWHEEL, FCSTICK) and the
  *      release test build's environment variable MH2_FREECAM_TEST ---- */
-#if !defined(MH2_RELEASE) || defined(MH2_FREECAM_TEST)
-typedef struct FcStep {
-    char what;                   /* T toggle, O on, F off, R reset, H hold, K key, L look, W wheel, S stick, P gamepad stick buttons, U pause, N step, I hide, C photo */
-    uint64_t start, frames;
-    SDL_Scancode keys[4];
-    int nkeys;
-    float a, b, c, d;
-    int done;
-} FcStep;
-static FcStep sStep[4096];
-static int sNStep, sScripted;
-static float sStick[4];          /* a script's sticks: lx, ly, rx, ry, -1 to 1 (0 when none is held) */
-/* The looks the script has made and the core has not yet drawn with: the development tree's pose check needs the VBlank of the first draw
- * that has each (the picture shows a draw some VBlanks later), because the core runs ahead of the renderer by the ring's fill, and a
- * loaded machine makes that many frames. */
-static struct { uint64_t start; uint32_t seq; } sLook[8];
-static int sNLook;
-
-/* The script's keys name SDL's scancodes with the spaces left out: W, D, LSHIFT, LCTRL, TAB, SPACE, F9, ... */
-static SDL_Scancode script_key(const char *name)
-{
-    if (!SDL_strcasecmp(name, "LSHIFT"))
-        return SDL_SCANCODE_LSHIFT;
-    if (!SDL_strcasecmp(name, "LCTRL"))
-        return SDL_SCANCODE_LCTRL;
-    return SDL_GetScancodeFromName(name);
-}
-
-/* TOKEN@VBLANK[=ARGS][+N]: 0 taken; -1 bad; -2 not ours. */
-int freecam_script_cmd(const char *tok, const char *rest)
-{
-    FcStep s;
-    memset(&s, 0, sizeof(s));
-    if (SDL_strncasecmp(tok, "FC", 2))
-        return -2;
-    if (sNStep == (int)(sizeof(sStep) / sizeof(sStep[0])))
-        return -1;
-    char buf[200];
-    snprintf(buf, sizeof(buf), "%s", rest);
-    char *plus = strchr(buf, '+');
-    if (plus)
-        *plus = 0;
-    s.frames = plus ? strtoull(plus + 1, NULL, 10) : 0;
-    char *eq = strchr(buf, '=');
-    if (eq)
-        *eq++ = 0;
-    s.start = strtoull(buf, NULL, 10);
-    const char *t = tok + 2;
-    if (!SDL_strcasecmp(t, "TOGGLE"))
-        s.what = 'T';
-    else if (!SDL_strcasecmp(t, "ON"))
-        s.what = 'O';
-    else if (!SDL_strcasecmp(t, "OFF"))
-        s.what = 'F';
-    else if (!SDL_strcasecmp(t, "RESET"))
-        s.what = 'R';
-    else if (!SDL_strcasecmp(t, "HOLD"))
-        s.what = 'H';
-    else if (!SDL_strcasecmp(t, "PAUSE"))
-        s.what = 'U';
-    else if (!SDL_strcasecmp(t, "STEP"))
-        s.what = 'N';
-    else if (!SDL_strcasecmp(t, "HIDE"))
-        s.what = 'I';
-    else if (!SDL_strcasecmp(t, "PHOTO"))
-        s.what = 'C';
-    else if (!SDL_strcasecmp(t, "KEY") && eq) {
-        s.what = 'K';
-        if (!s.frames)
-            s.frames = 6;
-        char *save = NULL;
-        for (char *n = SDL_strtok_r(eq, "/", &save); n; n = SDL_strtok_r(NULL, "/", &save)) {
-            if (s.nkeys == 4 || (s.keys[s.nkeys] = script_key(n)) == SDL_SCANCODE_UNKNOWN)
-                return -1;
-            s.nkeys++;
-        }
-    } else if (!SDL_strcasecmp(t, "LOOK") && eq) {
-        s.what = 'L';
-        if (sscanf(eq, "%f/%f", &s.a, &s.b) != 2)
-            return -1;
-    } else if (!SDL_strcasecmp(t, "WHEEL") && eq) {
-        s.what = 'W';
-        s.a = (float)atof(eq);
-    } else if (!SDL_strcasecmp(t, "PAD") && eq) {   /* FCPAD@V=L3/R3+N: the gamepad's stick buttons, N VBlanks */
-        s.what = 'P';
-        if (!s.frames)
-            s.frames = 6;
-        char *save = NULL;
-        for (char *n = SDL_strtok_r(eq, "/", &save); n; n = SDL_strtok_r(NULL, "/", &save)) {
-            if (!SDL_strcasecmp(n, "L3"))
-                s.nkeys |= 1;
-            else if (!SDL_strcasecmp(n, "R3"))
-                s.nkeys |= 2;
-            else
-                return -1;
-        }
-    } else if (!SDL_strcasecmp(t, "STICK") && eq) {
-        s.what = 'S';
-        if (!s.frames)
-            s.frames = 6;
-        if (sscanf(eq, "%f/%f/%f/%f", &s.a, &s.b, &s.c, &s.d) != 4)
-            return -1;
-    } else {
-        return -1;
-    }
-    sStep[sNStep++] = s;
-    sScripted = 1;
-    return 0;
-}
-
-static int script_key_down(SDL_Scancode sc)
-{
-    uint64_t v = gs_last_vblank() + 1;
-    for (int i = 0; i < sNStep; i++)
-        if (sStep[i].what == 'K' && v >= sStep[i].start && v < sStep[i].start + sStep[i].frames)
-            for (int j = 0; j < sStep[i].nkeys; j++)
-                if (sStep[i].keys[j] == sc)
-                    return 1;
-    return 0;
-}
-
-/* The gamepad's stick buttons a script holds at the VBlank being shown (PAD_L3_BIT, PAD_R3_BIT). */
-static uint16_t script_pad_bits(void)
-{
-    uint64_t v = gs_last_vblank() + 1;
-    uint16_t b = 0;
-    for (int i = 0; i < sNStep; i++)
-        if (sStep[i].what == 'P' && v >= sStep[i].start && v < sStep[i].start + sStep[i].frames)
-            b |= (uint16_t)((sStep[i].nkeys & 1 ? PAD_L3_BIT : 0) | (sStep[i].nkeys & 2 ? PAD_R3_BIT : 0));
-    return b;
-}
-
-/* A script's pause, step, hide or photo with the freecam off: the key would have gone to the game. 1 after saying why nothing happens. */
-static int script_needs_freecam(void)
-{
-    if (fc.on)
-        return 0;
-    say("freecam: not on");
-    return 1;
-}
-
-static void script_run(void)
-{
-    uint64_t v = gs_last_vblank() + 1;
-    memset(sStick, 0, sizeof(sStick));
-    for (int i = 0; i < sNStep; i++) {
-        FcStep *s = &sStep[i];
-        uint64_t at = v;
-        if (s->what == 'L') {   /* a look is timed by the game's frames: the core's last draw, which is ahead of the renderer by the ring's fill
-                                 * (4 to 7 VBlanks quiet, 17 or more on a loaded machine), so a look lands the same number of frames on whatever
-                                 * the load; the renderer's VBlank only before the core has said anything */
-            int act = 0;
-            uint32_t echo = 0, cvb = 0, z[3];
-            if (core_status(&act, &echo, &cvb, z) && cvb + 1 > at)
-                at = (uint64_t)cvb + 1;
-        }
-        if (at < s->start)
-            continue;
-        if (s->what == 'S' && v < s->start + s->frames) {
-            sStick[0] = s->a;
-            sStick[1] = s->b;
-            sStick[2] = s->c;
-            sStick[3] = s->d;
-        }
-        if (s->done || s->what == 'K' || s->what == 'S' || s->what == 'P')
-            continue;
-        s->done = 1;
-        SDL_Event e;
-        memset(&e, 0, sizeof(e));
-        switch (s->what) {
-        case 'T':
-            e.type = SDL_EVENT_KEY_DOWN;
-            e.key.scancode = fc.key[FK_TOGGLE];
-            freecam_key(&e);
-            break;
-        case 'O':
-            if (!fc.on)
-                turn_on();
-            break;
-        case 'F':
-            turn_off();
-            break;
-        case 'R':
-            if (controlling())
-                reset_pose();
-            break;
-        case 'H':
-            e.type = SDL_EVENT_KEY_DOWN;
-            e.key.scancode = fc.key[FK_HOLD];
-            freecam_key(&e);
-            break;
-        case 'U':
-        case 'N':
-        case 'I':
-        case 'C':
-            if (script_needs_freecam())
-                break;
-            e.type = SDL_EVENT_KEY_DOWN;
-            e.key.scancode = fc.key[s->what == 'U' ? FK_PAUSE : s->what == 'N' ? FK_STEP : s->what == 'I' ? FK_HIDE : FK_PHOTO];
-            freecam_key(&e);
-            break;
-        case 'L':
-            e.type = SDL_EVENT_MOUSE_MOTION;
-            e.motion.xrel = s->a;
-            e.motion.yrel = s->b;
-            freecam_event(&e);
-            host_log("freecam: script: FCLOOK@%llu applied at VBlank %llu (the renderer's %llu)", (unsigned long long)s->start,
-                     (unsigned long long)at, (unsigned long long)v);
-            if (sNLook < 8) {
-                sLook[sNLook].start = s->start;
-                sLook[sNLook++].seq = 0;
-            }
-            break;
-        case 'W':
-            e.type = SDL_EVENT_MOUSE_WHEEL;
-            e.wheel.y = s->a;
-            freecam_event(&e);
-            break;
-        }
-    }
-}
-
-/* The block was published (publish): the looks made since the last publish are in it. */
-static void script_looks_published(uint32_t seq)
-{
-    for (int i = 0; i < sNLook; i++)
-        if (!sLook[i].seq)
-            sLook[i].seq = seq;
-}
-
-/* The core has drawn with the block of sequence ECHO by its VBlank VB: the looks in it are drawn. */
-static void script_looks_drawn(int have, uint32_t echo, uint32_t vb)
-{
-    for (int i = 0; have && i < sNLook;) {
-        if (sLook[i].seq && (int32_t)(echo - sLook[i].seq) >= 0) {
-            host_log("freecam: script: FCLOOK@%llu first drawn by the core at VBlank %u", (unsigned long long)sLook[i].start, vb);
-            sLook[i] = sLook[--sNLook];
-        } else {
-            i++;
-        }
-    }
-}
-#endif
 
 /* ---- the update ---- */
 
@@ -827,10 +584,6 @@ static int key_down(const bool *k, int idx)
     SDL_Scancode sc = fc.key[idx];
     if (sc == SDL_SCANCODE_UNKNOWN)
         return 0;
-#if !defined(MH2_RELEASE) || defined(MH2_FREECAM_TEST)
-    if (sScripted && script_key_down(sc))
-        return 1;
-#endif
     return k[sc];
 }
 
@@ -852,15 +605,9 @@ static void move(float dt)
     float zoom = 0.0f;
     fc.mdx = fc.mdy = 0.0f;
     if (k[SDL_SCANCODE_LSHIFT] || k[SDL_SCANCODE_RSHIFT]
-#if !defined(MH2_RELEASE) || defined(MH2_FREECAM_TEST)
-        || (sScripted && script_key_down(SDL_SCANCODE_LSHIFT))
-#endif
     )
         fast *= 4.0f;
     if (k[SDL_SCANCODE_LCTRL] || k[SDL_SCANCODE_RCTRL]
-#if !defined(MH2_RELEASE) || defined(MH2_FREECAM_TEST)
-        || (sScripted && script_key_down(SDL_SCANCODE_LCTRL))
-#endif
     )
         fast *= 0.25f;
     if (key_down(k, FK_FWD))
@@ -896,12 +643,6 @@ static void move(float dt)
         fc.l1 = l1;
         fc.r1 = r1;
     }
-#if !defined(MH2_RELEASE) || defined(MH2_FREECAM_TEST)
-    if (sScripted)
-        for (int i = 0; i < 4; i++)
-            if (sStick[i] != 0.0f)
-                st[i] = sStick[i];
-#endif
     fwd -= st[1];   /* the stick's up is negative */
     side += st[0];
     lookx += st[2] * LOOK_RAD_PER_SEC * dt;
@@ -940,29 +681,6 @@ static void move(float dt)
     fc.eye[2] += sp * (fwd * cy * cpch + side * sy);
 }
 
-#ifdef MH2_FREECAM_TEST
-/* A build made only to try the release host's freecam (never shipped: the macro is set by hand for one build directory):
- * the environment variable MH2_FREECAM_TEST lists the script's commands, comma separated, as --pad-script writes them. */
-static void test_env(void)
-{
-    static int done;
-    if (done)
-        return;
-    done = 1;
-    const char *e = hfs_getenv("MH2_FREECAM_TEST");
-    char buf[2000];
-    snprintf(buf, sizeof(buf), "%s", e ? e : "");
-    char *save = NULL;
-    for (char *tok = SDL_strtok_r(buf, ",", &save); tok; tok = SDL_strtok_r(NULL, ",", &save)) {
-        char *at = strchr(tok, '@');
-        if (!at)
-            continue;
-        *at = 0;
-        if ((!SDL_strncasecmp(tok, "PZ", 2) ? pace_script_cmd(tok, at + 1) : freecam_script_cmd(tok, at + 1)) != 0)   /* (pace.c's PZPAUSE, PZFF too) */
-            host_log("MH2_FREECAM_TEST: cannot read \"%s@%s\"", tok, at + 1);
-    }
-}
-#endif
 
 /* ---- the gamepad's toggle: L3 and R3 together ---- */
 
@@ -974,10 +692,6 @@ static int pad_toggle_on(void)
 /* The time of the stick presses: the host's clock, or in a script the game's (the VBlanks seen). */
 static uint64_t pad_now(void)
 {
-#if !defined(MH2_RELEASE) || defined(MH2_FREECAM_TEST)
-    if (sScripted)
-        return gs_last_vblank() * 16683350ull + 1;
-#endif
     return SDL_GetTicksNS() + 1;
 }
 
@@ -998,14 +712,6 @@ static void pad_filter(uint16_t *buttons)
         d[0] = SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_LEFT_STICK);
         d[1] = SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_RIGHT_STICK);
     }
-#if !defined(MH2_RELEASE) || defined(MH2_FREECAM_TEST)
-    uint16_t sb = script_pad_bits();
-    for (int i = 0; i < 2; i++)
-        if (sb & bit[i]) {
-            d[i] = 1;
-            *buttons |= bit[i];   /* the script presses it for the game too */
-        }
-#endif
     if (!pad_toggle_on())
         return;
     uint64_t now = pad_now();
@@ -1037,17 +743,6 @@ static void pad_filter(uint16_t *buttons)
 void freecam_pad_filter(uint16_t *buttons)
 {
     pad_filter(buttons);
-#if !defined(MH2_RELEASE) || defined(MH2_FREECAM_TEST)
-    if (sScripted) {   /* a script's test: what the game is given of the two stick buttons, at each change */
-        static uint16_t seen = 0xFFFF;
-        uint16_t now = *buttons & (PAD_L3_BIT | PAD_R3_BIT);
-        if (now != seen) {
-            seen = now;
-            host_log("freecam pad: the game is given %s%s at VBlank %llu", now & PAD_L3_BIT ? "L3 " : "", now & PAD_R3_BIT ? "R3" : now ? "" : "neither",
-                     (unsigned long long)gs_last_vblank());
-        }
-    }
-#endif
 }
 
 /* The core's answer on its last draw: a draw that was not a field scene's gives the game its input back and the pose waits. */
@@ -1069,9 +764,6 @@ static void poll_status(void)
         show_state();
     }
     photo_poll(have, echo, vb);
-#if !defined(MH2_RELEASE) || defined(MH2_FREECAM_TEST)
-    script_looks_drawn(have, echo, vb);
-#endif
     if (!fc.on) {
         fc.auto_hold = 0;
         return;
@@ -1092,13 +784,6 @@ static void poll_status(void)
 void freecam_update(void)
 {
     uint64_t now = SDL_GetTicksNS();
-#ifdef MH2_FREECAM_TEST
-    test_env();
-#endif
-#if !defined(MH2_RELEASE) || defined(MH2_FREECAM_TEST)
-    if (sNStep)
-        script_run();
-#endif
     if (!fc.on) {
         fc.last_ticks = now;
         fc.last_vblank = gs_last_vblank();
@@ -1108,13 +793,6 @@ void freecam_update(void)
         return;
     }
     float dt;
-#if !defined(MH2_RELEASE) || defined(MH2_FREECAM_TEST)
-    if (sScripted) {   /* a script's time is the game's: a pose depends on the VBlanks, not on the host's pace */
-        uint64_t v = gs_last_vblank();
-        dt = (float)(v - fc.last_vblank) / 59.94f;
-        fc.last_vblank = v;
-    } else
-#endif
     {
         dt = (float)((double)(now - fc.last_ticks) * 1e-9);
         if (dt > 0.1f)
@@ -1129,9 +807,6 @@ void freecam_update(void)
         move(dt);
         if (memcmp(before, &fc.eye[0], 12) || before[3] != fc.yaw || before[4] != fc.pitch || before[5] != fc.fov || notches != fc.notches) {
             publish();
-#if !defined(MH2_RELEASE) || defined(MH2_FREECAM_TEST)
-            script_looks_published(fc.seq);
-#endif
             if (notches != fc.notches || before[5] != fc.fov)
                 show_state();
         }

@@ -211,100 +211,7 @@ int pace_key(const SDL_Event *e)
 /* ---- a development script (input.c's --pad-script): PZPAUSE@V=MS/STEPS pauses when the game reaches V, waits MS milliseconds, lets STEPS
  *      VBlanks through 120 ms apart, waits 300 and resumes; PZFF@V+N holds fast-forward while the game is at V to V + N. Times are the
  *      host's, since a paused game's VBlanks do not pass. ---- */
-#if !defined(MH2_RELEASE) || defined(MH2_FREECAM_TEST)
-typedef struct PzStep {
-    char what;   /* P pause, F fast-forward */
-    uint64_t v, n;
-    uint64_t ms, steps;
-    int phase;   /* P: 0 waiting for V, 1 pausing, 2 steps, 3 resuming, 4 done; F: 0 waiting, 1 on, 2 done */
-    uint64_t t0, granted;
-} PzStep;
-static PzStep sPz[64];
-static int sNPz;
-
-int pace_script_cmd(const char *tok, const char *rest)
-{
-    if (SDL_strncasecmp(tok, "PZ", 2))
-        return -2;
-    if (sNPz == (int)(sizeof sPz / sizeof sPz[0]))
-        return -1;
-    PzStep s;
-    memset(&s, 0, sizeof s);
-    char buf[100];
-    snprintf(buf, sizeof buf, "%s", rest);
-    char *plus = strchr(buf, '+');
-    if (plus)
-        *plus = 0;
-    s.n = plus ? strtoull(plus + 1, NULL, 10) : 0;
-    char *eq = strchr(buf, '=');
-    if (eq)
-        *eq++ = 0;
-    s.v = strtoull(buf, NULL, 10);
-    if (!SDL_strcasecmp(tok + 2, "PAUSE")) {
-        s.what = 'P';
-        if (eq && sscanf(eq, "%llu/%llu", (unsigned long long *)&s.ms, (unsigned long long *)&s.steps) != 2)
-            return -1;
-    } else if (!SDL_strcasecmp(tok + 2, "FF")) {
-        s.what = 'F';
-        if (!s.n)
-            s.n = 600;
-    } else {
-        return -1;
-    }
-    sPz[sNPz++] = s;
-    return 0;
-}
-
-static void script_run(void)
-{
-    uint64_t v = gs_last_vblank(), now = SDL_GetTicks();
-    int want_ff = 0;
-    for (int i = 0; i < sNPz; i++) {
-        PzStep *s = &sPz[i];
-        if (s->what == 'F') {
-            if (v >= s->v && v < s->v + s->n)
-                want_ff = 1;
-            continue;
-        }
-        switch (s->phase) {
-        case 0:
-            if (v >= s->v) {
-                set_pause(1);
-                s->phase = 1;
-                s->t0 = now;
-            }
-            break;
-        case 1:
-            if (pc.held && now - s->t0 >= s->ms) {
-                s->phase = 2;
-                s->t0 = now;
-            }
-            break;
-        case 2:
-            if (s->granted >= s->steps) {
-                if (now - s->t0 >= 300) {
-                    set_pause(0);
-                    s->phase = 4;
-                }
-            } else if (now - s->t0 >= 120 && mh2ipc_load(&g_ipc->pace_taken) == pc.grant) {
-                step_once();
-                s->granted++;
-                s->t0 = now;
-            }
-            break;
-        default:
-            break;
-        }
-    }
-    if (want_ff != pc.ff && !pc.paused && !freecam_paused()) {
-        pc.ff = want_ff;
-        publish();
-        show();
-    }
-}
-#else
 #define sNPz 0
-#endif
 
 
 /* ---- each pass of the main loop ---- */
@@ -316,10 +223,6 @@ void pace_update(void)
         pc.cap = cap_setting();
         publish();
     }
-#if !defined(MH2_RELEASE) || defined(MH2_FREECAM_TEST)
-    if (sNPz)
-        script_run();
-#endif
     /* fast-forward: the key is down; not in a pause (either), not while the keyboard types */
     int allowed = !pc.paused && !freecam_paused() && !kbd_typing();
     if (!sNPz) {   /* (a script holds it for itself) */

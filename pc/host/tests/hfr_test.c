@@ -95,10 +95,138 @@ static Sim sim_card(double ms, double seconds, int hiccup_at, int dead_at)
     return r;
 }
 
+/* A renderer that takes MS milliseconds of the card for one drawing of a step's stream (on_vsync and hf_left_out in gs.c, with hfr_behind and hfr_behind_step): a step with in-between
+ * frames is drawn once for each and twice for the real one, a step without them once; the library waits for the oldest of its 16 copies before it begins another, and the game waits when
+ * ten steps lie in the ring. From the rate 144 (a display of 165 Hz) down, as the rule says, for a minute: how long after the game's VSync a real frame was finished at worst, for how long in
+ * all it was more than 100 ms, the rate at the end and the steps down. HITCH (0: none): a stop of the renderer of that many milliseconds in the tenth second. */
+typedef struct Behind {
+    double worst, late_ms;
+    int rate, downs, left;
+} Behind;
+static Behind sim_behind(double ms, double hitch)
+{
+    enum { RING = 16 };
+    double ring[RING] = {0}, begun[RING] = {0}, now = 0, card = 0, shift = 0, took[2000] = {0};
+    int id = 0;
+    Behind r = {0, 0, 144, 0, 0};
+    HfrBehind b = {0, 0, 0};
+    hfr_behind_hold(&b);
+    for (int k = 0; k < 1800; k++) {
+        const double period = 2 * HFR_VBLANK_NS / 1e6;
+        if (k >= 10 && took[k - 10] > k * period + shift)   /* the ring is full: the game stands until a step is taken from it */
+            shift = took[k - 10] - k * period;
+        const double t = k * period + shift;
+        double age = 0;
+        if (now < t)
+            now = t;
+        took[k] = now;
+        if (hitch > 0 && k == 300)
+            now += hitch;
+        for (int i = id < RING ? 1 : id - RING + 1; i <= id; i++)
+            if (ring[i % RING] > now) {   /* the oldest copy the card has not finished */
+                age = now - begun[i % RING];
+                break;
+            }
+        const int left = r.rate > 30 && hfr_behind((now - t) * 1e6, age * 1e6);
+        const int down = r.rate > 30 ? hfr_behind_step(&b, left) : 0;
+        const int mids = left || r.rate <= 30 ? 0 : r.rate <= 60 ? 1 : (int)(165.0 / hfr_divider(165, r.rate) / 30 - 0.5);
+        r.left += left;
+        for (int p = 0; p <= mids; p++) {
+            id++;
+            if (ring[id % RING] > now)
+                now = ring[id % RING];
+            card = (card > now ? card : now) + ms;
+            ring[id % RING] = card;
+            begun[id % RING] = now;
+            now += 0.5;
+            if (!p) {
+                const double d = card - t;
+                r.worst = d > r.worst ? d : r.worst;
+                r.late_ms += d > 100 ? period : 0;
+            }
+        }
+        if (mids)
+            card += ms;   /* the real stream once more, for good */
+        if (down) {
+            r.rate = down == 2 ? 30 : hfr_step_down(r.rate, 165);
+            r.downs++;
+        }
+    }
+    return r;
+}
+
+/* The timed presenter (hf_pick and hf_presented in present.c) for ten seconds at a display of 165 Hz, a new frame every DIVIDER-th refresh, the window asked to paint itself again every ASK_MS
+ * (0: never): the other frames it showed in a second. A present is shown at the next free refresh, and the next one waits until it is. AT_ONCE: the rule before, a repaint drawn when it is asked for. */
+static double sim_repaint(int divider, double ask_ms, int at_once)
+{
+    const double rd = 1e9 / 165.0, R = rd * divider, margin = 2.5e6 < 0.4 * R ? 2.5e6 : 0.4 * R;
+    double now = 0, next = R, pick = R - margin, shown = 0, ask = 0;
+    long have = 0, other = 0;
+    int asked = 0;
+    while (now < 10e9) {
+        if (ask_ms > 0 && now >= ask) {
+            asked = 1;
+            ask = now + ask_ms * 1e6;
+        }
+        const int early = now < pick && !hfr_look(now, pick, 2.3e6);
+        if (early && !(at_once && asked)) {
+            now += 0.25e6;
+            continue;
+        }
+        if (!early) {
+            now = now < pick ? pick : now;
+            const long frame = (long)floor((next + R / 2) / R);   /* the newest one whose time has come */
+            if (frame == have && !asked) {
+                next += R;
+                pick = next - margin;
+                continue;
+            }
+            other += frame != have;
+            have = frame;
+        }
+        const double t0 = now;
+        now = (shown > now ? shown : now) + 0.2e6;   /* the one before is on the display now */
+        shown = (floor((now > shown ? now : shown) / rd) + 1) * rd;
+        const int waited = now - t0 > 0.25 * R;
+        next = (waited ? now : next) + R;
+        if (next + R / 2 < now)
+            next = now + R;
+        pick = next - margin;
+        asked = 0;
+    }
+    return (double)other / 10;
+}
+
+/* What hf_poll does with what is due (gs.c), at POLLS looks behind each other with nothing new found due: the steps down, and the rate they lead to from *RATE. */
+static int polls_down(HfrDue *d, int *rate, int polls)
+{
+    int downs = 0;
+    for (int i = 0; i < polls; i++) {
+        const int due = *rate > 30 ? hfr_due_take(d) : 0;   /* (at 30 there are no copies to look at: hf_poll does nothing) */
+        if (!due)
+            continue;
+        *rate = due == HFR_DUE_TO30 ? 30 : hfr_step_down(*rate, 165);
+        hfr_due_clear(d);
+        downs++;
+    }
+    return downs;
+}
+
 int main(int argc, char **argv)
 {
     uint16_t a[HFR_MAX];
     double tau[HFR_MAX];
+
+    if (argc > 1 && argv[1][0] == 'r') {   /* "repaint": the control, a repaint drawn at once: must fail */
+        CHECK(sim_repaint(2, 6.5, 1) > 75);
+        printf(failures ? "hfr_test repaint control: %d FAILED\n" : "hfr_test repaint control: all passed\n", failures);
+        return failures ? 1 : 0;
+    }
+    for (int d = 1; d <= 2; d++) {   /* a window that is asked to paint itself all the time shows as many frames as one that is not */
+        const double calm = sim_repaint(d, 0, 0), busy = sim_repaint(d, 6.5, 0);
+        printf("a frame every %d refresh(es): %.1f other frames a second, %.1f with repaints all the time; drawn at once: %.1f\n", d, calm, busy, sim_repaint(d, 6.5, 1));
+        CHECK(calm > 160.0 / d && busy > 160.0 / d);
+    }
 
     /* the rate a setting gives, and the in-between pictures' ring: made at 60 and above, never at 30. "control": the same checks with the
      * ring asked of 30, which must fail (the test is registered WILL_FAIL) */
@@ -436,6 +564,56 @@ int main(int argc, char **argv)
             if (hfr_slow_pic(&s, 1, 60))
                 first = i;
         CHECK(first == HFR_SLOW_HOLD + 60);
+    }
+
+    {   /* a renderer that falls behind (sim_behind): a real frame comes more than a tenth of a second after the game for two seconds in all at the most, and the rate at the
+         * end is one the card holds. Built with HFR_BEHIND_OLD everything comes late for the whole minute. */
+        const double ms[] = {3, 5, 6.5, 8, 10, 12, 16, 22};
+        for (size_t i = 0; i < sizeof(ms) / sizeof(ms[0]); i++) {
+            const Behind r = sim_behind(ms[i], 0);
+            printf("a step's stream drawn in %.1f ms, from 144: at worst %.0f ms after the game, %.0f ms in all over 100 ms; %d steps down, %d at the end, %d steps without in-between frames\n",
+                   ms[i], r.worst, r.late_ms, r.downs, r.rate, r.left);
+            CHECK(r.worst <= 300 && r.late_ms <= 2100);
+            CHECK(ms[i] > 4 || (r.downs == 0 && r.left == 0));
+        }
+        const Behind h = sim_behind(3, 400);
+        printf("one hitch of 400 ms: %d steps down, %d steps without in-between frames\n", h.downs, h.left);
+        CHECK(h.downs == 0 && h.left > 0);
+    }
+
+    {   /* what is due is done once, and an old note is no reason later. Built with HFR_DUE_OLD one cause is two steps down, and the way back from 30 ends at the first look. */
+        HfrDue d = {0, 0};
+        int rate = 144;
+        CHECK(polls_down(&d, &rate, 10) == 0 && rate == 144);
+        d.behind = 1;
+        CHECK(polls_down(&d, &rate, 10) == 1 && rate == hfr_step_down(144, 165));
+        rate = 144;
+        d.behind = 2;
+        CHECK(polls_down(&d, &rate, 10) == 1 && rate == 30);
+        rate = 144;
+        d.slow = 1;
+        CHECK(polls_down(&d, &rate, 10) == 1 && rate == hfr_step_down(144, 165));
+        rate = 144;
+        d.slow = 1;   /* both in one step */
+        d.behind = 1;
+        const int both = polls_down(&d, &rate, 10);
+        printf("both rules at one step, from 144: %d steps down, to %d\n", both, rate);
+        CHECK(both == 1 && rate == hfr_step_down(144, 165));
+        d.slow = 0;
+        d.behind = 0;
+        rate = 60;
+        d.slow = 1;   /* both at 60: down to 30; then the first try of 60 (hf_back_from_30) */
+        d.behind = 1;
+        CHECK(polls_down(&d, &rate, 10) == 1 && rate == 30);
+        rate = 60;
+        hfr_due_clear(&d);
+        const int back = polls_down(&d, &rate, 10);
+        printf("the first try back from 30 with nothing new due: %d steps down, at %d\n", back, rate);
+        CHECK(back == 0 && rate == 60);
+        d.slow = 1;   /* a loaded state (hf_before_vsync) */
+        d.behind = 1;
+        hfr_due_clear(&d);
+        CHECK(polls_down(&d, &rate, 10) == 0 && rate == 60);
     }
 
     printf(failures ? "hfr_test: %d FAILED\n" : "hfr_test: all passed\n", failures);

@@ -261,6 +261,9 @@ host_add_exe_test(host_hfr host_hfr_test)
 # its control: the ring asked of 30 must fail
 host_add_exe_test(host_hfr_control host_hfr_test control)
 set_tests_properties(host_hfr_control PROPERTIES WILL_FAIL TRUE)
+# the presenter's repaints: drawn at once, as before, a window that is asked all the time must show too few frames
+host_add_exe_test(host_hfr_repaint_control host_hfr_test repaint)
+set_tests_properties(host_hfr_repaint_control PROPERTIES WILL_FAIL TRUE)
 # the presenter's choice's control: the same test built against the rule before (a picture older than the one shown is shown) must fail
 add_executable(host_hfr_pick_old_test tests/hfr_test.c hfr.c)
 target_include_directories(host_hfr_pick_old_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
@@ -310,6 +313,24 @@ target_compile_definitions(host_hfr_slow_old_test PRIVATE HFR_SLOW_OLD)
 target_link_libraries(host_hfr_slow_old_test PRIVATE m)
 host_add_exe_test(host_hfr_slow_control host_hfr_slow_old_test)
 set_tests_properties(host_hfr_slow_control PROPERTIES WILL_FAIL TRUE)
+
+# the control of the steps that begin behind: hfr_test.c built against the rule before (every step drawn whole)
+add_executable(host_hfr_behind_old_test tests/hfr_test.c hfr.c)
+target_include_directories(host_hfr_behind_old_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
+target_compile_options(host_hfr_behind_old_test PRIVATE -Wall -Wextra -Werror)
+target_compile_definitions(host_hfr_behind_old_test PRIVATE HFR_BEHIND_OLD)
+target_link_libraries(host_hfr_behind_old_test PRIVATE m)
+host_add_exe_test(host_hfr_behind_control host_hfr_behind_old_test)
+set_tests_properties(host_hfr_behind_control PROPERTIES WILL_FAIL TRUE)
+
+# the control of the steps down that are due: hfr_test.c built to forget only the one that was done (one cause was two steps down)
+add_executable(host_hfr_due_old_test tests/hfr_test.c hfr.c)
+target_include_directories(host_hfr_due_old_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
+target_compile_options(host_hfr_due_old_test PRIVATE -Wall -Wextra -Werror)
+target_compile_definitions(host_hfr_due_old_test PRIVATE HFR_DUE_OLD)
+target_link_libraries(host_hfr_due_old_test PRIVATE m)
+host_add_exe_test(host_hfr_due_control host_hfr_due_old_test)
+set_tests_properties(host_hfr_due_control PROPERTIES WILL_FAIL TRUE)
 
 # the control of a dead card: hfr_test.c built to wait for one at every step
 add_executable(host_hfr_stuck_old_test tests/hfr_test.c hfr.c)

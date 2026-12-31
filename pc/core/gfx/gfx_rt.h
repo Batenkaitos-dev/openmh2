@@ -115,6 +115,7 @@ u32 vif1_itop(void);
 /* gfx_vu1.c: VU1 in micro mode */
 void vu1_reset(void);
 void vu1_start(u32 addr);
+#define VU1_OFF 0
 void vu1_continue(void);
 void vu1_stats(u64 *runs, u64 *pairs);
 void Gfx_Vu1UseCompiled(int on);

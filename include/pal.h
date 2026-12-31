@@ -111,6 +111,7 @@
 #define PC_TEXT_PUT_ALL(out, text, mark, fmt, name) ((void)0)
 #define PC_TEXT_FORMAT_AGAIN(out, call, text) ((void)0)
 #define PC_TEXT_NOTICE(text, shown, width) ((void)0)
+#define PC_TEXT_COLUMN(line, width) ((void)0)
 #define PC_LOADING_SCREEN(on) ((void)0)
 #define PC_GS_CAMERA(view, proj) ((void)0)
 #define PC_GS_MODEL(handle, top, end, flags, prog, world, mask) ((void)0)
@@ -178,6 +179,7 @@
         }                                                            \
     } while (0)
 #define PC_TEXT_NOTICE(text, shown, width) ((text) = Pal_TextNotice((text), &(shown), (width)))
+#define PC_TEXT_COLUMN(line, width) Pal_TextColumn((const char *)(line), (width))
 #define PC_LOADING_SCREEN(on) Pal_LoadingScreen(on)
 #define PC_GS_CAMERA(view, proj) Pal_GsCamera((view), (proj))
 #define PC_CAM_LATCH(ctl, allowed) Pal_CamLatch((ctl), (allowed))
@@ -544,6 +546,7 @@ void Pal_TextPut(const char *out, const char *text, char mark, const char *put);
 void Pal_TextPutAll(const char *out, const char *text, const char *mark, const char *fmt, const char *name);
 void Pal_TextPair(const char *out, const char *with);
 char *Pal_TextNotice(char *text, s32 *shown, s32 width);
+void Pal_TextColumn(const char *line, u32 width);
 extern int Pal_TextPack;   /* 1 with a pack that has a table of texts */
 void Pal_TextDrawn(const char *s);
 s32 Pal_TextFormat(char *buf, s32 size, const char *fmt, __builtin_va_list ap);

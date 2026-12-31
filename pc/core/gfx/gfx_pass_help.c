@@ -144,7 +144,7 @@ void PPN(HelpRun)(MomPkg *k)
 
 void PPN(HelpFinish)(void)
 {
-    char line[160];
+    char line[300];
     u32 n = 0;
     Str(line, &n, "mh2-core: pass helper ");
     Num(line, &n, GFX_INST);

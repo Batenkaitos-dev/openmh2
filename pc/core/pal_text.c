@@ -501,6 +501,23 @@ static void Hook_Made(const char *dst)
     Host_TextMade(dst, kind, row ? row : kind == TEXT_MADE_OWN ? sLast.with : NULL);
 }
 
+/* LINE stands in a column of WIDTH that the game fills with spaces one at a time (PC_TEXT_COLUMN, after its loop). A line that is as long as the
+ * column by itself got none, so the hook saw nothing to fill: the pack's shorter one gets its spaces here. */
+void Pal_TextColumn(const char *line, u32 width)
+{
+    const char *with;
+    int kind;
+    if (!crt_text || strlen(line) < width)
+        return;
+    kind = PartOf(line, &with);
+    if (!with)
+        return;
+    sMaking.with[0] = 0;
+    Append(sMaking.with, sizeof(sMaking.with), with, TEXT_BUF_SIZE);
+    FillColumn(strlen(line));
+    Host_TextMade(line, kind, sMaking.with);
+}
+
 static const CrtText sHooks = {Hook_Print, Hook_Copy, Hook_Made};
 
 /* The kernel's start-up hook, once the pack is open (pc/core/kernel/start.c). */
