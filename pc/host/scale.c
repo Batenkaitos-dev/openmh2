@@ -57,7 +57,7 @@ static double cubic(double x, double a)
     return 0.0;
 }
 
-static double strength_a(int strength)
+double scale_edge(int strength)
 {
     return strength <= 1 ? -0.6 : strength == 2 ? -1.0 : -1.5;
 }
@@ -79,7 +79,7 @@ static void taps_free(Taps *t)
 /* The taps that make DST outputs from SRC inputs (centres aligned, the edge pixel repeated beyond the picture). */
 static int taps_make(Taps *t, int src, int dst, int strength)
 {
-    double a = strength_a(strength), scale = (double)src / dst, fs = scale > 1.0 ? scale : 1.0;
+    double a = scale_edge(strength), scale = (double)src / dst, fs = scale > 1.0 ? scale : 1.0;
     int ntaps = (int)ceil(4.0 * fs) + 1;
     if (ntaps > MAXTAPS)
         ntaps = MAXTAPS;

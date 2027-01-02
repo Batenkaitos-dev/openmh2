@@ -732,8 +732,13 @@ void Player_MotionSounds(Player *pl, PlayerWork *work)
     case 413:
         PlayerSe_VoiceAtFrame(pl, 50.0f, 0);
         PlayerSe_EquipAtFrame(pl, 52.0f, EQUIP_RATTLE_ALL);
-        PlayerSe_WeaponAtFrame(pl, 30, 10);
-        PlayerSe_WeaponAtFrame(pl, 324, 11);
+
+
+
+        {
+            PlayerSe_WeaponAtFrame(pl, 30, 10);
+            PlayerSe_WeaponAtFrame(pl, 324, 11);
+        }
         PlayerSe_AtFrame(pl, 100, 72);
         PlayerSe_EquipAtFrame(pl, 100.0f, EQUIP_ARMS);
         PlayerSe_AtFrame(pl, 146, 72);
@@ -4012,6 +4017,9 @@ void Player_MotionEffects(Player *pl, PlayerWork *work)
         }
         break;
     }
+
+
+
 
 
 

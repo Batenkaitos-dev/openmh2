@@ -2,9 +2,10 @@
 """Makes the player's release folder: the prebuilt host programs and the private build kit.
 
     python3 tools/pc/dist.py --out DIR [--platform linux|windows] [--deps DIR] [--host-dir DIR] [--no-kit] [--archive]
+        [--kit-files DIR | --download]
 
 DIR/mh2-PLATFORM/ holds:
-  mh2, mh2gs, mh2movie, SDL3 and FFmpeg's five libraries    the host: no byte of the game
+  mh2, mh2gs, mh2hw, mh2movie, SDL3 and FFmpeg's five libraries    the host: no byte of the game
   README.txt, licenses/                                       the player's first steps; the licences and source offers
   kit/                                                        what builds mh2-core from the player's disc:
     python/      a private Python with the build's packages (CMake and Ninja among them)
@@ -14,8 +15,10 @@ DIR/mh2-PLATFORM/ holds:
 Nothing derived from the game goes in: mh2-core, the archive and the movie table are made on the player's machine.
 --deps is the folder with the installed tools (default tools/deps/<platform>-x64; the Windows kit can be made from Linux
 with --deps naming a Windows installation). --host-dir holds the host build (default build/pc/<platform>-x86_64).
-The Linux kit's C library comes from the Ubuntu packages pinned in tools/versions.txt (KIT_*), downloaded once into
-tools/deps/downloads/kit and checked against their SHA-256.
+The Linux kit's compiler and C library come from the files pinned in tools/versions.txt (KIT_*), which lie in
+tools/deps/downloads/kit and are checked against their SHA-256. Nothing is downloaded unasked: when one is missing, this
+stops before it makes anything and names each with its address. --kit-files DIR copies the missing ones from a folder
+that has them; --download fetches them.
 """
 from __future__ import annotations
 
@@ -36,7 +39,7 @@ ROOT = Path(os.path.abspath(__file__)).parent.parent.parent
 
 # what the core's build does not read (relative to the source tree)
 SRC_TOP = ["config", "include", "src", "pc", "tools", "LICENSE", "THIRD_PARTY.txt", "pyproject.toml"]
-SRC_DENY = ["pc/host", "pc/gs", "pc/movie", "tools/deps", "tools/setup.sh", "tools/setup.ps1",
+SRC_DENY = ["pc/host", "pc/gs", "pc/gs-hw", "pc/movie", "tools/deps", "tools/setup.sh", "tools/setup.ps1",
             "tools/env.sh", "tools/env.ps1", "tools/check_env.py", "tools/verify_originals.py", "tools/pc/dist.py",
             "tools/pc/census.py", "tools/pc/vu1rec.py.orig"]
 PY_DENY = {"test", "tests", "idlelib", "tkinter", "turtledemo", "ensurepip", "lib2to3", "__pycache__", "idle_test", "turtle.py",
@@ -125,7 +128,7 @@ def host_files(a, out: Path, deps: Path, v: dict):
             if f.name.split("-")[0] in ("avcodec", "avformat", "avutil", "swresample", "swscale"):
                 shutil.copy2(f, out / f.name)
     else:
-        for n in ("mh2", "mh2gs.so", "mh2movie.so"):
+        for n in ("mh2", "mh2gs.so", "mh2hw.so", "mh2movie.so"):
             shutil.copy2(hd / n, out / n)
             patch_runpath(out / n)
         shutil.copy2((deps / "sdl3" / "lib" / "libSDL3.so.0").resolve(), out / "libSDL3.so.0")
@@ -137,19 +140,48 @@ def host_files(a, out: Path, deps: Path, v: dict):
 
 # ---------------------------------------------------------------- the kit
 
-def fetch(url_path: str, want: str, v: dict, base: str = "KIT_DEB_BASE") -> Path:
-    d = ROOT / "tools" / "deps" / "downloads" / "kit"
-    d.mkdir(parents=True, exist_ok=True)
-    f = d / url_path.rsplit("/", 1)[1]
+KIT_FILES = ROOT / "tools" / "deps" / "downloads" / "kit"
+
+
+def kit_file(url_path: str, want: str) -> Path:
+    """A pinned file of the Linux kit, which kit_files_ready has seen to."""
+    f = KIT_FILES / url_path.rsplit("/", 1)[1]
     if not f.exists() or sha256(f) != want:
-        url = v[base].rstrip("/") + "/" + url_path
-        print(f"dist: downloading {url}", flush=True)
-        with urllib.request.urlopen(url, timeout=120) as r, open(f, "wb") as o:
-            shutil.copyfileobj(r, o)
-        if sha256(f) != want:
-            f.unlink()
-            sys.exit(f"dist: {url}: SHA-256 mismatch")
+        sys.exit(f"dist: {f} is missing or not the pinned file")
     return f
+
+
+def kit_files_ready(v: dict, local: str | None, download: bool):
+    """Every pinned file of the Linux kit in its place before anything is made: there already, copied from LOCAL, or (DOWNLOAD) fetched."""
+    missing = []
+    for k, path in v.items():
+        if not (k.startswith("KIT_") and k.endswith("_PATH")):
+            continue
+        want = v[k[:-len("_PATH")] + "_SHA256"]
+        url = v["KIT_DEB_BASE" if k.startswith("KIT_DEB_") else "KIT_GH_BASE"].rstrip("/") + "/" + path
+        f = KIT_FILES / path.rsplit("/", 1)[1]
+        if f.exists() and sha256(f) == want:
+            continue
+        new = f.with_name(f.name + ".new")
+        have = Path(local) / f.name if local else None
+        if have and have.exists() and sha256(have) == want:
+            KIT_FILES.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(have, new)
+        elif download:
+            KIT_FILES.mkdir(parents=True, exist_ok=True)
+            print(f"dist: downloading {url}", flush=True)
+            with urllib.request.urlopen(url, timeout=120) as r, open(new, "wb") as o:
+                shutil.copyfileobj(r, o)
+            if sha256(new) != want:
+                new.unlink()
+                sys.exit(f"dist: {url}: SHA-256 mismatch")
+        else:
+            missing.append(f"  {f.name}  {url}")
+            continue
+        os.replace(new, f)
+    if missing:
+        sys.exit(f"dist: {KIT_FILES} lacks pinned files (or has others under their names):\n" + "\n".join(missing)
+                 + "\ndist: nothing was made. Name a folder that has them with --kit-files DIR, or let them be fetched with --download.")
 
 
 def deb_members(deb: Path):
@@ -186,7 +218,7 @@ def unpack(deb: Path, dst: Path, want):
 
 def linux_sysroot(dst: Path, lic: Path, v: dict):
     """A 32-bit static C library and its headers: Ubuntu's glibc 2.39 (LGPL-2.1+) and the kernel headers, from the pinned packages."""
-    debs = {k[len("KIT_DEB_"):-len("_PATH")].lower(): fetch(x, v[k[:-5] + "_SHA256"], v)
+    debs = {k[len("KIT_DEB_"):-len("_PATH")].lower(): kit_file(x, v[k[:-5] + "_SHA256"])
             for k, x in v.items() if k.startswith("KIT_DEB_") and k.endswith("_PATH")}
     unpack(debs["libc6_dev"], dst, lambda p: p.startswith("usr/include/") or p == "usr/share/doc/libc6-dev/copyright")
     unpack(debs["libc6_dev_i386"], dst, lambda p: (p.startswith("usr/lib32/") and (p.endswith((".a", ".o")))) or p.startswith("usr/include/"))
@@ -217,7 +249,7 @@ def linux_runtimes(tc: Path, sysroot: Path, deps: Path, lic: Path, v: dict) -> P
     """Builds, with the kit's own clang, what a 32-bit static program needs from the compiler's runtime: compiler-rt's builtins and
     crtbegin/crtend, libunwind, and the 128-bit float comparisons glibc's printf calls (tools/pc/kit/f128.c). LLVM's source is
     Apache-2.0 with the LLVM exception. The result is cached, keyed by the source's hash and this script's rules."""
-    src = fetch(v["KIT_LLVM_SRC_PATH"], v["KIT_LLVM_SRC_SHA256"], v, "KIT_GH_BASE")
+    src = kit_file(v["KIT_LLVM_SRC_PATH"], v["KIT_LLVM_SRC_SHA256"])
     f128 = ROOT / "tools" / "pc" / "kit" / "f128.c"
     key = hashlib.sha256(v["KIT_LLVM_SRC_SHA256"].encode() + f128.read_bytes() + v["KIT_MINGW_LINUX_SHA256"].encode() + b"rules 2").hexdigest()[:12]
     work = src.parent / f"rt-{key}"
@@ -276,7 +308,7 @@ def linux_runtimes(tc: Path, sysroot: Path, deps: Path, lic: Path, v: dict) -> P
 
 def linux_toolchain(dst: Path, lic: Path, deps: Path, v: dict):
     """The compiler: llvm-mingw's Linux build (the pinned LLVM commit; its lld needs only zlib and zstd), the glibc sysroot and the runtime."""
-    tar = fetch(v["KIT_MINGW_LINUX_PATH"], v["KIT_MINGW_LINUX_SHA256"], v, "KIT_GH_BASE")
+    tar = kit_file(v["KIT_MINGW_LINUX_PATH"], v["KIT_MINGW_LINUX_SHA256"])
     keep_bin = ("clang-23", "lld", "llvm-ar", "llvm-nm")
     keep_lib = ("libLLVM.so.23.1", "libclang-cpp.so.23.1")
     with tarfile.open(tar, "r:xz") as t:
@@ -369,6 +401,8 @@ def kit_src(dst: Path, srcroot: Path):
             shutil.copy2(s, dst / top)
 
 
+
+
 def tree_id(p: Path) -> str:
     h = hashlib.sha256()
     for f in sorted(p.rglob("*")):
@@ -430,9 +464,10 @@ def write_licenses(out: Path, plat: str, deps: Path, v: dict, with_kit: bool, sr
         else:
             sys.exit(f"dist: the licence text {dst} was not found ({rels[0]})")
     rows = [("mh2 and mh2movie (the launcher, the platform layer, the movie player)", "", "CC0-1.0", "LICENSE"),
+            ("mh2hw (the new renderer), with volk and Vulkan-Headers", "", "CC0-1.0; MIT; Apache-2.0 or MIT", "LICENSE, mh2gs-volk-LICENSE.txt, Apache-2.0.txt"),
             ("SDL3", v.get("SDL3_VERSION", ""), "zlib", "SDL3-LICENSE.txt, THIRD_PARTY.txt"),
             ("Noto Sans Regular (the launcher's font, embedded in mh2)", "v2.015", "SIL Open Font License 1.1", "OFL.txt, THIRD_PARTY.txt"),
-            ("stb_truetype (in mh2), stb_image and stb_image_write (in mh2gs)", "", "public domain (Unlicense) or MIT, at the user's choice: the public-domain option is taken",
+            ("stb_truetype (in mh2), stb_image and stb_image_write (in mh2gs and mh2hw)", "", "public domain (Unlicense) or MIT, at the user's choice: the public-domain option is taken",
              "THIRD_PARTY.txt"),
             ("mh2gs (paraLLEl-GS, Granite, volk, Vulkan-Headers)", v.get("PARALLEL_GS_COMMIT", "")[:9], "LGPL-3.0-or-later; MIT; Apache-2.0 or MIT",
              "LGPL-3.0.txt, GPL-3.0.txt, mh2gs-Granite-LICENSE.txt, mh2gs-volk-LICENSE.txt, Apache-2.0.txt, SOURCE_OFFER.txt"),
@@ -514,7 +549,8 @@ def write_licenses(out: Path, plat: str, deps: Path, v: dict, with_kit: bool, sr
 def write_file_licences(out: Path, plat: str, lic: Path, pkg_of: dict):
     """licenses/FILES.txt: every file of the folder with the licence it is under (a line a file: path, tab, licence)."""
     apache = "Apache-2.0 WITH LLVM-exception"
-    host = {"mh2": "CC0-1.0 (SDL3: zlib)", "mh2movie.so": "CC0-1.0", "mh2movie.dll": "CC0-1.0", "mh2.exe": "CC0-1.0 (SDL3: zlib)",
+    host = {"mh2": "CC0-1.0 (SDL3: zlib)", "mh2movie.so": "CC0-1.0", "mh2movie.dll": "CC0-1.0", "mh2hw.so": "CC0-1.0 (MIT, Apache-2.0 or MIT parts)", "mh2hw.dll": "CC0-1.0 (MIT, Apache-2.0 or MIT parts)",
+            "mh2.exe": "CC0-1.0 (SDL3: zlib)",
             "mh2gs.so": "LGPL-3.0-or-later (MIT, Apache-2.0 or MIT parts)", "mh2gs.dll": "LGPL-3.0-or-later (MIT, Apache-2.0 or MIT parts)"}
     sp = "kit/python/" + ("Lib" if plat == "windows" else "lib/python3.14") + "/site-packages/"
 
@@ -608,9 +644,13 @@ def main():
     ap.add_argument("--src", help="the source tree the kit takes (default: this one)")
     ap.add_argument("--no-kit", action="store_true", help="the host only")
     ap.add_argument("--archive", action="store_true", help="also write DIR/mh2-PLATFORM.zip (Windows) or .tar.xz (Linux)")
+    ap.add_argument("--kit-files", metavar="DIR", help="a folder that has the Linux kit's pinned files: the missing ones are copied from it")
+    ap.add_argument("--download", action="store_true", help="fetch the Linux kit's pinned files that are missing")
     a = ap.parse_args()
     v = versions()
     plat = a.platform
+    if plat == "linux" and not a.no_kit:
+        kit_files_ready(v, a.kit_files, a.download)
     deps = Path(a.deps) if a.deps else ROOT / "tools" / "deps" / f"{plat}-x64"
     a.host_dir = a.host_dir or str(ROOT / "build" / "pc" / f"{plat}-x86_64")
     out = Path(a.out) / f"mh2-{plat}"

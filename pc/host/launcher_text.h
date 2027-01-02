@@ -6,6 +6,20 @@
 #ifndef MH2_LAUNCHER_TEXT_H
 #define MH2_LAUNCHER_TEXT_H
 
+/* The hunter selection's question and notices, drawn inside the game (pc/core/pal_ask.c): the core's, not in the host's table. */
+#define ATEXTS(X) \
+    X(T_FQ_TITLE, "This hunter wears Frontier equipment") \
+    X(T_FQ_BODY, "The expansion is off. If you continue, this hunter's Frontier armor is removed and a Frontier weapon is replaced with a starter Sword and Shield. You get everything back when you play with the expansion on.") \
+    X(T_FQ_HOW, "To change equipment first, turn the expansion on in the launcher.") \
+    X(T_FQ_BACK, "Back") \
+    X(T_FQ_GO, "Continue") \
+    X(T_FN_TITLE, "Frontier equipment") \
+    X(T_FN_BEFORE, "The equipment file was damaged or missing. The previous save's file was used, so your latest gear may be missing.") \
+    X(T_FN_DAMAGED, "The equipment file is damaged and there is no backup. Some equipment can't be shown. The file is still in your memory cards folder.") \
+    X(T_FN_FULL, "Your box is full. %d item(s) didn't fit. Make room, save, and load again.") \
+    X(T_FN_MISSING, "%d item(s) aren't in the Frontier content on this PC. They come back once it includes them.") \
+    X(T_FN_OK, "OK")
+
 #define LTEXTS(X) \
     X(T_NONE, "") \
     /* settings: label, help */ \
@@ -40,6 +54,15 @@
     X(T_SHARPNESS, "Sharpness") \
     X(T_SHARPNESS_H, "For Sharp scaling. High can leave halos around edges.") \
     X(T_SHARPNESS_SHOWN, "Low|Medium|High") \
+    X(T_RENDERER, "Renderer") \
+    X(T_RENDERER_H, "New is lighter on your graphics card, but still in testing.") \
+    X(T_RENDERER_SHOWN, "Standard|New (testing)") \
+    X(T_GPU, "Graphics card") \
+    X(T_GPU_H, "Automatic uses your dedicated card if you have one.") \
+    X(T_GPU_AUTO, "Automatic") \
+    X(T_GPU_ABSENT, "%s (not found)") \
+    X(T_GPU_NONE, "none found") \
+    X(T_GPU_NONE_H, "The game needs a graphics card with Vulkan. Update your graphics driver.") \
     X(T_WIDESCREEN, "Widescreen") \
     X(T_WIDESCREEN_H, "16:9. Movies stay 4:3.") \
     X(T_WIDESCREEN_HUD, "Widescreen HUD") \
@@ -283,6 +306,7 @@
     X(T_OPEN_FAIL, "Couldn't open the folder.") \
     X(T_SUM_DEFAULTS, "defaults") \
     X(T_SUM_SSAA, "anti-aliasing %s") \
+    X(T_SUM_RENDERER, "new renderer") \
     X(T_SUM_HIRES, "high resolution") \
     X(T_SUM_HIRES4, "high resolution 4x") /* (public text: the owner approves it) */ \
     X(T_SUM_FULLSCREEN, "fullscreen") \
@@ -463,9 +487,74 @@
     X(T_SUM_FPS, "%s frames per second")
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 enum {
 #define X(id, s) id,
     LTEXTS(X)
+
+
+
 #undef X
     T_COUNT
 };

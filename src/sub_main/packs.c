@@ -175,6 +175,9 @@ void AreaPack_ReadPart2(s32 *pack)
     case 1:
         AreaPack_ReadPart1(AreaPack_ReadPart0(part + 2));
         break;
+
+
+
     case 2:
         AreaPack_ReadBlock3(AreaPack_ReadPart1(AreaPack_ReadPart0(part + 2)));
         break;

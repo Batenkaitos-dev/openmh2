@@ -18,9 +18,11 @@
 #include "box_menu.h"
 #include "lobby_labels.h"
 #include "box_skill_lists.h"
+#include "content_skill.h"
 #include "equip_parts.h"
 #include "font.h"
 #include "game_util.h"
+#include "libc.h"
 #include "menu_util.h"
 #include "window.h"
 
@@ -39,7 +41,7 @@ u8 Player_GetSkill(Player *p, u8 group);
 void SkillList_DrawWithEquip(Player *pl, EquipItem *item, s16 x, s16 y)
 {
     u32 i;
-    s16 col[5];
+    s16 col[SKILL_LINES_MOST];
     Player *tryPl;
     s8 pts;
     s16 *colPtr;
@@ -53,6 +55,9 @@ void SkillList_DrawWithEquip(Player *pl, EquipItem *item, s16 x, s16 y)
     col[2] = 0;
     col[1] = 0;
     col[0] = 0;
+
+
+
     if (item != NULL) {
         tryPl = (Player *)gSkillTryPlayer;
         *(PlayerCopy *)gSkillTryPlayer = *(PlayerCopy *)pl;
@@ -65,20 +70,20 @@ void SkillList_DrawWithEquip(Player *pl, EquipItem *item, s16 x, s16 y)
             }
         }
         Player_CalcSkills(tryPl);
-        for (i = 0, colPtr = col; i < 5; i++, colPtr++) {
-            if (tryPl->skillGroups[i] == 0) {
+        for (i = 0, colPtr = col; i < SKILL_LINES(tryPl); i++, colPtr++) {
+            if (SKILL_LINE_GROUP(tryPl, i) == 0) {
                 break;
             }
-            pts = Player_GetSkillPoints(tryPl, tryPl->skillGroups[i]);
-            curLevel = Player_GetSkill(pl, tryPl->skillGroups[i]);
+            pts = Player_GetSkillPoints(tryPl, SKILL_LINE_GROUP(tryPl, i));
+            curLevel = Player_GetSkill(pl, SKILL_LINE_GROUP(tryPl, i));
             if (curLevel == 0) {
                 if (pts > 0) {
                     *colPtr = 14;
                 } else if (pts < 0) {
                     *colPtr = 2;
                 }
-            } else if (curLevel != tryPl->skills[i]) {
-                curPts = Player_GetSkillPoints(pl, tryPl->skillGroups[i]);
+            } else if (curLevel != SKILL_LINE_SKILL(tryPl, i)) {
+                curPts = Player_GetSkillPoints(pl, SKILL_LINE_GROUP(tryPl, i));
                 if (curPts < pts) {
                     *colPtr = 4;
                 } else if (pts < curPts) {
@@ -97,7 +102,7 @@ void SkillList_DrawWithEquip(Player *pl, EquipItem *item, s16 x, s16 y)
 void SkillList_DrawCompare(Player *pl, s16 x, s16 y)
 {
     Player *preview = (Player *)&gPreviewPlayer;
-    s16 col[5];
+    s16 col[SKILL_LINES_MOST];
     u32 i;
     s8 pts;
     s16 *colPtr;
@@ -111,21 +116,24 @@ void SkillList_DrawCompare(Player *pl, s16 x, s16 y)
     col[2] = 0;
     col[1] = 0;
     col[0] = 0;
+
+
+
     if (pl != NULL) {
-        for (i = 0, colPtr = col; i < 5; i++, colPtr++) {
-            if (preview->skillGroups[i] == 0) {
+        for (i = 0, colPtr = col; i < SKILL_LINES(preview); i++, colPtr++) {
+            if (SKILL_LINE_GROUP(preview, i) == 0) {
                 break;
             }
-            pts = Player_GetSkillPoints(preview, preview->skillGroups[i]);
-            curLevel = Player_GetSkill(pl, preview->skillGroups[i]);
+            pts = Player_GetSkillPoints(preview, SKILL_LINE_GROUP(preview, i));
+            curLevel = Player_GetSkill(pl, SKILL_LINE_GROUP(preview, i));
             if (curLevel == 0) {
                 if (pts > 0) {
                     *colPtr = 14;
                 } else if (pts < 0) {
                     *colPtr = 2;
                 }
-            } else if (curLevel != preview->skills[i]) {
-                curPts = Player_GetSkillPoints(pl, preview->skillGroups[i]);
+            } else if (curLevel != SKILL_LINE_SKILL(preview, i)) {
+                curPts = Player_GetSkillPoints(pl, SKILL_LINE_GROUP(preview, i));
                 if (curPts < pts) {
                     *colPtr = 4;
                 } else if (pts < curPts) {

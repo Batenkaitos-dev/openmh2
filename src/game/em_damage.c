@@ -29,6 +29,7 @@
 #include "em_plesioth.h"
 #include "em_rathalos.h"
 #include "em_script.h"
+#include "content_empak.h"
 
 
 
@@ -95,8 +96,14 @@ s32 Em_IsHeld(Em *em)
  */
 void Em_StartBlind(Em *em)
 {
-    em->blindTimer = gEmBlindTimes[em->type];
+    em->blindTimer = EM_KIND_ROW(gEmBlindTimes, em->type);
+
+
+
     switch (em->type) {
+
+
+
     case EM_KIND_RATHIAN:
     case EM_KIND_YIAN_KUT_KU:
     case EM_KIND_GYPCEROS:
@@ -121,6 +128,11 @@ void Em_StartBlind(Em *em)
     case EM_KIND_CEPHALOS:
         StunStars_CreateEm(em, 2, 34, em->blindTimer, 150.0f, 3.0f);
         break;
+
+
+
+
+
     case EM_KIND_FATALIS_B:
     case EM_KIND_FATALIS_C:
     case EM_KIND_FATALIS:
@@ -214,6 +226,12 @@ void Em_ApplyFlash(Em *em)
     flashState = sApplyFlashCallerS0;
     sApplyFlashCallerS0 = 0;
 #endif
+
+
+
+
+
+
     switch (em->type) {
     case EM_KIND_DIABLOS:
     case EM_KIND_MONOBLOS:
@@ -248,6 +266,12 @@ void Em_ApplyFlash(Em *em)
     case EM_KIND_FATALIS_B:
     case EM_KIND_PINK_RATHIAN:
     case EM_KIND_BLUE_YIAN_KUT_KU:
+
+
+
+
+
+
     case EM_KIND_PURPLE_GYPCEROS:
     case EM_KIND_YIAN_GARUGA:
     case EM_KIND_SILVER_RATHALOS:
@@ -326,6 +350,12 @@ void Em_ApplyFlash(Em *em)
         }
         break;
     case EM_KIND_YIAN_KUT_KU:
+
+
+
+
+
+
     case EM_KIND_GYPCEROS:
     case EM_KIND_BLUE_YIAN_KUT_KU:
     case EM_KIND_PURPLE_GYPCEROS:
@@ -548,6 +578,15 @@ void Em_ForceState19(Em *em)
     case EM_KIND_AZURE_RATHALOS:
         EmRathalos_ChangeState(em, 0, 25, 4);
         break;
+
+
+
+
+
+
+
+
+
     case EM_KIND_YIAN_KUT_KU:
     case EM_KIND_BLUE_YIAN_KUT_KU:
     case EM_KIND_DIABLOS:
@@ -610,20 +649,23 @@ void Em_ForceState19(Em *em)
  */
 void Em_UpdateStatus(Em *em)
 {
-    u8 *poisonParam = (u8 *) gEmStatusParams[em->type];
-    EmStatusParam *status4Param = gEmStatus4Params[em->type];
-    EmStatusParam *status5Param = gEmStatus5Params[em->type];
+    u8 *poisonParam = (u8 *) EM_KIND_ROW(gEmStatusParams, em->type);
+    EmStatusParam *status4Param = EM_KIND_ROW(gEmStatus4Params, em->type);
+    EmStatusParam *status5Param = EM_KIND_ROW(gEmStatus5Params, em->type);
     EmStatusParam *status2Param;
-    EmStatusParam *status1Param = gEmStatus1Params[em->type];
+    EmStatusParam *status1Param = EM_KIND_ROW(gEmStatus1Params, em->type);
     f32 pos[3];
     s32 bone;
     f32 scale;
 
-    status2Param = gEmStatus2Params[em->type];
+    status2Param = EM_KIND_ROW(gEmStatus2Params, em->type);
 
     if (em->statusFlags & EM_STATUSF_POISONED) {
         if (--em->poisonDamage > 0) {
             switch (em->type) {
+
+
+
             case EM_KIND_RATHIAN:
             case EM_KIND_YIAN_KUT_KU:
             case EM_KIND_CEPHADROME:
@@ -654,6 +696,18 @@ void Em_UpdateStatus(Em *em)
                 bone = 34;
                 scale = 2.0f;
                 break;
+
+
+
+
+
+
+
+
+
+
+
+
             case EM_KIND_FATALIS:
             case EM_KIND_FATALIS_B:
             case EM_KIND_FATALIS_C:
@@ -869,7 +923,7 @@ void Em_AddPoison(Em *em, s32 amount)
     s16 max;
     u8 *param;
 
-    param = (u8 *) gEmStatusParams[em->type];
+    param = (u8 *) EM_KIND_ROW(gEmStatusParams, em->type);
     if (Versus_TeamHasFlag((void *) em, 1U) != 1 && amount != 0 && em->poisonThreshold > 0) {
         em->poisonBuildup = em->poisonBuildup + amount;
         if (em->statusFlags & EM_STATUSF_POISONED) {
@@ -904,7 +958,7 @@ void Em_AddStatus4(Em *em, s32 amount)
 
 
 
-    param = gEmStatus4Params[em->type];
+    param = EM_KIND_ROW(gEmStatus4Params, em->type);
     if (Versus_TeamHasFlag((void *) em, 0U) != 1 && amount != 0 && em->status4Threshold > 0) {
         if (!(em->statusFlags & 8)) {
             em->status4Buildup = em->status4Buildup + amount;
@@ -922,7 +976,7 @@ void Em_AddStatus4(Em *em, s32 amount)
  */
 void Em_AddStatus5(Em *em, s32 amount)
 {
-    EmStatusParam *prm = gEmStatus5Params[em->type];
+    EmStatusParam *prm = EM_KIND_ROW(gEmStatus5Params, em->type);
 
 
 
@@ -953,7 +1007,7 @@ void Em_AddStatus2(Em *em, s32 amount)
 
 
 
-    param = gEmStatus2Params[em->type];
+    param = EM_KIND_ROW(gEmStatus2Params, em->type);
     if (Versus_TeamHasFlag((void *) em, 2U) != 1 && amount != 0 && em->status2Threshold > 0) {
         if (!(em->statusFlags & 2)) {
             em->status2Buildup = em->status2Buildup + amount;
@@ -978,7 +1032,7 @@ void Em_AddStatus1(Em *em, s32 amount)
 
 
 
-    param = gEmStatus1Params[em->type];
+    param = EM_KIND_ROW(gEmStatus1Params, em->type);
     if (Versus_TeamHasFlag((void *) em, 2U) != 1 && amount != 0 && em->status1Threshold > 0) {
         if (!(em->statusFlags & 1)) {
             em->status1Buildup = em->status1Buildup + amount;
@@ -994,7 +1048,7 @@ void Em_AddStatus1(Em *em, s32 amount)
  * families' updates); unk78D cleared. */
 void Em_SetStatus4Timer(Em *em)
 {
-    em->timer = gEmStatus4Params[em->type]->duration;
+    em->timer = EM_KIND_ROW(gEmStatus4Params, em->type)->duration;
     em->scriptPending = 0;
 }
 
@@ -1002,7 +1056,7 @@ void Em_SetStatus4Timer(Em *em)
  * families' updates); unk78D cleared. */
 void Em_SetStatus5Timer(Em *em)
 {
-    em->timer = gEmStatus5Params[em->type]->duration;
+    em->timer = EM_KIND_ROW(gEmStatus5Params, em->type)->duration;
     em->scriptPending = 0;
 }
 
@@ -1010,7 +1064,7 @@ void Em_SetStatus5Timer(Em *em)
  * families' updates); unk78D cleared. */
 void Em_SetStatus2Timer(Em *em)
 {
-    em->timer = gEmStatus2Params[em->type]->duration;
+    em->timer = EM_KIND_ROW(gEmStatus2Params, em->type)->duration;
     em->scriptPending = 0;
 }
 
@@ -1018,7 +1072,7 @@ void Em_SetStatus2Timer(Em *em)
  * families' updates); unk78D cleared. */
 void Em_SetStatus1Timer(Em *em)
 {
-    em->timer = gEmStatus1Params[em->type]->duration;
+    em->timer = EM_KIND_ROW(gEmStatus1Params, em->type)->duration;
     em->scriptPending = 0;
 }
 
@@ -1029,7 +1083,14 @@ void Em_SetStatus1Timer(Em *em)
  */
 void Em_ResetKindTimer(Em *em)
 {
-    s8 i = gEmKindTimerIndex[em->type];
+    s8 i = EM_KIND_ROW(gEmKindTimerIndex, em->type);
+
+
+
+
+
+
+
 
     em->scriptPending = 0;
     if (i == -1) {
@@ -1041,7 +1102,12 @@ void Em_ResetKindTimer(Em *em)
 
 s32 Em_HasKindTimer(Em *em)
 {
-    return gEmKindTimerIndex[em->type] != -1;
+
+
+
+
+
+    return EM_KIND_ROW(gEmKindTimerIndex, em->type) != -1;
 }
 
 /* sums the damage taken per part (scaled by unk728) into *sum and *neg, and passes it on */
@@ -1055,7 +1121,7 @@ void Em_PickDamagedPart(Em *em, s16 *sum, s16 *neg)
 
     max = 0;
     best = 0;
-    weakRow = gEmDamagedPartTbls[em->type];
+    weakRow = EM_KIND_ROW(gEmDamagedPartTbls, em->type);
     for (i = 0; i < 8; i++) {
         damage = em->hitPartDamage[i] * em->damageFactor;
         if (em->hitPartDamage[i] > 0 && damage == 0) {
@@ -1081,6 +1147,9 @@ void Em_PickDamagedPart(Em *em, s16 *sum, s16 *neg)
             em->hitPartDamage[8] = 0;
         }
     }
+
+
+
     if (em->rage == 0 && *sum > 0) {
         Em_CheckRageByHp(em, *sum);
     }
@@ -1298,7 +1367,7 @@ u8 Em_UpdateDamage(Em *em, u8 *out)
                 em->hp = 1;
             }
             if (em->hitReactMode != EM_HIT_REACT_WAKE) {
-                Em_SetCombat(em, 1, gEmCombatInit[em->type]);
+                Em_SetCombat(em, 1, EM_KIND_ROW(gEmCombatInit, em->type));
             }
             if (!((em->type == EM_KIND_FATALIS || em->type == EM_KIND_FATALIS_B || em->type == EM_KIND_FATALIS_C) && (em->lastAttackKind == 9 || em->lastAttackKind == 6))) {
                 return 0;
@@ -1328,7 +1397,7 @@ u8 Em_UpdateDamage(Em *em, u8 *out)
                     return 1;
                 }
             }
-            Em_SetCombat(em, 1, gEmCombatInit[em->type]);
+            Em_SetCombat(em, 1, EM_KIND_ROW(gEmCombatInit, em->type));
         }
         if (Em_IsHeld(em) != 1 && em->lastAttackKind == 19 && Em_HasKindTimer(em) == 1) {
             result = 18;
@@ -1363,8 +1432,12 @@ u8 Em_UpdateDamage(Em *em, u8 *out)
 
 
 
+
+
+
+
     if ((status = Em_PickStatus(em)) != 0 || em->flashed != 0) {
-        Em_SetCombat(em, 1, gEmCombatInit[em->type]);
+        Em_SetCombat(em, 1, EM_KIND_ROW(gEmCombatInit, em->type));
     }
     if (status == 1) {
         result = 5;

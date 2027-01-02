@@ -12,9 +12,11 @@
  * (gEmRouteSets) and Em_PartEffectTbl.
  */
 
+#include "pal_net.h"
 #include "quest.h"
 #include "save.h"
 #include "em.h"
+#include "em_rules.h"
 #include "content_empak.h"
 #include "player.h"
 #include "capsule.h"
@@ -224,6 +226,9 @@ s32 Em_ComputeMaxHp(Em *em, s16 idx)
         rows += em->level;
 
         hp *= rows->hpScale;
+
+
+
     }
 
 
@@ -251,6 +256,9 @@ f32 Em_LevelAttackFactor(Em *em)
     row += em->level;
 
     factor = row->attackFactor;
+
+
+
     if (Quest_IsVersus() == 1) {
         factor *= gQuest.teams[Versus_Team(em->side)].rageScale1 / 100.0f;
     }
@@ -273,6 +281,9 @@ f32 Em_LevelDamageFactor(Em *em)
     row += em->level;
 
     factor = row->damageFactor;
+
+
+
     if (Quest_IsVersus() == 1) {
         factor *= gQuest.teams[Versus_Team(em->side)].rageScale2 / 100.0f;
     }
@@ -288,6 +299,14 @@ f32 Em_LevelDamageFactor(Em *em)
  */
 void Em_SetTrapTime(Em *em, u8 *wasInCombat)
 {
+
+
+
+
+
+
+
+
     if (em->type == EM_KIND_RAJANG) {
         em->trapTimer = 156;
     } else if (*wasInCombat == 0) {
@@ -389,6 +408,12 @@ void Em_SpawnPartEffects(Em *em, u8 mask)
     s16 j;
     u8 bit = 1;
     EmPartEffect *partEffect;
+
+
+
+
+
+
 
     for (i = 0; i < 8; bit <<= 1, i++) {
         if (!(mask & bit)) {
@@ -554,11 +579,11 @@ void Em_SetAreaTimer1(Em *em, EmAreaValue *pair)
 
     while (id != -1) {
         if (id >= 10000) {
-            if (em->area == id - 10000) {
+            if (em->area == EM_ROW_AREA(em, id - 10000)) {
                 em->areaTimer1 = pair->value;
                 return;
             }
-        } else if (Area_DayId(em->area) == Area_DayId(id)) {
+        } else if (Area_DayId(em->area) == Area_DayId(EM_ROW_AREA(em, id))) {
             em->areaTimer1 = pair->value;
             return;
         }
@@ -575,11 +600,11 @@ void Em_SetAreaTimer2(Em *em, EmAreaValue *pair)
 
     while (id != -1) {
         if (id >= 10000) {
-            if (em->area == id - 10000) {
+            if (em->area == EM_ROW_AREA(em, id - 10000)) {
                 em->areaTimer2 = pair->value;
                 return;
             }
-        } else if (Area_DayId(em->area) == Area_DayId(id)) {
+        } else if (Area_DayId(em->area) == Area_DayId(EM_ROW_AREA(em, id))) {
             em->areaTimer2 = pair->value;
             return;
         }
@@ -595,8 +620,8 @@ void Em_SetAreaTimer2(Em *em, EmAreaValue *pair)
  */
 void Em_ApplyAreaValues(Em *em)
 {
-    Em_SetAreaTimer2(em, EM_KIND_ROW(gEmAreaTimer2Values, em->type));
-    Em_SetAreaTimer1(em, EM_KIND_ROW(gEmAreaTimer1Values, em->type));
+    Em_SetAreaTimer2(em, EM_LIST_ROW(gEmAreaTimer2Values, em));
+    Em_SetAreaTimer1(em, EM_LIST_ROW(gEmAreaTimer1Values, em));
 }
 
 /*

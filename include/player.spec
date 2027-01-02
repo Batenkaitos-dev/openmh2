@@ -130,7 +130,7 @@ size 0x970
 0x868 u8 skills[5] // skill ids (PL_SKILL_SLOTS)
 0x870 u16 coolDrinkTimer // frames left of item ITEM_ID_COOL_DRINK's effect (18000; Item_Use); nonzero: Hud_HealthColor and Player_UpdateEnvironment skip the heat
 0x874 u16 regenTimer // frames left of items ITEM_ID_REGEN and ITEM_ID_FOOD_REGEN_SHORT to ITEM_ID_FOOD_REGEN_LONG (Item_Use, 3600..14400): doubles the health recovery step (Player_UpdateStatus); Notice 22 at the end; status icon PL_STATUS_ICON_REGEN
-0x878 f32 resist[5] // element resistances (fire, water, thunder, ice, dragon), -100..100
+0x878 f32 resist[5] // element resistances (fire, water, thunder, dragon, ice), -100..100
 0x894 u8 skillGroups[5] // the skill group of each slot
 0x89D s8 skillPoints[5]
 0x8C9 u8 teamSkill // the team combo skill: Player_CheckTeamCombo sets it when the four hunters' armour styles make one of gArmorCombos; Player_HasSkill and Player_GetSkill count the local player's for every hunter, in any quest (gScene.inLobby 0), not in the lobby

@@ -410,3 +410,14 @@ int hfr_slow_pic(HfrSlow *s, int slow, int rate)
     return down;
 #endif
 }
+
+void hfr_beat(double t1, int waited, double R, int follow, double *next, double *ref)
+{
+    if (waited)
+        *ref = t1;
+    *next = (waited ? t1 : *next) + R;
+    if (*next + R / 2.0 < t1)
+        *next = t1 + R;
+    if (follow && *ref > 0)
+        *ref = *next;
+}

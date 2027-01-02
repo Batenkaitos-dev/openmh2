@@ -641,7 +641,7 @@ s32 Versus_BothDefeated(void)
  */
 s32 Quest_KeepsRecords(void)
 {
-    if (Game_IsOnline() == 1) {
+    if (Game_TownOnline() == 1) {
         return 0;
     }
     if (Quest_IsDrill() == 1) {
@@ -682,7 +682,7 @@ s32 Quest_IsMustOrderOrVersus(void)
     if (Quest_IsVersus() == 1) {
         return 1;
     }
-    if (Game_IsOnline() == 0) {
+    if (Game_TownOnline() == 0) {
         return 0;
     }
     if (gQuest.stage >= QUEST_ID_DOWNLOADED) {
@@ -1128,7 +1128,7 @@ void QuestEm_LoadPersistentHp(Em *em)
             }
         }
         em->partsBroken = rec->partsBroken;
-        gQuest.parts[em->type] = em->partsBroken;
+        QUEST_KIND(parts, em->type) = em->partsBroken;
         gQuest.savedEmHp = em->hp;
         gQuest.savedEmParts = em->partsBroken;
         gQuest.savedEmType = em->type;
@@ -1146,8 +1146,8 @@ void QuestEm_SavePersistentHp(void)
     u16 old;
 
     if (slot != 255) {
-        old = gQuest.parts[gQuest.savedEmType];
-        gQuest.parts[gQuest.savedEmType] &= ~gQuest.savedEmParts;
+        old = QUEST_KIND(parts, gQuest.savedEmType);
+        QUEST_KIND(parts, gQuest.savedEmType) &= ~gQuest.savedEmParts;
         gSave.persistentEms[slot].partsBroken = old;
         gSave.persistentEms[slot].hp = gQuest.savedEmHp;
         if (gSave.persistentEms[slot].hp <= 0) {

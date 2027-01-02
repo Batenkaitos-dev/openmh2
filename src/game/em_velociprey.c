@@ -12,6 +12,7 @@
  * em_velociprey.h names the family's motions and states.
  */
 #include "common.h"
+#include "content_area.h"
 #include "scene.h"
 #include "quest.h"
 #include "em.h"
@@ -526,7 +527,7 @@ void EmVelociprey_PackCall(Em *em, EmWork *work)
         if (EmMotion_PassedFrameScaled(em, 40.0f, 0U) != 0) {
             Vec_Set(w->callObj.pos, em->posX, em->posY, em->posZ);
             *(s32 *)&w->callObj.radius = 0x447A0000; /* 1000.0f, stored as its bits */
-            w->callObj.area = (s16) *(u8 *)&em->area;
+            w->callObj.area = (s16) AREA_LOW(em->area);
             w->callObj.kind = 0;
             EmSenseObjs_Add(&w->callObj);
             w->callActive = 1;

@@ -346,7 +346,7 @@ u8 Town_EnterArea(u16 area, s32 newDrawSlots)
     Town_AreaEffects(area);
     Town_PlaceLocalPlayer(area);
     gScene.area = area;
-    if (Game_IsOnline() == 1) {
+    if (Game_OthersHere() == 1) {
         TownMsg_SendPlaceOrigin();
         TownMsg_SendArea(gScene.area);
         TownMsg_SendPlace(localPl);

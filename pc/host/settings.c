@@ -24,6 +24,10 @@
  *   ssaa = N, hires = on  the enhancements (off by default; as --ssaa N and
  *                         --hires), drawn by the renderer only; hires is off, on (or 2: twice the
  *                         width and height) or 4 (four times, with 16 samples: --set hires=4);
+ *   renderer = standard|new   the renderer (as --renderer): standard (the default), or the new one, in testing; where the new one cannot start, the
+ *                         standard one plays (gs.c);
+ *   graphics_card = NAME  the graphics card that draws, by the name the launcher shows, for either renderer; auto (the default): the renderer's
+ *                         choice, and so when the card is gone;
  *   scaling = smooth|sharp|whole   how the finished picture is scaled to the window (as --scaling; smooth, the GPU's bilinear
  *                         filter, by default), sharpness = low|medium|high the sharp mode's strength (as --sharpness; medium);
  *   texture_dump = on     the textures the game draws are written, once each, as PNGs to the textures folder's dump
@@ -68,6 +72,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "gpu.h"
 #include "launcher_text.h"
 #include "mh2host.h"
 #include "packs.h"
@@ -79,11 +84,16 @@ static size_t g_nmsgs;
 static struct {
     char archive[1024];
     char memcard[2][1024];
+
+
+
+
     char cards[1024], card[2][256];
     int fullscreen, mute, vsync;
     int frontier_controls;
     int menu_stick;
     int ssaa, hires, widescreen, fast_loading, offline_hub, camera_smooth;
+    char renderer[12], graphics_card[MH2GS_CARD_NAME];
     char scaling[12], sharpness[12];
     char widescreen_hud[12];
     int fps;  /* the frame rate: 30, or 60, 120 and 144 with the in-between pictures */
@@ -151,6 +161,14 @@ static const char *at(int line)
  * build at the game's own 30, as it always has (its 60 without MH2_PASS_CFG is the older interpolation). */
 #define FPS_DEFAULT "60"
 
+/* The new renderer has been tried on graphics cards on Windows alone: in a release for Linux its row is on no page and not in --help, and mh2.ini or
+ * --renderer new still turns it on, for a tester. */
+#define RENDERER_ROW .page = PAGE_PICTURE
+#ifndef _WIN32
+#undef RENDERER_ROW
+#define RENDERER_ROW .page = PAGE_NONE, .hidden = 1
+#endif
+
 static const Setting g_rows[] = {
     /* the picture: the renderer's only */
     {.key = "ssaa", .opt = "--ssaa", .arg = "1|2|4|8|16", .type = SET_CHOICE, .how = AP_SSAA, .page = PAGE_PICTURE,
@@ -184,6 +202,12 @@ static const Setting g_rows[] = {
     {.key = "sharpness", .opt = "--sharpness", .arg = "low|medium|high", .type = SET_TEXT, .how = AP_TEXT, .page = PAGE_PICTURE,
      .effect = FX_RENDERER, .ckind = C_STR, CFG(sharpness), .dflt = "medium", .choices = "low|medium|high", .label = T_SHARPNESS,
      .help = T_SHARPNESS_H, .shown = T_SHARPNESS_SHOWN, TXTST(sharpness)},
+    {.key = "renderer", .opt = "--renderer", .arg = "standard|new", .type = SET_TEXT, .how = AP_TEXT, RENDERER_ROW, .effect = FX_RENDERER, .restart = 1,
+     .ckind = C_STR, CFG(renderer), .dflt = "standard", .choices = "standard|new", .label = T_RENDERER, .help = T_RENDERER_H, .shown = T_RENDERER_SHOWN,
+     TXTST(renderer)},
+    /* auto, or the name of a card of this computer (gpu.c); the launcher's row lists them */
+    {.key = "graphics_card", .type = SET_TEXT, .how = AP_TEXT_SET, .page = PAGE_PICTURE, .effect = FX_RENDERER, .restart = 1, .ckind = C_STR,
+     CFG(graphics_card), .dflt = "auto", .label = T_GPU, .help = T_GPU_H, TXTST(graphics_card)},
     {.key = "texture_cache_mb", .type = SET_RANGE, .how = AP_TEXMB, .page = PAGE_CONTENT, .effect = FX_RENDERER, .restart = 1,
      .ckind = C_NUM,
      CFG(texture_cache_mb), .lo = 16, .hi = 16384, .dflt = "1024", .choices = "256|512|1024|2048|4096|8192", .label = T_TEXMB, .help = T_TEXMB_H, INTST(texture_cache_mb)},
@@ -339,6 +363,17 @@ static const Setting g_rows[] = {
     {.key = "memcard2", .opt = "--memcard2", .arg = "FILE", .type = SET_TEXT, .how = AP_TEXT_SET, .effect = FX_START,
      .ckind = C_STR, CFG(memcard[1]), .merge = offsetof(HostConfig, old_card[1]), .label = T_MEMCARD, .help = T_O_MEMCARD2,
      TXTST(memcard[1])},
+
+
+
+
+
+
+
+
+
+
+
     /* bindings, and the original's keys */
     {.key = "key.", .type = SET_BIND, .prefix = 1, .label = T_BIND, .help = T_BIND_H},
     {.key = "pad.", .type = SET_BIND, .prefix = 1, .label = T_BIND, .help = T_BIND_H, .hidden = 1},
@@ -359,6 +394,7 @@ const Setting *settings_row(int i)
 {
     return i >= 0 && i < NROWS ? &g_rows[i] : NULL;
 }
+
 
 int settings_find(const char *key)
 {
@@ -623,6 +659,7 @@ static int load(const char *path)
 
 /* --set KEY=VALUE, in order: applied after the settings file, so they win over it. */
 static char *g_sets[32];
+
 static int g_nsets;
 
 void settings_set(const char *line)
@@ -903,6 +940,11 @@ static const char *fctl_value(const char *v)
 {
     if (!SDL_strcasecmp(v, "on") || !SDL_strcasecmp(v, "off"))
         return v;
+
+
+
+
+
     return g_cfg.content_core ? "on" : "off";
 }
 

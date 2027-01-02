@@ -3087,6 +3087,14 @@ void EmChameleos_FlinchC(Em *em)
 
 
 
+
+
+
+
+
+
+
+
 /*
  * CHAM_REACT_STATUS4: under status 4 (EM_DMG_STATUS4, entered with
  * Em_BeginStatus4): CHAM_MOT_STATUS4 with the status-4 effect until the
@@ -3782,6 +3790,9 @@ void EmChameleos_RunReactState(Em *em, EmWork *work)
 
 
 
+
+
+
     case CHAM_REACT_STATUS4:
         EmChameleos_Status4(em);
         break;
@@ -3878,6 +3889,14 @@ void EmChameleos_Update(Em *em)
     case EM_DMG_HIT:
     case EM_DMG_ATTACK13:
         break;
+
+
+
+
+
+
+
+
 
 
 

@@ -43,6 +43,9 @@
 #include "save.h"
 #include "vec_math.h"
 #include "em_script.h"
+
+
+
 /* prototypes of callees */
 
 /* prototypes */
@@ -743,6 +746,9 @@ void EmLaoshan_AddMinePoint(Em *em)
             break;
         }
     }
+
+
+
     point.action = MINE_ACTION_CARVE;
     point.count = w->mineCount;
     point.area = (u8) em->area;
@@ -796,6 +802,9 @@ void EmLaoshan_AddCarcassMinePoints(Em *em)
             break;
         }
     }
+
+
+
     for (i = 0; i < 3; i++) {
         point.radius = EmLaoshan_MinePtRadius[i];
         point.area = (u8) em->area;

@@ -188,6 +188,7 @@ enum EmDamageResult {
 
 
 
+
 /*
  * Em.status: the status the monster is under (Em_BeginStatus1/2/4/5 set
  * it, the Em_EndStatus functions clear it). Only the stun
@@ -1105,9 +1106,9 @@ typedef struct EmHitzone {
     u8 shot;            /* 0x3: a shot's raw damage (ATKF_SHOT) */
     u8 fire;            /* 0x4 */
     u8 water;           /* 0x5 */
-    u8 dragon;          /* 0x6 */
+    u8 ice;             /* 0x6 */
     u8 thunder;         /* 0x7 */
-    u8 ice;             /* 0x8 */
+    u8 dragon;          /* 0x8 */
     u8 stun;            /* 0x9: the stun buildup (Em.status5Hit) */
 } EmHitzone;
 typedef char EmHitzone_size_check[(sizeof(EmHitzone) == 0xA) ? 1 : -1];

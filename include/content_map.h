@@ -93,8 +93,27 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 #define MAP_AT(tab, arr, map) ((arr)[map])
 #define MAP_LIKE(map) (map)
+#define MAP_UI(map, what, dos) (dos)
 #define CAMP_AREA() (gScene.campArea)
 #define AREA_OR(tab, arr, id, none) ((arr)[id])
 #define AREA_AT3(tab, arr, id, k) ((arr)[(id) * 3 + (k)])

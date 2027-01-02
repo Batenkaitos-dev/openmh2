@@ -86,8 +86,8 @@ enum PlayerStateGroup {
 #define PL_SONG_RES_FIRE 6     /* 6 to 10: a resistance up by level (gResistSongEffects maps Player.resist to them) */
 #define PL_SONG_RES_WATER 7
 #define PL_SONG_RES_THUNDER 8
-#define PL_SONG_RES_DRAGON 9
-#define PL_SONG_RES_ICE 10
+#define PL_SONG_RES_ICE 9
+#define PL_SONG_RES_DRAGON 10
 #define PL_SONG_KINDS 12       /* the arrays' length; kind 11 is never set */
 
 /* The "none" values of Player.lookPartId (no look model for the part;
@@ -365,11 +365,11 @@ enum WeaponStatKind {
     WSTAT_FIRE = 0,
     WSTAT_WATER = 1,
     WSTAT_THUNDER = 2,
-    WSTAT_ICE = 3,
+    WSTAT_DRAGON = 3,
     WSTAT_POISON = 4,        /* status type 1: elementFlags ELEMF_POISON */
     WSTAT_STATUS_TYPE2 = 5,  /* status type 2: elementFlags ELEMF_EM_STATUS4 */
     WSTAT_STATUS_TYPE3 = 6,  /* status type 3: elementFlags ELEMF_EM_STATUS2 */
-    WSTAT_DRAGON = 7,
+    WSTAT_ICE = 7,
     WSTAT_AFFINITY = 8       /* percent: a critical hit's chance, or a weak hit's when negative */
 };
 
@@ -868,7 +868,8 @@ enum PlayerReactState {
     PL_REACT_MASH_FALL = 0x24,        /* falls in the mash status (Player_Update) */
     PL_REACT_QUAKE_LONG = 0x25,       /* attack kind 0x12: as PL_REACT_QUAKE, 80 frames */
     PL_REACT_GUARD_HOLD_ALT = 0x26,   /* as PL_REACT_GUARD_HOLD; differs for the gunlance only (Gunlance_ReturnToGuardAlt) */
-    PL_REACT_INHALED = 0x27           /* attack kind 22: pulled toward a monster's bone (em_yamatsukami.c) */
+    PL_REACT_INHALED = 0x27,          /* attack kind 22: pulled toward a monster's bone (em_yamatsukami.c) */
+    PL_REACT_QUAKE_DEEP = 0x2C        /* ATTACK_QUAKE_DEEP: as PL_REACT_QUAKE_LONG, longer still (Pal_ContentQuakeFrames) */
 };
 
 /* Group PL_GROUP_FAINT: fainted (Player_Die). */
@@ -1420,7 +1421,7 @@ typedef struct Player {
     u16 regenTimer;             /* 0x874: frames left of items ITEM_ID_REGEN and ITEM_ID_FOOD_REGEN_SHORT to ITEM_ID_FOOD_REGEN_LONG (Item_Use, 3600..14400): doubles the health recovery step (Player_UpdateStatus); Notice 22 at the end; status icon PL_STATUS_ICON_REGEN */
     u8 faints;                  /* 0x876: times fainted in the quest, up to 99 (Player_StateFaint; QuestMenu_DrawFaints) */
     u8 supplyTaken;             /* 0x877: nonzero once the supply box was taken from (SupplyBox_Take, QSync_OnSupply) */
-    f32 resist[5];              /* 0x878: element resistances (fire, water, thunder, ice, dragon), -100..100 */
+    f32 resist[5];              /* 0x878: element resistances (fire, water, thunder, dragon, ice), -100..100 */
     s16 detectTimer;            /* 0x88C: frames left of an item effect (Item_Use) that Player_DetectLevel and the HUD glow test */
     u16 supplyBoxTimer;         /* 0x88E: 900 frames after a supply box take (SupplyBox_Take, SupplyBox_Update) */
     s16 recoverTimer;           /* 0x890: state 4/x: 150 frames (skill 1 halves, skill 3 doubles), mashing takes 1 more each 3 frames; the hunter gets up at 0 */

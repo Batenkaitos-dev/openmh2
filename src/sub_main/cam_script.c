@@ -17,6 +17,7 @@
 #include "engine_math.h"
 #include "rand.h"
 #include "vec_math.h"
+#include "pal_net.h"
 
 /* prototypes */
 /* end of prototypes */
@@ -51,6 +52,11 @@ s32 CamScript_Run(CamCtl *cam, CamView *view)
         if ((u32)camScript->pc < DMCAM_ID_LIMIT) {
             camScript->pc = (s8 *)Dmcam_Find(camScript->id);
         }
+#if PLATFORM_PC
+        if (camScript->pc == NULL && Pal_NetMend(NET_MEND_CAMERA)) { /* net play: another's message can ask for a script whose file is not here (online the game loads none): done */
+            return 1;
+        }
+#endif
         camScript->mark = camScript->pc;
         Vec_Copy(view->eye, cam->out.eye);
         Vec_Copy(view->at, cam->out.at);

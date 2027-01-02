@@ -3272,6 +3272,18 @@ void EmCephadrome_Status4LyingEnd(Em *em)
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * CEPH_REACT_HOLD2: EM_DMG_ATTACK13 (Update resets the kind timer);
  * ChangeState ends all statuses on entry; the second hold every frame
@@ -4184,6 +4196,10 @@ void EmCephadrome_RunReactState(Em *em, EmWork *work)
 
 
 
+
+
+
+
     case CEPH_REACT_HOLD2:
         EmCephadrome_Hold2(em);
         break;
@@ -4313,6 +4329,14 @@ void EmCephadrome_Update(Em *em)
         Em_ResetKindTimer(em);
         EmCephadrome_ChangeState(em, EM_GROUP_REACT, CEPH_REACT_HOLD2, EM_SYNC_OWNER);
         break;
+
+
+
+
+
+
+
+
 
 
 

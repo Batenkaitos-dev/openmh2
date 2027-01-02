@@ -17,6 +17,7 @@
 
 uint32_t g_present_event;
 #define HFR_QUEUE 12
+#define HF_AHEAD 3   /* frames the window's device has before their time (hf_ahead) */
 
 static struct {
     SDL_Window *window;
@@ -62,7 +63,16 @@ static struct {
             uint32_t w, h;
             uint64_t tau;
             int used, real;
+            int busy;                /* the main thread reads px (hf_ahead): neither written nor taken for another frame */
+            int tex;                 /* its frame is in ahead[tex - 1]; 0: in none */
         } slot[HFR_QUEUE];
+        int early;                   /* frames go to the window's device before their time (present_ahead) */
+        struct {
+            SDL_Texture *t;
+            int used;
+        } ahead[HF_AHEAD];
+        int given;                   /* the frame chosen is in pr.texture already */
+        SDL_AtomicU32 fit;           /* the scaling is the renderer's: the picture's size in the window, its width in the upper half (present_fit); 0: this program scales */
         double refresh_ns;           /* the display's refresh period */
         int divider;                 /* one picture every divider-th refresh */
         int display_index, hz_given;   /* the window's display (its place in SDL's list; -1 none); the rate given (MH2_DISPLAY_HZ), not read */
@@ -204,6 +214,47 @@ void present_set_pace(const char *line)
     retitle();
 }
 
+/* The window's device was started again (the driver's reset) and its textures are gone, or it is lost: then the renderer is made again, tried once a second from
+ * present_draw. The picture in hand is given to it once more, so a paused game has its picture too. */
+void present_device_reset(int lost)
+{
+    if (pr.texture)
+        SDL_DestroyTexture(pr.texture);
+    if (pr.sc_tex)
+        SDL_DestroyTexture(pr.sc_tex);
+    pr.texture = pr.sc_tex = NULL;
+    SDL_LockMutex(pr.mu);
+    for (int i = 0; i < HFR_QUEUE; i++)
+        pr.hf.slot[i].tex = 0;
+    pr.hf.given = 0;
+    for (int i = 0; i < HF_AHEAD; i++) {
+        if (pr.hf.ahead[i].t)
+            SDL_DestroyTexture(pr.hf.ahead[i].t);
+        pr.hf.ahead[i].t = NULL;
+        pr.hf.ahead[i].used = 0;
+    }
+    SDL_UnlockMutex(pr.mu);
+    if (lost && pr.renderer) {
+        SDL_DestroyRenderer(pr.renderer);
+        pr.renderer = NULL;
+    }
+    if (!pr.renderer) {
+        static Uint64 next;
+        if (!pr.window || SDL_GetTicks() < next)
+            return;
+        next = SDL_GetTicks() + 1000;
+        pr.renderer = SDL_CreateRenderer(pr.window, NULL);
+        if (!pr.renderer)
+            return;
+        apply_vsync((SDL_GetWindowFlags(pr.window) & SDL_WINDOW_FULLSCREEN) != 0);
+    }
+    host_log("the window's graphics device was started again (%s)", SDL_GetRendererName(pr.renderer));
+    SDL_LockMutex(pr.mu);
+    pr.fresh |= pr.have;
+    SDL_UnlockMutex(pr.mu);
+    pr.dirty = 1;
+}
+
 /* The window changed (shown again, resized), or a line did: draw the picture it has once more. */
 void present_dirty(void)
 {
@@ -326,6 +377,15 @@ static void hf_refresh_update(void)
     pr.hf.t_check = SDL_GetTicksNS() + 2000000000ull;
 }
 
+/* Every frame that leaves its slot does it here: the texture it had is free again. The mutex is held. */
+static void slot_clear(struct Slot *sl)
+{
+    if (sl->tex)
+        pr.hf.ahead[sl->tex - 1].used = 0;
+    sl->tex = 0;
+    sl->used = 0;
+}
+
 /* The timed presenter on (RATE 60, 120 or 144) or off (0: one picture as it comes, at 30). */
 void present_hfr(int rate)
 {
@@ -336,7 +396,7 @@ void present_hfr(int rate)
     pr.hf.on = rate >= 60;
     if (!pr.hf.on)
         for (int i = 0; i < HFR_QUEUE; i++)
-            pr.hf.slot[i].used = 0;
+            slot_clear(&pr.hf.slot[i]);
     pr.hf.pick_at = 0;
     pr.hf.t_check = 0;
     pr.hf.vs_dirty = 1;   /* the main thread applies VSync again */
@@ -401,18 +461,17 @@ void present_queue(const void *pixels, uint32_t width, uint32_t height, uint32_t
     if (real)
         for (int i = 0; i < HFR_QUEUE; i++)
             if (pr.hf.slot[i].used && pr.hf.slot[i].tau > tau_ns)
-                pr.hf.slot[i].used = 0;
+                slot_clear(&pr.hf.slot[i]);
     int k = -1;
     for (int i = 0; i < HFR_QUEUE && k < 0; i++)
-        if (!pr.hf.slot[i].used)
+        if (!pr.hf.slot[i].used && !pr.hf.slot[i].busy)
             k = i;
-    if (k < 0) {   /* full: the oldest goes */
-        k = 0;
-        for (int i = 1; i < HFR_QUEUE; i++)
-            if (pr.hf.slot[i].tau < pr.hf.slot[k].tau)
+    if (k < 0)   /* full: the oldest goes */
+        for (int i = 0; i < HFR_QUEUE; i++)
+            if (!pr.hf.slot[i].busy && (k < 0 || pr.hf.slot[i].tau < pr.hf.slot[k].tau))
                 k = i;
-    }
     struct Slot *sl = &pr.hf.slot[k];
+    slot_clear(sl);
     size_t need = (size_t)width * height * 4;
     if (need > sl->cap) {
         unsigned char *p = realloc(sl->px, need);
@@ -430,6 +489,135 @@ void present_queue(const void *pixels, uint32_t width, uint32_t height, uint32_t
     sl->tau = tau_ns;
     sl->real = real;
     sl->used = 1;
+    const int wake = pr.hf.early;
+    SDL_UnlockMutex(pr.mu);
+    if (wake) {   /* the main thread gives it to the window's device now, not when its wait is over */
+        SDL_Event e;
+        memset(&e, 0, sizeof(e));
+        e.type = g_present_event;
+        SDL_PushEvent(&e);
+    }
+}
+
+/* Frames go to the window's device before their time (ON; our own renderer's). At 4x a frame is 18 MB: handed over at its choice, 2.4 ms before its refresh on a display of 165 Hz, it came a
+ * refresh late every time, and the window showed 82 frames a second of the 165 that were made. */
+void present_ahead(int on)
+{
+    pr.hf.early = on;
+}
+
+int present_fit(uint32_t *w, uint32_t *h, float *edge)
+{
+    const uint32_t v = SDL_GetAtomicU32(&pr.hf.fit);
+    *w = v >> 16;
+    *h = v & 0xFFFF;
+    *edge = pr.sc_mode == SCALE_SHARP ? (float)scale_edge(pr.sc_strength) : 0.0f;
+    return v != 0;
+}
+
+/* Has a frame of W x H come filtered to its size in the window? */
+static int fitted(uint32_t w, uint32_t h)
+{
+    return w && (w << 16 | h) == SDL_GetAtomicU32(&pr.hf.fit);
+}
+
+/* The largest area of the window with the picture's shape, centred: 4:3 (a TV's), or 16:9 while the widescreen setting is on and no movie is shown (the movies keep their 4:3, pillarboxed
+ * in the wide window). WHOLE: its corners on whole pixels. */
+static SDL_FRect picture_area(int movie, int whole)
+{
+    int ow = 0, oh = 0;
+    SDL_GetCurrentRenderOutputSize(pr.renderer, &ow, &oh);
+    SDL_FRect dst = {0, 0, (float)ow, (float)oh};
+    const int aw = g_cfg.widescreen && !movie ? 16 : 4, ah = g_cfg.widescreen && !movie ? 9 : 3;
+    if (ow * ah > oh * aw) {
+        dst.w = (float)oh * (float)aw / (float)ah;
+        dst.x = ((float)ow - dst.w) / 2.0f;
+    } else {
+        dst.h = (float)ow * (float)ah / (float)aw;
+        dst.y = ((float)oh - dst.h) / 2.0f;
+    }
+    if (whole) {
+        dst.x = (float)(int)(dst.x + 0.5f);
+        dst.y = (float)(int)(dst.y + 0.5f);
+        dst.w = (float)(int)(dst.w + 0.5f);
+        dst.h = (float)(int)(dst.h + 0.5f);
+    }
+    return dst;
+}
+
+#ifdef _WIN32
+#define COBJMACROS
+#include <d3d11.h>
+#include <dxgi1_3.h>
+#endif
+
+
+/* What the window's device was told so far begins now. SDL copies into a texture with commands that Direct3D keeps until the next present, and the copy would begin only then. */
+static void device_flush(void)
+{
+#ifdef _WIN32
+    ID3D11Device *d = SDL_GetPointerProperty(SDL_GetRendererProperties(pr.renderer), SDL_PROP_RENDERER_D3D11_DEVICE_POINTER, NULL);
+    ID3D11DeviceContext *c = NULL;
+    if (d)
+        ID3D11Device_GetImmediateContext(d, &c);
+    if (c) {
+        ID3D11DeviceContext_Flush(c);
+        ID3D11DeviceContext_Release(c);
+    }
+#endif
+}
+
+
+static SDL_Texture *frame_texture(SDL_Texture *t, uint32_t w, uint32_t h)
+{
+    if (t && (t->w != (int)w || t->h != (int)h)) {
+        SDL_DestroyTexture(t);
+        t = NULL;
+    }
+    if (!t) {
+        t = SDL_CreateTexture(pr.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, (int)w, (int)h);
+        if (t) {
+            SDL_SetTextureBlendMode(t, SDL_BLENDMODE_NONE);
+            SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
+        }
+    }
+    return t;
+}
+
+/* The next frame that the window's device does not have yet goes into a texture of its own; the choice (hf_pick) then only draws it. Not a frame that the sharp scaling has to filter on the
+ * processor first. Main thread; the mutex NOT held: the copy takes over a millisecond, and the GS thread goes on. */
+static void hf_ahead(void)
+{
+    if (!pr.hf.early || !pr.hf.on || !pr.renderer)
+        return;
+    int k = -1, a = -1;
+    SDL_LockMutex(pr.mu);
+    for (int i = 0; i < HF_AHEAD && a < 0; i++)
+        if (!pr.hf.ahead[i].used)
+            a = i;
+    if (a >= 0)
+        for (int i = 0; i < HFR_QUEUE; i++) {
+            const struct Slot *s = &pr.hf.slot[i];
+            if (s->used && !s->tex && s->tau > pr.hf.shown_tau && (pr.sc_mode != SCALE_SHARP || fitted(s->w, s->h)) && (k < 0 || s->tau < pr.hf.slot[k].tau))
+                k = i;
+        }
+    if (k >= 0)
+        pr.hf.slot[k].busy = 1;
+    SDL_UnlockMutex(pr.mu);
+    if (k < 0)
+        return;
+    struct Slot *sl = &pr.hf.slot[k];
+    const uint64_t tau = sl->tau;
+    SDL_Texture *t = pr.hf.ahead[a].t = frame_texture(pr.hf.ahead[a].t, sl->w, sl->h);
+    const int ok = t && SDL_UpdateTexture(t, NULL, sl->px, (int)sl->w * 4);
+    if (ok)
+        device_flush();
+    SDL_LockMutex(pr.mu);
+    sl->busy = 0;
+    if (ok && sl->used && sl->tau == tau) {   /* (a real frame may have taken it away meanwhile) */
+        sl->tex = a + 1;
+        pr.hf.ahead[a].used = 1;
+    }
     SDL_UnlockMutex(pr.mu);
 }
 
@@ -451,7 +639,8 @@ static int hf_pick(void)
     /* The last stretch before a choice is waited for here: the loop of the window's events waits in whole milliseconds, so it would go round from 2.3 ms to 1.3 ms before the choice, 165 times a
      * second. Most of the stretch is slept (MH2_PASS_SPIN=1, development: as before). */
     enum { spin = 0 };
-    const double last = spin ? 1.3e6 : 2.3e6;
+    const int sleeps = pr.hf.early || !spin;
+    const double last = sleeps ? 2.3e6 : 1.3e6;
     const int picks = !pr.hf.pick_at || pr.hf.pick_at - now < last;
     const uint32_t disp = picks && pr.window ? (uint32_t)SDL_GetDisplayForWindow(pr.window) : pr.hf.display_last;
     if (hfr_refresh_due(now, (double)pr.hf.t_check, pr.hf.refresh_ns, disp, pr.hf.display_last))
@@ -463,9 +652,12 @@ static int hf_pick(void)
         pr.hf.pick_at = pr.hf.next - margin;
     }
     if (now < pr.hf.pick_at) {
-        if (!hfr_look(now, pr.hf.pick_at, last))
-            return 0;   /* (a redraw that was asked for waits for the choice too) */
-        if (!spin && pr.hf.pick_at - now > 0.4e6) {
+        if (!hfr_look(now, pr.hf.pick_at, last)) {   /* (a redraw that was asked for waits for the choice too) */
+            if (pr.hf.pick_at - now > 2.0e6)
+                hf_ahead();
+            return 0;
+        }
+        if (sleeps && pr.hf.pick_at - now > 0.4e6) {
             SDL_DelayNS((Uint64)(pr.hf.pick_at - now - 0.3e6));
             now = hf_now();
         }
@@ -485,7 +677,7 @@ static int hf_pick(void)
     pr.hf.n_old_pick += (uint64_t)older;
     for (int i = 0; i < HFR_QUEUE; i++)
         if (drop >> i & 1u) {
-            pr.hf.slot[i].used = 0;
+            slot_clear(&pr.hf.slot[i]);
         }
     int draw = 0;
     if (chosen >= 0) {
@@ -503,8 +695,14 @@ static int hf_pick(void)
             pr.fresh = 1;
             pr.hf.shown_tau = sl->tau;
             draw = 1;
+            pr.hf.given = sl->tex != 0;
+            if (sl->tex) {   /* the device has it: the two textures change places */
+                SDL_Texture *t = pr.hf.ahead[sl->tex - 1].t;
+                pr.hf.ahead[sl->tex - 1].t = pr.texture;
+                pr.texture = t;
+            }
         }
-        sl->used = 0;
+        slot_clear(sl);
     }
     draw = draw || (pr.dirty && pr.texture);
     SDL_UnlockMutex(pr.mu);
@@ -513,6 +711,11 @@ static int hf_pick(void)
         if (pr.hf.next + R / 2.0 < now)
             pr.hf.next = now + R;
         pr.hf.pick_at = pr.hf.next - margin;
+        if (pr.hf.grid_ref > 0) {   /* the plan stays on this beat (hfr_beat) */
+            SDL_LockMutex(pr.mu);
+            pr.hf.grid_ref = pr.hf.next;
+            SDL_UnlockMutex(pr.mu);
+        }
     }
     return draw;
 }
@@ -524,11 +727,7 @@ static void hf_presented(double t0, double t1)
     const double margin = 2.5e6 < 0.4 * R ? 2.5e6 : 0.4 * R;
     int blocked = t1 - t0 > 0.25 * R;
     SDL_LockMutex(pr.mu);
-    if (blocked)
-        pr.hf.grid_ref = t1;
-    pr.hf.next = (blocked ? t1 : pr.hf.next) + R;
-    if (pr.hf.next + R / 2.0 < t1)
-        pr.hf.next = t1 + R;
+    hfr_beat(t1, blocked, R, 1, &pr.hf.next, &pr.hf.grid_ref);
     pr.hf.pick_at = pr.hf.next - margin;
     SDL_UnlockMutex(pr.mu);
     pr.hf.n_present++;
@@ -574,8 +773,11 @@ void present_submit(const void *pixels, uint32_t width, uint32_t height, uint32_
 }
 
 
+
 void present_draw(void)
 {
+    if (!pr.renderer && pr.window)
+        present_device_reset(1);
     if (!pr.renderer)
         return;
     if (pr.hf.vs_dirty) {
@@ -598,7 +800,12 @@ void present_draw(void)
     pr.dirty = 0;
     if (fresh)
         pr.have = 1;
-    int sharp = pr.sc_mode == SCALE_SHARP;
+    if (pr.sc_mode != SCALE_WHOLE && pr.hf.early) {   /* our own renderer filters: it is told the size, and what comes in that size is drawn as it is */
+        const SDL_FRect a = picture_area(0, 1);
+        SDL_SetAtomicU32(&pr.hf.fit, a.w >= 64 && a.h >= 64 ? (uint32_t)a.w << 16 | (uint32_t)a.h : 0);
+    }
+    const int one = pr.sc_mode != SCALE_WHOLE && pr.hf.early && !pr.movie && fitted(pr.width, pr.height);
+    int sharp = pr.sc_mode == SCALE_SHARP && !one;
     if (sharp) {   /* the filter runs outside the lock, on a copy */
         if (fresh) {
             size_t n = (size_t)pr.width * pr.height * 4;
@@ -615,20 +822,10 @@ void present_draw(void)
             }
         }
     } else {
-        if (pr.texture && (pr.texture->w != (int)pr.width || pr.texture->h != (int)pr.height)) {
-            SDL_DestroyTexture(pr.texture);
-            pr.texture = NULL;
-        }
-        if (!pr.texture) {
-            pr.texture = SDL_CreateTexture(pr.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, (int)pr.width,
-                                           (int)pr.height);
-            if (pr.texture) {
-                SDL_SetTextureBlendMode(pr.texture, SDL_BLENDMODE_NONE);
-                SDL_SetTextureScaleMode(pr.texture, SDL_SCALEMODE_LINEAR);
-            }
-        }
-        if (pr.texture && fresh)
+        pr.texture = frame_texture(pr.texture, pr.width, pr.height);
+        if (pr.texture && fresh && !pr.hf.given)
             SDL_UpdateTexture(pr.texture, NULL, pr.pixels, (int)pr.width * 4);
+        pr.hf.given = 0;
     }
     uint32_t w = pr.width, h = pr.height;
     int movie = pr.movie;
@@ -637,21 +834,11 @@ void present_draw(void)
         return;
     SDL_SetRenderDrawColor(pr.renderer, 0, 0, 0, 255);
     SDL_RenderClear(pr.renderer);
-    /* the largest 4:3 area of the window, centred (a TV's shape); 16:9 while the widescreen setting is on and no
-     * movie is shown (the movies keep their 4:3, pillarboxed in the wide window) */
-    int ow = 0, oh = 0;
-    SDL_GetCurrentRenderOutputSize(pr.renderer, &ow, &oh);
-    SDL_FRect dst = {0, 0, (float)ow, (float)oh};
-    int aw = g_cfg.widescreen && !movie ? 16 : 4, ah = g_cfg.widescreen && !movie ? 9 : 3;
-    if (ow * ah > oh * aw) {
-        dst.w = (float)oh * (float)aw / (float)ah;
-        dst.x = ((float)ow - dst.w) / 2.0f;
-    } else {
-        dst.h = (float)ow * (float)ah / (float)aw;
-        dst.y = ((float)oh - dst.h) / 2.0f;
-    }
+    SDL_FRect dst = picture_area(movie, sharp || one);
     if (pr.sc_mode == SCALE_WHOLE) {   /* the largest whole multiple of the picture's width that fits; where not even one does, the fit, filtered */
-        int rw = 0, rh = 0;
+        int rw = 0, rh = 0, ow = 0, oh = 0;
+        const int aw = g_cfg.widescreen && !movie ? 16 : 4, ah = g_cfg.widescreen && !movie ? 9 : 3;
+        SDL_GetCurrentRenderOutputSize(pr.renderer, &ow, &oh);
         if (scale_whole_size(ow, oh, (int)w, aw, ah, &rw, &rh)) {
             dst.w = (float)rw;
             dst.h = (float)rh;
@@ -663,11 +850,7 @@ void present_draw(void)
         }
     }
     if (sharp) {   /* the picture filtered to the window's size, drawn one to one */
-        int dw = (int)(dst.w + 0.5f), dh = (int)(dst.h + 0.5f);
-        dst.x = (float)(int)(dst.x + 0.5f);
-        dst.y = (float)(int)(dst.y + 0.5f);
-        dst.w = (float)dw;
-        dst.h = (float)dh;
+        int dw = (int)dst.w, dh = (int)dst.h;
         int ok = dw > 0 && dh > 0;
         if (ok && (pr.sc_new || !pr.sc_tex || pr.sc_dw != dw || pr.sc_dh != dh)) {
             size_t n = (size_t)dw * (size_t)dh * 4;
@@ -728,8 +911,10 @@ void present_draw(void)
     }
     double hf_t0 = pr.hf.on ? hf_now() : 0;
     SDL_RenderPresent(pr.renderer);
-    if (pr.hf.on)
+    if (pr.hf.on) {
         hf_presented(hf_t0, hf_now());
+        hf_ahead();
+    }
     if (!pr.shown++)
         host_log("first frame shown (%ux%u)", w, h);
 }
@@ -738,6 +923,9 @@ void present_shutdown(void)
 {
     for (int i = 0; i < HFR_QUEUE; i++)
         free(pr.hf.slot[i].px);
+    for (int i = 0; i < HF_AHEAD; i++)
+        if (pr.hf.ahead[i].t)
+            SDL_DestroyTexture(pr.hf.ahead[i].t);
     if (pr.texture)
         SDL_DestroyTexture(pr.texture);
     if (pr.sc_tex)

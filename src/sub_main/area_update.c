@@ -784,6 +784,13 @@ void Area_StartObjects(u16 area)
         TurningProp_Create();
         AnimatedProps_Create();
         break;
+
+
+
+
+
+
+
     }
 }
 
@@ -1005,6 +1012,11 @@ u16 Area_DayId(u16 area)
     if (area == AREA_NONE) {
         return AREA_NONE;
     }
+
+
+
+
+
     if (Area_IsDay(area) == 0) {
         return Area_OtherTimeId(area);
     }
@@ -1019,6 +1031,11 @@ u16 Area_IdForCurrentTime(u16 area)
     if (area == AREA_NONE) {
         return AREA_NONE;
     }
+
+
+
+
+
     daytime = gScene.inLobby == 0 ? Daytime_Get() : 0;
     if (daytime != AREA_AT(AT_TIMEOFDAY, gAreaTimeOfDay, area)) {
         return Area_OtherTimeId(area);
@@ -1179,7 +1196,7 @@ void Area_UpdateAmbientSounds(AreaState *state)
         }
     }
     hasSources = 1;
-    switch (gScene.area) {
+    switch (AREA_CASE(gScene.area)) {
     case AREA_JUNGLE_NIGHT_0:
     case AREA_JUNGLE_0:
         srcPos = gAmbSePosJungle0;
@@ -1304,6 +1321,11 @@ void Area_UpdateAmbientSounds(AreaState *state)
         kinds = gAmbSeKindsVolcano8;
         break;
     default:
+
+
+
+
+
         hasSources = 0;
         break;
     }

@@ -39,3 +39,7 @@
 -Dmain=ps2_main
 -Dprintf=ps2_printf
 -Dsprintf=ps2_sprintf
+# Every local of the game's files is 0 at its birth. Some are handed on or read before they are set: the PS2 had an old
+# register there, and for clang it is undefined, so that it may leave the whole way to it out (the fire
+# breath of Lunastra and Teostra lost its set-up so). The initialisation variants take this line out (pc/core/CMakeLists.txt).
+-ftrivial-auto-var-init=zero

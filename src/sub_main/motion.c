@@ -14,6 +14,9 @@
 
 #include "common.h"
 #include "syssettings.h"
+#if PLATFORM_PC
+#include "pal_net.h"
+#endif
 #include "em.h"
 #include "player.h"
 #include "objhead.h"
@@ -30,6 +33,7 @@
 struct EmBone;
 
 /* This file's read-only data. */
+
 
 
 
@@ -83,6 +87,16 @@ void Anim_SetupCommon(void)
             }
         }
     }
+
+
+
+
+
+
+
+
+
+
 }
 
 extern s32 gPlayerMotionGroupFirst[][8]; /* the first set index of each group, per set */
@@ -372,6 +386,24 @@ void Player_BeginLayerMotion(Player *pl, s32 frame, s32 blendLen, s32 part)
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     if (blendLen != 0) {
         if (blendLen < 0) {
             pl->motion[part].blend = -1;
@@ -447,6 +479,18 @@ void Player_SetPartAnim(Player *pl, s32 part)
     } else {
         slot = (void **)((s32 *)slot + inSet % MOTION_GROUP_SIZE);
     }
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

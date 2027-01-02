@@ -21,7 +21,10 @@
 #include "common.h"
 #include "quest.h"
 #include "em.h"
+#include "em_points.h"
+#include "em_rules.h"
 #include "content_empak.h"
+#include "content_em.h"
 #include "obj.h"
 #include "player.h"
 #include "scene.h"
@@ -47,6 +50,7 @@
 #include "prim.h"
 #include "save.h"
 #include "sprite_queue.h"
+#include "pal_net.h"
 
 
 /* The objects of other files and modules this file's tables point to
@@ -1009,6 +1013,12 @@ void Em_ChangeState(Em *em, s32 group, s32 state, s32 mode)
         return;
     case 0:
     default:
+
+
+
+
+
+
         Em_SetStateRand(em, group, state);
         return;
     case EM_KIND_KIRIN:
@@ -1230,6 +1240,11 @@ void Em_CheckRageByHp(Em *em, s16 amount)
             amount += amount;
         }
     }
+
+
+
+
+
     em->rageBuildup += (s16) ((f32) amount * row->buildupByHp[bucket]);
     if (em->rageBuildup >= em->rageThreshold && em->ragePending == 0) {
         em->rageBuildup = em->rageThreshold;
@@ -1254,6 +1269,9 @@ void Em_StartRage2(Em *em)
         em->rageTimer = rage->time;
         em->attackFactor = rage->attackFactor * Em_LevelAttackFactor((Em *) em);
         em->damageFactor = rage->damageFactor * Em_LevelDamageFactor((Em *) em);
+
+
+
         em->scriptPending = 1;
         em->triggers |= 8;
         em->triggers &= 0xFD;
@@ -1274,6 +1292,9 @@ void Em_StartRage(Em *em)
         em->rageTimer = rage->time;
         em->attackFactor = rage->attackFactor * Em_LevelAttackFactor((Em *) em);
         em->damageFactor = rage->damageFactor * Em_LevelDamageFactor((Em *) em);
+
+
+
     }
 }
 
@@ -1301,6 +1322,9 @@ void Em_StartPendingRage(Em *em)
         }
         em->attackFactor = rage->attackFactor * Em_LevelAttackFactor((Em *) em);
         em->damageFactor = rage->damageFactor * Em_LevelDamageFactor((Em *) em);
+
+
+
         em->versusGauge = 0;
     }
 }
@@ -1388,6 +1412,9 @@ void Em_AddNotice(Em *em, s32 add, s32 max, u8 player)
         if (sum < max) {
             *count = sum;
         }
+
+
+
         if (*count >= 9000 && Obj_SameArea(em, pl) != 0) {
             em->noticed |= 1 << player;
             em->noticeTimer[i] = Em_NoticeTime(em->type);
@@ -1446,11 +1473,19 @@ void Em_DecayNotice(Em *em)
                 }
             }
         }
+
+
+
         if (gPlayers[i].carry & PL_CARRY_HOLD_MASK) {
+
             react = Em_GetReaction(em, 2, i);
             Em_AddNotice(em, react->noticeAdd, react->noticeMax, i);
         }
+
+
+
         if (Player_TestFlag(&gPlayers[i], 0x10000) != 0 && Obj_SameArea(em, &gPlayers[i]) != 0) {
+
             react = Em_GetReaction(em, 8, i);
             Em_AddNotice(em, react->noticeAdd, react->noticeMax, i);
             if (react->noticeAdd != 0) {
@@ -1667,6 +1702,13 @@ void Em_ComputeGoal(Em *em, f32 *target)
     case 1:
         switch (em->curGoalArg) {
         case 0:
+#if PLATFORM_PC
+        /* net play: nobody (the hunter it went for has left; the test for it below never holds, curGoalNo has no sign) read far behind the
+         * hunters: the monster keeps the one it had */
+        if (Pal_NetMend(NET_MEND_OLD_NUMBER) && em->curGoalNo >= SCENE_PLAYERS) {
+            em->goalNo = em->curGoalNo = Pal_NetHunter(em);
+        }
+#endif
         if (em->curGoalNo == -1) {
             em->targetNo = -1;
             em->target = NULL;
@@ -1683,6 +1725,11 @@ void Em_ComputeGoal(Em *em, f32 *target)
         }
         break;
     case 2:
+
+
+
+
+
         if (*(u16 *) &em->goalArg == 7) {
             pts = Em_AreaEntryValue(em, (struct EmIdEntry *)gEmGoalPosSets);
         } else {
@@ -1691,6 +1738,11 @@ void Em_ComputeGoal(Em *em, f32 *target)
         switch (*(u16 *) &em->goalArg) {
         case 0:
         first:
+
+
+
+
+
             if (pts == NULL) {
                 target[0] = 5000.0f;
                 target[1] = em->posY;
@@ -1878,11 +1930,23 @@ void Em_ComputeGoal(Em *em, f32 *target)
             pts = Em_AreaEntryValue(em, em->tables[0]);
             goto first;
         }
+#if PLATFORM_PC
+        /* net play: a route the area here has not (the monster is in another one already on the other machine), as Em_ComputeGoal2 bears it */
+        if (Pal_NetMend(NET_MEND_ROUTE_END) && (em->curGoalArg >= set->n || set->routes[em->curGoalArg].n < 1)) {
+            pts = Em_AreaEntryValue(em, em->tables[0]);
+            goto first;
+        }
+#endif
         routePts = set->routes[em->curGoalArg].pts;
         if (routePts == NULL) {
             pts = Em_AreaEntryValue(em, em->tables[0]);
             goto first;
         }
+#if PLATFORM_PC
+        if (Pal_NetMend(NET_MEND_ROUTE_END) && em->curGoalNo >= set->routes[em->curGoalArg].n) {
+            em->goalNo = em->curGoalNo = set->routes[em->curGoalArg].n - 1;
+        }
+#endif
         target[0] = routePts[em->curGoalNo].pos[0];
         target[1] = routePts[em->curGoalNo].pos[1];
         target[2] = routePts[em->curGoalNo].pos[2];
@@ -1893,6 +1957,17 @@ void Em_ComputeGoal(Em *em, f32 *target)
         em->targetNo = em->curGoalArg;
         em->target = &gPlayers[em->targetNo];
         k = *(u16 *) ((u8 *) em->target + 1634);
+
+
+
+
+
+#if PLATFORM_PC
+        /* net play: the area here has no points: the goal stays as it was */
+        if (Pal_NetMend(NET_MEND_BESIDE) && Em_AreaEntryValue(em, em->tables[0]) == NULL) {
+            break;
+        }
+#endif
         point = Em_AreaEntryValue(em, em->tables[0]) + k * 3;
         k = Math_AngleXZ(point, &em->posX);
         sideAng[0] = 0;
@@ -1937,6 +2012,17 @@ void Em_ComputeGoal(Em *em, f32 *target)
             em->goalNo = (s8) em->scriptPlayer % 20;
             em->curGoalNo = *(u16 *) &em->goalNo;
         }
+#if PLATFORM_PC
+        /* net play: a monster whose number no hunter has. The game keeps the number in targetNo, and every other reader of that counts and looks by hunter
+         * (four of them): targetNo stays a hunter's and only the place is the monster's. No monster at all (65535): the goal stays where it was */
+        if (Pal_NetMend(NET_MEND_GOAL_EM) && em->curGoalNo >= SCENE_PLAYERS) {
+            em->targetNo = Pal_NetHunter(em);
+            if (Pal_NetGoalEm(em) != 0) {
+                Em_GetTargetPos(em, em->curGoalNo, target);
+            }
+            break;
+        }
+#endif
         em->targetNo = *(u16 *) &em->goalNo;
         em->target = &gEms[em->targetNo];
             Em_GetTargetPos(em, em->targetNo, target);
@@ -1989,6 +2075,11 @@ void Em_ComputeGoal2(Em *em, f32 *target)
     case 1:
         switch (em->curGoalArg) {
         case 0:
+#if PLATFORM_PC
+            if (Pal_NetMend(NET_MEND_OLD_NUMBER) && em->curGoalNo >= SCENE_PLAYERS) {   /* net play: nobody, as in Em_ComputeGoal */
+                em->curGoalNo = Pal_NetHunter(em);
+            }
+#endif
             if (em->curGoalNo == -1) {
                 em->targetNo = -1;
                 em->target = NULL;
@@ -2002,6 +2093,11 @@ void Em_ComputeGoal2(Em *em, f32 *target)
         }
         break;
     case 2:
+
+
+
+
+
         if (em->curGoalArg == 7) {
             pts = Em_AreaEntryValue(em, (struct EmIdEntry *)gEmGoalPosSets);
         } else {
@@ -2010,6 +2106,11 @@ void Em_ComputeGoal2(Em *em, f32 *target)
         switch (em->curGoalArg) {
         case 0:
         first:
+
+
+
+
+
             if (pts == NULL) {
                 target[0] = 5000.0f;
                 target[1] = em->posY;
@@ -2188,6 +2289,18 @@ void Em_ComputeGoal2(Em *em, f32 *target)
         if (em->curGoalNo >= routeList->n) {
             em->curGoalNo = routeList->n - 1;
         }
+#if PLATFORM_PC
+        /* net play: the count above is the first route's; a number past this one's own points is another's word */
+        if (Pal_NetMend(NET_MEND_ROUTE_END)) {
+            if (routeList[em->curGoalArg].n < 1) {
+                pts = Em_AreaEntryValue(em, em->tables[0]);
+                goto first;
+            }
+            if (em->curGoalNo >= routeList[em->curGoalArg].n) {
+                em->curGoalNo = routeList[em->curGoalArg].n - 1;
+            }
+        }
+#endif
         target[0] = routePts[em->curGoalNo].pos[0];
         target[1] = routePts[em->curGoalNo].pos[1];
         target[2] = routePts[em->curGoalNo].pos[2];
@@ -2198,6 +2311,17 @@ void Em_ComputeGoal2(Em *em, f32 *target)
         em->targetNo = em->curGoalArg;
         em->target = &gPlayers[em->targetNo];
         k = *(u16 *) ((u8 *) em->target + 1634);
+
+
+
+
+
+#if PLATFORM_PC
+        /* net play: the area here has no points: the goal stays as it was */
+        if (Pal_NetMend(NET_MEND_BESIDE) && Em_AreaEntryValue(em, em->tables[0]) == NULL) {
+            break;
+        }
+#endif
         point = Em_AreaEntryValue(em, em->tables[0]) + k * 3;
         k = Math_AngleXZ(point, &em->posX);
         sideAng[0] = 0;
@@ -2239,6 +2363,15 @@ void Em_ComputeGoal2(Em *em, f32 *target)
     case 13:
         switch (em->curGoalArg) {
         case 0:
+#if PLATFORM_PC
+            if (Pal_NetMend(NET_MEND_GOAL_EM) && em->curGoalNo >= SCENE_PLAYERS) {   /* net play: a monster whose number no hunter has, as in Em_ComputeGoal */
+                em->targetNo = Pal_NetHunter(em);
+                if (Pal_NetGoalEm(em) != 0) {
+                    Em_GetTargetPos(em, em->curGoalNo, target);
+                }
+                break;
+            }
+#endif
             if (em->curGoalNo == -1) {
                 em->targetNo = -1;
                 em->target = NULL;
@@ -2603,6 +2736,11 @@ s32 Em_GetTargetPos(Em *em, u8 idx, f32 *out)
     Player *player;
 
     if (em->curGoalKind == 13) {
+#if PLATFORM_PC
+        if (Pal_NetMend(NET_MEND_GOAL_EM)) {   /* the monster it goes for, whose number targetNo does not hold; none there is: where it stands itself */
+            idx = Pal_NetGoalEm(em) != 0 ? Pal_NetGoalEm(em) : idx < EM_COUNT ? idx : em->index;
+        }
+#endif
         if (idx == -1) {
             return 0;
         }
@@ -2611,6 +2749,11 @@ s32 Em_GetTargetPos(Em *em, u8 idx, f32 *out)
         out[1] = target->posY;
         out[2] = target->posZ;
     } else if (Game_IsOnline() == 1) {
+#if PLATFORM_PC
+        if (Pal_NetMend(NET_MEND_OLD_NUMBER) && idx >= SCENE_PLAYERS) { /* nobody comes as 255: as above */
+            idx = 0;
+        }
+#endif
         if (idx == -1) {
             return 0;
         }
@@ -2645,7 +2788,7 @@ s32 Em_GetTargetPos(Em *em, u8 idx, f32 *out)
  */
 void Em_PickRequest(Em *em)
 {
-    s16 *ids = EM_KIND_ROW(gEmRequestIds, em->type);
+    s16 *ids = EM_LIST_ROW(gEmRequestIds, em);
 
     if (em->requestPrio >= 128) {
         return;
@@ -2656,10 +2799,10 @@ void Em_PickRequest(Em *em)
     if (ids != NULL && em->combat == 1) {
         while (*ids != -1) {
             if (*ids >= 10000) {
-                if (*ids - 10000 == em->area) {
+                if (EM_ROW_AREA(em, *ids - 10000) == em->area) {
                     return;
                 }
-            } else if (Area_DayId(*ids) == Area_DayId(em->area)) {
+            } else if (Area_DayId(EM_ROW_AREA(em, *ids)) == Area_DayId(em->area)) {
                 return;
             }
             ids++;
@@ -2706,7 +2849,7 @@ void Em_PickRequest(Em *em)
  */
 void Em_CheckLowHp(Em *em, f32 ratio)
 {
-    s16 *ids = EM_KIND_ROW(gEmRequestIds, em->type);
+    s16 *ids = EM_LIST_ROW(gEmRequestIds, em);
 
     if ((u8)Quest_FindSpecialMonster(em->type) != 255) {
         em->lowHpNeed = 0;
@@ -2732,10 +2875,10 @@ void Em_CheckLowHp(Em *em, f32 ratio)
     if (ids != NULL && em->combat == 1) {
         while (*ids != -1) {
             if (*ids >= 10000) {
-                if (*ids - 10000 == em->area) {
+                if (EM_ROW_AREA(em, *ids - 10000) == em->area) {
                     return;
                 }
-            } else if (Area_DayId(*ids) == Area_DayId(em->area)) {
+            } else if (Area_DayId(EM_ROW_AREA(em, *ids)) == Area_DayId(em->area)) {
                 return;
             }
             ids++;
@@ -2873,7 +3016,7 @@ void Em_DecayNeed2(Em *em)
  */
 void Em_DecayNeed3(Em *em)
 {
-    EmRate *rate = gEmRateStatus.rate[em->type];
+    EmRate *rate = EM_KIND_SHARED(gEmNeed3Rates, em->type, gEmNeed3Rates[EM_KIND_RATHIAN]);
     s32 drain;
 
     if (em->combat == 0) {

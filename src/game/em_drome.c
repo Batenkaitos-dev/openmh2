@@ -12,6 +12,7 @@
  * on (EmWork); Em.step is the step within the current state.
  */
 #include "common.h"
+#include "content_area.h"
 #include "scene.h"
 #include "quest.h"
 #include "em.h"
@@ -413,7 +414,7 @@ void EmDrome_PackCall(Em *em, EmWork *work)
         if (EmMotion_PassedFrameScaled(em, 40.0f, 0U) != 0) {
             Vec_Set((f32 *) &work->moveAngBY, em->posX, em->posY, em->posZ);
             work->moveAngCY = 0x447A0000;
-            ((EmDromeWork *)work)->callObj.area = (s16) *(u8 *)&em->area;
+            ((EmDromeWork *)work)->callObj.area = (s16) AREA_LOW(em->area);
             ((EmDromeWork *)work)->callObj.kind = 0;
             EmSenseObjs_Add((EmObj *)&work->moveAngBY);
             work->countdown = 1;
@@ -1370,7 +1371,16 @@ void EmDrome_AttackSpit(Em *em, EmWork *work, s32 variant)
         Em_SetMotion(em, DROME_MOT_SPIT, 0, 0);
         break;
     case 1:
+
+
+
+
+
         switch (variant) {
+
+
+
+
         case 0:
         default:
             if (EmMotion_PassedFrameScaled(em, 80.0f, 0U) != 0) {
@@ -3185,6 +3195,11 @@ void EmDrome_RunState(Em *em, s32 work)
 {
     em->prevStateGroup = em->stateGroup;
     em->prevState = em->state;
+
+
+
+
+
     switch (em->stateGroup) {
     case EM_GROUP_IDLE:
         EmDrome_RunIdleState(em, (EmWork *) work);
@@ -3278,6 +3293,9 @@ void EmDrome_MotionEffects(Em *em, EmWork *work)
         break;
     default:
         EmDrome_MotionEffectsDefault(em);
+
+
+
         break;
     case EM_MOTION_ID(0, DROME_MOT_IDLE):
     case EM_MOTION_ID(0, DROME_MOT_WALK):
@@ -3451,6 +3469,12 @@ void EmDrome_SetAttackState(Em *em, u16 state, u8 mode)
             em->hasGoal = 1;
         }
         break;
+
+
+
+
+
+
     }
     Em_SetStateSync(em, EM_GROUP_ATTACK, state, mode);
 }

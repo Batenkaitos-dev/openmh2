@@ -24,12 +24,47 @@
 #include "mh2host.h"
 #include "packs.h"
 #include "../../pc/gs/mh2gs.h"
+#include "../../pc/gs/mh2gs_card.h"
 
 #ifdef _WIN32
 #define MH2GS_LIB "mh2gs.dll"
 #else
 #define MH2GS_LIB "mh2gs.so"
 #endif
+#ifdef _WIN32
+#define OWN_LIB "mh2hw.dll"
+#else
+#define OWN_LIB "mh2hw.so"
+#endif
+/* The seam between the renderers is mh2gs.h: the setting renderer = new loads the new renderer (pc/gs-hw, a library with the same functions) in the place of
+ * the standard one. It is read once, before the library is loaded. Where the new one cannot be made the standard one is loaded after all, and where the chosen
+ * graphics card is not there or cannot be used, the renderer takes one by itself; what the player is told of either is in `own`. */
+static struct {
+    int refused;                 /* it could not be made: the standard one in its place */
+    int card_off;                /* the chosen graphics card is not asked for any more */
+    int trying;                  /* the note that it is being started stands in the data folder (own_mark) */
+    SDL_AtomicInt say;           /* the notes still to show, OWN_ bits (gs_own_note) */
+    int (*health)(uint32_t *);   /* mh2hw_health */
+    void (*fit)(uint32_t w, uint32_t h, float edge);   /* mh2hw_fit */
+    int life;                    /* its last answer, and how often the card came back */
+    uint32_t back;
+} own;
+enum { OWN_STANDARD = 1, OWN_RATE = 2, OWN_CRASHED = 4, OWN_AWAY = 8, OWN_BACK = 16, OWN_GONE = 32, CARD_MISSING = 64, CARD_REFUSED = 128 };
+#define OWN_SAY_FROM 60u         /* VSyncs before a line is shown: the window has just come, and the line stands for four seconds */
+#define OWN_STARTED 300u         /* VSyncs (5 seconds) after which the new renderer counts as started */
+
+static int own_asked(void)
+{
+    return g_cfg.renderer && !SDL_strcasecmp(g_cfg.renderer, "new");
+}
+
+static const char *gs_lib_name(void)
+{
+    static int asked = -1;
+    if (asked < 0)
+        asked = own_asked();
+    return asked && !own.refused ? OWN_LIB : MH2GS_LIB;
+}
 
 static struct {
     SDL_SharedObject *lib;
@@ -82,6 +117,8 @@ static struct {
     double st_rs_sum, st_rs_max, st_pw_ms;
     uint64_t st_pw_first, st_pw_last;   /* the VSync records (counted from 1) of the first and the last wait that slept with the real picture still to start */
     mh2gs_anchor_fn anchor;
+    mh2gs_card_lost_fn card_lost;   /* optional */
+    SDL_AtomicInt gone;             /* the graphics card's device is lost: the renderer is let alone from then on (card_look) */
     /* the VSync being made (on_vsync): the pictures the library tells of while mh2gs_vsync runs (gs_notify) are entered at once */
     uint64_t cur_vblank;
     int cur_real, note_real, in_call;   /* in_call: inside mh2gs_vsync (the step down waits for its return) */
@@ -94,6 +131,7 @@ static struct {
     double hf_tau[HFR_MAX];     /* the times of the pictures asked for */
     uint16_t hf_alpha[HFR_MAX];
     int hf_n;
+    int hf_fresh;                  /* a state was loaded: so many steps still get no in-between frames (they would lie between the scene before the load and the one after it) */
     struct HfPend {
         uint64_t id, vblank;
         double tau;
@@ -165,6 +203,121 @@ static void on_event(int event, uint64_t payload, void *user)
     (void)user;
 }
 
+static void own_say(int what)
+{
+    int v;
+    do
+        v = SDL_GetAtomicInt(&own.say);
+    while (!SDL_CompareAndSwapAtomicInt(&own.say, v, v | what));
+}
+
+static void own_mark(int on);
+
+/* after each VSync: how the card is (the new renderer's) */
+static void own_look(void)
+{
+    uint32_t back = 0;
+    if (!own.health)
+        return;
+    const int life = own.health(&back);
+    if (life != own.life && life)
+        own_say(life == 1 ? OWN_AWAY : OWN_GONE);
+    if (back != own.back)
+        own_say(OWN_BACK);
+    own.life = life;
+    own.back = back;
+    if (own.trying && SDL_GetAtomicU32(&gs.vsyncs) >= OWN_STARTED)
+        own_mark(0);
+}
+
+/* before each VSync: the size the finished picture has in the window, so that the card filters it (the new renderer's). KEPT: this one is written to a file, in its own size.
+ * WAY: 2; a test's 1 (the sharp scaling alone) or 0 (never) */
+static void own_fit(int kept, int way)
+{
+    uint32_t w, h;
+    float edge;
+    if (!own.fit)
+        return;
+    if (!present_fit(&w, &h, &edge) || kept || !way || (way == 1 && edge == 0))
+        w = h = 0;
+    own.fit(w, h, edge);
+}
+
+/* The main thread, when the last note has been read: the next thing to tell the player, a line for the window (present_note); NULL: nothing. */
+const char *gs_own_note(void)
+{
+    static const struct { int bit; const char *text; } say[] = {
+        {CARD_MISSING, "Graphics card not found. Using Automatic."},
+        {CARD_REFUSED, "Couldn't use the chosen graphics card. Using Automatic."},
+        {OWN_CRASHED, "The new renderer crashed last time. Using Standard."},
+        {OWN_STANDARD, "Couldn't start the new renderer. Using Standard."},
+        {OWN_AWAY, "The graphics card stopped. Restarting it..."},
+        {OWN_BACK, "The graphics card is back."},
+        {OWN_RATE, "Couldn't start the higher frame rate. Playing at 30."}};
+    const int v = SDL_GetAtomicInt(&own.say);
+    if (!v || SDL_GetAtomicU32(&gs.vsyncs) < OWN_SAY_FROM)
+        return NULL;
+    for (size_t i = 0; i < SDL_arraysize(say); i++)
+        if (v & say[i].bit) {
+            int w;
+            do
+                w = SDL_GetAtomicInt(&own.say);
+            while (!SDL_CompareAndSwapAtomicInt(&own.say, w, w & ~say[i].bit));
+            return say[i].text;
+        }
+    return NULL;
+}
+
+/* A graphics driver that crashes takes mh2 with it. A file in the data folder says that the new renderer is being started; it goes when that is over. Found at a start,
+ * the last one ended in between: this time the standard renderer plays, and the next start tries the new one again. */
+static const char *own_mark_path(void)
+{
+    static char path[1100];
+    const char *d = play_data_dir();
+    if (!d)
+        return NULL;
+    snprintf(path, sizeof(path), "%snew_renderer.starting", d);
+    return path;
+}
+
+static void own_mark(int on)
+{
+    const char *path = own_mark_path();
+    if (!path || own.trying == on)
+        return;
+    own.trying = on;
+    if (on) {
+        FILE *f = hfs_fopen(path, "wb");
+        if (f)
+            fclose(f);
+    } else
+        hfs_remove(path);
+}
+
+static int own_crashed(void)
+{
+    const char *path = own_mark_path();
+    return path && SDL_GetPathInfo(path, NULL);
+}
+
+/* The GS thread, after each VSync. A graphics driver that is started again (Windows does it when the card gives no answer, and so does an update of the driver) takes the renderer's
+ * device with it, and with the device what the game sent to the card once, its textures: today's renderer cannot make them again. Nothing more is asked of it, the core's records
+ * are taken up as with --gs-off, and the main thread closes the game (gs_card_gone). */
+static void card_look(void)
+{
+    if (!gs.ok || !gs.card_lost || !gs.card_lost())
+        return;
+    host_log("the graphics card's device was lost: the graphics driver was started again");
+    gs.ok = 0;   /* (gs_stop leaves the renderer as it is, too: a lost device need not answer) */
+    SDL_SetAtomicInt(&gs.gone, 1);
+}
+
+/* The main thread, each pass of its loop. */
+int gs_card_gone(void)
+{
+    return SDL_GetAtomicInt(&gs.gone) || (SDL_GetAtomicInt(&own.say) & OWN_GONE);
+}
+
 /* The main thread: loads mh2gs and finds its functions. 0 = loaded. */
 static int gs_load(void)
 {
@@ -174,7 +327,7 @@ static int gs_load(void)
     }
     const char *base = SDL_GetBasePath();
     char path[1200];
-    snprintf(path, sizeof(path), "%s%s", base ? base : "", MH2GS_LIB);
+    snprintf(path, sizeof(path), "%s%s", base ? base : "", gs_lib_name());
     gs.lib = SDL_LoadObject(path);
     if (!gs.lib) {
         host_log("cannot load %s: %s; running without graphics", path, SDL_GetError());
@@ -215,6 +368,7 @@ static int gs_load(void)
     gs.pass_mom_wait = (mh2gs_pass_moment_wait_fn)SDL_LoadFunction(gs.lib, "mh2gs_pass_moment_wait");   /* optional, development builds of the library */
     gs.pass_steady = (mh2gs_pass_steady_fn)SDL_LoadFunction(gs.lib, "mh2gs_pass_steady");   /* optional */
     gs.anchor = (mh2gs_anchor_fn)SDL_LoadFunction(gs.lib, "mh2gs_anchor");   /* optional */
+    gs.card_lost = (mh2gs_card_lost_fn)SDL_LoadFunction(gs.lib, "mh2gs_card_lost");   /* optional */
     if (!gs.state_get || !gs.state_set || !gs.state_size) {
         host_log("%s has no save state functions; running without graphics", path);
         SDL_UnloadObject(gs.lib);
@@ -227,15 +381,63 @@ static int gs_load(void)
         gs.lib = NULL;
         return -1;
     }
+    own.health = (int (*)(uint32_t *))SDL_LoadFunction(gs.lib, "mh2hw_health");   /* the new renderer has it */
+    own.fit = (void (*)(uint32_t, uint32_t, float))SDL_LoadFunction(gs.lib, "mh2hw_fit");
+    if (own.health) {
+        host_log("new renderer loaded (%s)", path);
+        const char *const ahead = GS_ENV("MH2_PRESENT_AHEAD");   /* 0: each frame at its choice, as with the standard renderer (the control) */
+        present_ahead(!ahead || ahead[0] != '0');
+        return 0;
+    }
     host_log("paraLLEl-GS renderer loaded (%s)", path);
     return 0;
+}
+
+static void gs_make_renderer(void);
+/* The new renderer cannot be loaded or made (WHY: what the player is told): the standard one after all. 1: another try was made. */
+static int own_refuse(int why)
+{
+    if (own.refused || !strcmp(gs_lib_name(), MH2GS_LIB))
+        return 0;
+    host_log("the new renderer cannot be used here: the standard renderer in its place");
+    if (gs.lib)
+        SDL_UnloadObject(gs.lib);
+    gs.lib = NULL;
+    own.refused = 1;
+    own.health = NULL;
+    own.fit = NULL;
+    own_mark(0);
+    present_ahead(0);
+    if (gs_load() == 0)
+        gs_make_renderer();
+    if (gs.ok)
+        own_say(why);
+    return 1;
+}
+
+/* mh2gs_init, or a test's refusal in its place (development builds) */
+static int gs_try(const mh2gs_config *cfg)
+{
+    return gs.init(cfg);
 }
 
 /* The GS thread: makes the renderer (gs.ok), before it reads the ring. */
 static void gs_make_renderer(void)
 {
+    if (!g_cfg.gs_off) {
+        if (own.health && own_crashed()) {
+            own.trying = 1;   /* the file is the last start's */
+            host_log("the last start with the new renderer did not end well");
+            if (own_refuse(OWN_CRASHED))
+                return;
+        }
+        if (!gs.lib && own_refuse(OWN_STANDARD))
+            return;
+    }
     if (!gs.lib)
         return;
+    if (own.health)
+        own_mark(1);
     mh2gs_config cfg;
     memset(&cfg, 0, sizeof(cfg));
     cfg.abi_version = MH2GS_ABI_VERSION;
@@ -263,6 +465,8 @@ static void gs_make_renderer(void)
         host_log("graphics memory: 8 MB (the content core)");
     if (gs.rate > 30)
         cfg.log = on_gs_log;   /* its summary at the end */
+    if (own.health)
+        cfg.log = on_gs_log;   /* the new renderer's lines */
     cfg.on_event = on_event;
     /* the shaders compiled for the graphics card, kept in the user data folder for the next start (pc/gs/mh2gs_pcache.hpp):
      * a start after the first draws without waiting for them. A run with no data folder (automated) keeps none. */
@@ -309,7 +513,19 @@ static void gs_make_renderer(void)
             cfg.texture_no_preload = g_cfg.texture_no_preload ? 1 : 0;
         }
     }
-    int r = gs.init(&cfg);
+    /* the graphics card (graphics_card, by its name); NULL: the renderer's own choice */
+    const char *const card = g_cfg.graphics_card;
+    cfg.card = !own.card_off && card && *card && SDL_strcasecmp(card, "auto") ? card : NULL;
+    if (cfg.card)
+        host_log("graphics card asked for: %s", cfg.card);
+    int r = gs_try(&cfg);
+    if (r == MH2GS_NO_CARD) {
+        host_log("that graphics card is not in this computer: the renderer chooses");
+        own_say(CARD_MISSING);
+        own.card_off = 1;
+        cfg.card = NULL;
+        r = gs_try(&cfg);
+    }
     if (r == -4 && cfg.super_sampling > 1) {
         /* paraLLEl-GS could not be made with these samples (memory, most likely): 4x tries 2x with 4 samples first, then the same
          * renderer at one sample, and the log and the session summary say so (settings_enhancements) */
@@ -321,7 +537,7 @@ static void gs_make_renderer(void)
             cfg.high_resolution_scanout = 1;
             g_cfg.ssaa = 4;
             g_cfg.hires = 1;
-            r = gs.init(&cfg);
+            r = gs_try(&cfg);
             if (r == 0)
                 host_log("GS renderer: 2x with 4 samples, as the requested 4x is not available");
         }
@@ -335,9 +551,32 @@ static void gs_make_renderer(void)
         g_cfg.hires = 0;
         cfg.super_sampling = 1;
         cfg.high_resolution_scanout = 0;
-        r = gs.init(&cfg);
+        r = gs_try(&cfg);
         if (r == 0)
             host_log("GS renderer: one sample, as the requested %ux super-sampling is not available", g_cfg.ssaa_asked);
+    }
+    if (r != 0) {
+        const int asked = g_cfg.ssaa_asked;   /* the next try takes the samples the settings ask for, not those this one came down to */
+        if (asked) {
+            g_cfg.ssaa = asked;
+            g_cfg.hires = g_cfg.hires_asked;
+            g_cfg.ssaa_asked = g_cfg.hires_asked = 0;
+        }
+        if (own_refuse(OWN_STANDARD))
+            return;
+        if (cfg.card) {   /* the standard renderer on the chosen card: once more with its own choice */
+            host_log("the renderer cannot use that graphics card (%d): it chooses", r);
+            own.card_off = 1;
+            gs_make_renderer();
+            if (gs.ok)
+                own_say(CARD_REFUSED);
+            return;
+        }
+        if (asked) {
+            g_cfg.ssaa_asked = asked;
+            g_cfg.hires_asked = g_cfg.hires;
+            g_cfg.ssaa = g_cfg.hires = 0;
+        }
     }
     if (r != 0) {
         static const char *why[] = {"", "library version mismatch", "no Vulkan loader",
@@ -374,7 +613,9 @@ static void gs_make_renderer(void)
                 gs.set_notify(gs_notify, NULL);
         }
     }
-    host_log("paraLLEl-GS renderer ready");
+    if (own.health && gs.rate > 30 && !gs.hf_on)
+        own_say(OWN_RATE);
+    host_log("%s ready", own.health ? "new renderer" : "paraLLEl-GS renderer");
     if (cfg.super_sampling > 1)
         host_log("%ux super-sampling%s", cfg.super_sampling,
                  cfg.high_resolution_scanout == 4 ? ", 4x-resolution picture" : cfg.high_resolution_scanout ? ", double-resolution picture" : "");
@@ -658,8 +899,13 @@ static void hf_before_vsync(uint64_t vblank, int anchor, double arrival, unsigne
         if (gs.live)
             hf_live(vblank, b);
     }
-    if (anchor && hf_left_out())
-        gs.hf_n = 0;
+    if (anchor) {
+        const int left = hf_left_out();   /* (asked at every step: it counts) */
+        if (left || gs.hf_fresh)
+            gs.hf_n = 0;
+        if (gs.hf_fresh)
+            gs.hf_fresh--;
+    }
     double al[HFR_MAX];
     for (int i = 0; i < gs.hf_n; i++)
         al[i] = (double)gs.hf_alpha[i] / 256.0;
@@ -960,7 +1206,10 @@ static void on_vsync(const Mh2IpcRec *rec, const unsigned char *p)
     gs.in_call = hfr;
     int photo = SDL_GetAtomicInt(&gs.photo_req) && vblank >= gs.photo_after;
     double vs_t0 = (double)SDL_GetTicksNS();
+    own_fit(photo, 2);
     uint64_t id = gs.vsync(rec->arg0, !movie && (want || photo));
+    own_look();
+    card_look();
     if (flip_now) {
         double d = ((double)SDL_GetTicksNS() - vs_t0) / 1e6;
         gs.rl_vs_n++;
@@ -1072,6 +1321,7 @@ static void on_state(const Mh2IpcRec *rec)
         }
     } else if (gs.ok && rec->arg0 <= st->window_bytes) {
         r = gs.state_set(win, rec->arg0);
+        gs.hf_fresh = 2;   /* the step in hand, and the first one after it */
     }
     if (r)
         host_log("save state: the renderer's part: error %d (%s)", (int)r, rec->type == MH2IPC_REC_STATE_GET ? "save" : "load");
@@ -1361,6 +1611,7 @@ static int SDLCALL gs_main(void *arg)
     if (gs.ok)
         gs.shutdown();
     gs.ok = 0;
+    own_mark(0);
     SDL_free(gs.movie);
     gs.movie = NULL;
     return 0;
@@ -1416,32 +1667,12 @@ uint64_t gs_last_vblank(void)
     return SDL_GetAtomicU32(&gs.last_vblank);
 }
 
-/* FNV-1a of the renderer's library file: its build. */
-static uint32_t file_hash(const char *path)
-{
-    uint32_t h = 2166136261u;
-    SDL_IOStream *f = SDL_IOFromFile(path, "rb");
-    unsigned char buf[65536];
-    size_t n;
-    if (!f)
-        return 0;
-    while ((n = SDL_ReadIO(f, buf, sizeof(buf))) > 0)
-        for (size_t i = 0; i < n; i++)
-            h = (h ^ buf[i]) * 16777619u;
-    SDL_CloseIO(f);
-    return h;
-}
-
-/* The identity a save state keeps (Mh2IpcState.identity): the renderer's build and the settings that change the state
- * its block holds. Once the renderer is made (the samples may have fallen back), before the core starts. */
+/* The identity a save state keeps (Mh2IpcState.identity): the layout of the renderer's block. Both renderers write and
+ * read the same one, and no setting of the picture changes it, so a state loads whichever of them made it. */
 void gs_state_identity(char *out, size_t cap)
 {
     out[0] = 0;
     if (!gs.ok)
         return;
-    const char *base = SDL_GetBasePath();
-    char path[1200];
-    snprintf(path, sizeof(path), "%s%s", base ? base : "", MH2GS_LIB);
-    snprintf(out, cap, "gs%d-%08x-s%dh%dp%d", MH2GS_ABI_VERSION, file_hash(path), g_cfg.ssaa >= 2 ? g_cfg.ssaa : 1,
-             g_cfg.hires == 4 ? 4 : g_cfg.hires ? 1 : 0, g_cfg.texture_packs ? 1 : 0);
+    snprintf(out, cap, "gs%d-state%d", MH2GS_ABI_VERSION, MH2GS_STATE_VERSION);
 }

@@ -13,6 +13,12 @@
 #include "common.h"
 #include "em.h"
 #include "player.h"
+
+
+
+
+#define BLOW_LEFT(pl, damage) (damage)
+
 #include "objattach.h"
 #include "item.h"
 #include "bgm.h"
@@ -26,6 +32,9 @@
 #include "vibration.h"
 #include "save.h"
 #include "content_wpn.h"
+#include "content_chill.h"
+#include "content_mounds.h"
+#include "content_em.h"
 
 /* prototypes */
 void Player_SetState(Player *p, u16 state, u8 sub, u16 flags);
@@ -193,6 +202,9 @@ s32 Player_InGuardArc(u16 angle, u16 hitAngle)
 u8 Player_CanGuardHit(Player *pl)
 {
     u8 ret = 0;
+
+
+
 
 
 
@@ -379,11 +391,11 @@ void Player_ReactToHit(Player *pl)
                 hpBefore = pl->hp;
                 if ((s16) Player_IsState(pl, PL_GROUP_REACT, PL_REACT_GUARD_KNOCKBACK) != 0 || (pl->hitAttrs & 0x80)) {
                     if (pl->hitAttrs & 0x80) {
-                        Player_AddHp(pl, -(pl->hitDamage[0] / 2));
+                        Player_AddHp(pl, -BLOW_LEFT(pl, pl->hitDamage[0] / 2));
                     } else if (pl->weaponType == WEAPON_HEAVY_BOWGUN) {
-                        Player_AddHp(pl, -(pl->hitDamage[0] / 2));
+                        Player_AddHp(pl, -BLOW_LEFT(pl, pl->hitDamage[0] / 2));
                     } else {
-                        Player_AddHp(pl, -(pl->hitDamage[0] / 4));
+                        Player_AddHp(pl, -BLOW_LEFT(pl, pl->hitDamage[0] / 4));
                     }
                     pl->hpRecoverable = pl->hp + (hpBefore - pl->hp) / 2;
                     if (pl->hp <= 0) {
@@ -400,10 +412,16 @@ void Player_ReactToHit(Player *pl)
                         pl->status6Timer = 1800;
                     }
                 }
+
+
+
             }
         } else {
             hitDir = (u16) (pl->rot[1] - pl->hitAngle) + ANGLE_TURN / 4;
             if (Player_IsLocal(pl) == 1) {
+
+
+
                 if (pl->hitDamage[0] != 0) {
                     hpBefore = pl->hp;
                     if (hpBefore > 0 && (Rand_Next(1) & 3) == 0) {
@@ -488,6 +506,10 @@ void Player_ReactToHit(Player *pl)
                     }
                     pl->mashBuildup += pl->mashBuildupHit;
                 }
+
+
+
+
                 Player_SetFlag(pl, 2);
                 Player_ClearFlag(pl, PLF_GUARD);
                 if (pl->hp > 0 || pl->lastAttackKind == ATTACK_REVIVE || pl->action == PL_POSTURE_AIRBORNE) {
@@ -495,6 +517,12 @@ void Player_ReactToHit(Player *pl)
                     if (pl->hp <= 0 && pl->lastAttackKind != ATTACK_REVIVE) {
                         attackKind = ATTACK_BLOW;
                     }
+
+
+
+
+
+
                     if (pl->action == PL_POSTURE_AIRBORNE) {
                         switch (attackKind) {
                         case ATTACK_BLOW:
@@ -506,6 +534,11 @@ void Player_ReactToHit(Player *pl)
                         case ATTACK_INHALE:
                         case ATTACK_TOSS_HIGH:
                             break;
+
+
+
+
+
                         case ATTACK_TOSS:
                             attackKind = ATTACK_BLOW;
                             break;
@@ -540,6 +573,43 @@ void Player_ReactToHit(Player *pl)
                         pl->action = PL_POSTURE_AIRBORNE;
                         pl->rideState = 0;
                         goto react;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
                     case ATTACK_INHALE:
                         switch (pl->stateGroup) {
                         default:
@@ -679,6 +749,9 @@ void Player_ReactToHit(Player *pl)
                         break;
                     case ATTACK_QUAKE_LONG:
                     case ATTACK_QUAKE:
+
+
+
                         if (Player_InStatus4State(pl) == 1) {
                             Player_SetState(pl, PL_GROUP_REACT, PL_REACT_STATUS4_HIT, PL_SET_SNAP_POS | PL_SET_SNAP_YAW);
                             goto react;
@@ -689,6 +762,10 @@ void Player_ReactToHit(Player *pl)
                             Player_EndMash(pl);
                             if (attackKind == ATTACK_QUAKE_LONG) {
                                 Player_SetState(pl, PL_GROUP_REACT, PL_REACT_QUAKE_LONG, PL_SET_SNAP_POS | PL_SET_SNAP_YAW);
+
+
+
+
                             } else {
                                 Player_SetState(pl, PL_GROUP_REACT, PL_REACT_QUAKE, PL_SET_SNAP_POS | PL_SET_SNAP_YAW);
                             }

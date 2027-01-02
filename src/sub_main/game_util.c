@@ -11,6 +11,7 @@
  * loading screen itself drawn by its own unit).
  */
 #include "common.h"
+#include "pal_net.h"
 #include "sound.h"
 #include "quest.h"
 #include "kbd.h"
@@ -211,6 +212,9 @@ void Motion_FreeAll(void)
 
 
 
+#if PLATFORM_PC
+    Pal_FriendsMotionsFree();
+#endif
 }
 
 /* Frees the common set's motions (those before the players'). */
@@ -224,6 +228,9 @@ void Motion_FreeCommon(void)
             *motion = NULL;
         }
     }
+#if PLATFORM_PC
+    Pal_FriendsMotionsFree();
+#endif
 }
 
 /* Clears monster slot `slot`'s model and frees its motions. */
@@ -427,8 +434,9 @@ static s32 sHubRules;
 
 s32 Game_RulesOnline(void)
 {
-    return gOnlineFlag != 0 || sHubRules != 0;
+    return (gOnlineFlag != 0 && Pal_FriendsHunt() == 0) || sHubRules != 0;
 }
+
 
 void Game_HubRulesSet(s32 on)
 {
@@ -547,6 +555,11 @@ void Scene_InitSupplyBox(void)
         if (src->item != 0) {
             scene->supply[i].item = src->item;
             scene->supply[i].count = src->count;
+#if PLATFORM_PC
+            if (Pal_FriendsHunt() == 1) {
+                scene->supply[i].count = Pal_FriendsSupply(src->count);   /* a village's quest has one hunter's things in its box: as many times as there are hunters */
+            }
+#endif
         }
     }
     scene->supplyTaken[0] = 0;

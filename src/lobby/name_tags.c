@@ -47,6 +47,7 @@
 
 
 #include "pal.h"
+#include "pal_net.h"
 #include "name_tags.h"
 #include "menu_sheets.h"
 #include "draw_slots.h"
@@ -322,7 +323,7 @@ void NameTags_Draw(MenuTask *task)
                             LobbySprite_Draw((s16)(tagX + nameLen * 4 - 12), tagY - 26, 22, gQuestCategoryColors[card->questStatus & QUEST_STATUS_CATEGORY], LOBBY_SPRITE_QUEST_TAKEN);
                         }
                     }
-                    if (Game_IsOnline() == 1) {
+                    if (Game_OthersHere() == 1) {
                         symbolColor = card->symbolColor;
                     } else if (gSave.styleBits == 0) {
                         symbolColor = 255;
@@ -686,6 +687,11 @@ void TownPc_DrawTargetBanner(MenuTask *task)
         }
     }
     Font_SetPos(56, 115);
+#if PLATFORM_PC
+    if (Pal_NetPlay()) {
+        Text_PrintfColored("%s", buf); /* another player's name is in it: a text, never the format */
+    } else
+#endif
     Text_PrintfColored(buf);
     if (gTownMode != TOWN_MODE_SET_OUT && TownPc_IsSeatedState(localPl->stateGroup, localPl->state) == 0 && gLockOnNoCycle == 0) {
         Font_SetPos(56, 147);
@@ -831,7 +837,7 @@ void Lobby_DrawEquipIcon(s32 x, s32 y, s32 width, s32 height, EquipItem *item)
             color = -1;
             spr = 16;
         } else {
-            color = Equip_Color(Equip_GetRarity(item->type, item->id), 255, 0);
+            color = Equip_Color(Equip_ItemRarity(item), 255, 0);
             spr = Weapon_GetClass(item->type, item->id);
             spr += 5;
 

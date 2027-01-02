@@ -113,6 +113,8 @@
 
 
 
+
+
 /* gBgmId: the music playing; this value when none is. */
 #define BGM_NONE 0xFF
 

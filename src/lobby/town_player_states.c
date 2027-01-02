@@ -253,7 +253,7 @@ void TownPc_StateRun(Player *pl)
         }
         if (Player_IsLocal(pl)) {
             moveKind = TownPc_MoveKind(pl);
-            if (moveKind != 5 && (gScene.localPlayer == pl->index || Game_IsOnline() == 0)) {
+            if (moveKind != 5 && (gScene.localPlayer == pl->index || Game_OthersHere() == 0)) {
                 if (moveKind != 0) {
                     if (pl->dashDelay == 0) {
                         Actor_SetStateFlags(pl, TOWN_PC_GROUP_ACTION, TOWN_PC_WALK, 0);

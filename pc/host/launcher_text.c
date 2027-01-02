@@ -4,5 +4,8 @@
 const char *const g_text[T_COUNT] = {
 #define X(id, s) [id] = s,
     LTEXTS(X)
+
+
+
 #undef X
 };

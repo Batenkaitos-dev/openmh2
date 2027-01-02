@@ -60,6 +60,7 @@
 #include "em.h"
 #include "content_empak.h"
 #include "em_script.h"
+#include "em_rules.h"
 #include "player.h"
 #include "area.h"
 #include "hud.h"
@@ -68,6 +69,7 @@
 #include "engine_math.h"
 #include "gm_load.h"
 #include "vec_math.h"
+#include "pal_net.h"
 #pragma optimization_level 4
 
 AreaRecord *Stage_GetAreaRecord(s32 area); /* unit's own declaration: the area declared s32; with the definition's u16 the callers would mask it to 16 bits first (EmScript_GoalAreaToward, Em_PickRoutePoint), which the game's code doesn't */
@@ -188,6 +190,18 @@ void EmScript_Run(Em *em)
             Em_RestartScript(em);
             break;
         }
+#if PLATFORM_PC
+        Pal_NetHoldGoal(em);   /* net play: the last command may have made the goal a hunter while its number is still the last goal's, another's word */
+#endif
+
+
+
+
+
+
+
+
+
         switch (*script) {
         case EMOP_IF_SENSED:
             script = EmScript_IfSensed(em, script + 1);
@@ -207,9 +221,15 @@ void EmScript_Run(Em *em)
             group = *script++;
             state = *script++;
             em->routedStateArg = *script++;
+
+
+
             if (em->remote == 0) {
                 Em_ChangeStateRouted(em, group, state, 1);
             }
+
+
+
             EmScript_SetPos(em, script);
             run = 0;
             break;
@@ -581,6 +601,16 @@ void EmScript_Run(Em *em)
         case EMOP_SWITCH_BASE_AREA:
             script = EmScript_SwitchBaseArea(em, script + 1);
             break;
+
+
+
+
+
+
+
+
+
+
         case EMOP_IF_IN_ARENA:
             script = EmScript_IfInArena(em, script + 1);
             break;
@@ -1042,7 +1072,7 @@ u8 *EmScript_IfInArea(Em *em, u8 *script)
         id = script[0] << 8;
         id |= script[1];
         script += 2;
-        if (em->area != Area_IdForCurrentTime(id)) {
+        if (em->area != Area_IdForCurrentTime(EM_SET_AREA(em, id))) {
             for (;;) {
                 if (script[0] == EMOP_IF_IN_AREA && script[1] == EMBLK_ELSE) {
                     break;
@@ -1305,7 +1335,7 @@ u8 *EmScript_SwitchArea(Em *em, u8 *script)
                 caseArea = script[0] << 8;
                 caseArea |= script[1];
                 script += 2;
-                caseDayId = Area_DayId(caseArea);
+                caseDayId = Area_DayId(EM_SET_AREA(em, caseArea));
                 areaDayId = Area_DayId(em->area);
                 if (areaDayId == caseDayId) {
                     break;
@@ -1388,9 +1418,9 @@ u8 *EmScript_StepAreaSeq(Em *em, u8 *pos)
     do {
         entry = ((u16 *)EmScript_AreaSeqList(em, em->areaSeqTable))[em->areaSeqPos];
         if (entry >= 0x8000) {
-            *(u16 *) &em->destArea = Area_IdForCurrentTime(*(u16 *) EmScript_PickWeighted(em, em->script[7][entry & 0x7FFF]));
+            *(u16 *) &em->destArea = Area_IdForCurrentTime(EM_SET_AREA(em, *(u16 *) EmScript_PickWeighted(em, em->script[7][entry & 0x7FFF])));
         } else {
-            *(u16 *) &em->destArea = Area_IdForCurrentTime(entry);
+            *(u16 *) &em->destArea = Area_IdForCurrentTime(EM_SET_AREA(em, entry));
         }
         if (*(u16 *) &em->destArea != em->area) {
             goto other;
@@ -1453,6 +1483,9 @@ u8 *EmScript_GoalAreaToward(Em *em, u8 *script)
 
     area = *script++ << 8;
     area = area | *script++;
+
+
+
     skip = em->prevArea;
     from = em->area;
     em->goalKind = 3;
@@ -1464,7 +1497,7 @@ u8 *EmScript_GoalAreaToward(Em *em, u8 *script)
     }
     for (k = 0; k < 20; k++) {
         for (i = 0; i < 8; i++) {
-            if (Area_IdForCurrentTime(tgt) == Area_IdForCurrentTime(list[i])) {
+            if (Area_IdForCurrentTime(tgt) == Area_IdForCurrentTime(EM_SET_AREA(em, list[i]))) {
                 *(u16 *) &em->destArea = Area_IdForCurrentTime(tgt);
                 goto end;
             }
@@ -1479,8 +1512,8 @@ u8 *EmScript_GoalAreaToward(Em *em, u8 *script)
             if (list[i] == -1) {
                 break;
             }
-            areaRec = Stage_GetAreaRecord(list[i]);
-            ids[i] = list[i];
+            areaRec = Stage_GetAreaRecord(EM_SET_AREA(em, list[i]));
+            ids[i] = EM_SET_AREA(em, list[i]);
             pts[i][0] = areaRec->originX + areaRec->sizeX / 2.0f;
             n++;
             pts[i][2] = areaRec->originZ + (f32) (areaRec->sizeZ / 2.0f);
@@ -1491,7 +1524,7 @@ u8 *EmScript_GoalAreaToward(Em *em, u8 *script)
             best = -1;
             ang[8] = Math_AngleXZ(pts[8], pts[9]);
             for (i = 0; i < n; i++) {
-                if (skip != 0xFFFF && skip == Area_IdForCurrentTime(list[i])) {
+                if (skip != 0xFFFF && skip == Area_IdForCurrentTime(EM_SET_AREA(em, list[i]))) {
                     continue;
                 }
                 ang[i] = Math_AngleXZ(pts[8], pts[i]);
@@ -1507,8 +1540,14 @@ u8 *EmScript_GoalAreaToward(Em *em, u8 *script)
                     bestd = diff[i];
                 }
             }
+#if PLATFORM_PC
+            if (best == -1 && Pal_NetMend(NET_MEND_NEXT_AREA)) {   /* net play: no area to go on to: it stays (the game read before the list) */
+                *(u16 *) &em->destArea = em->area;
+                goto end;
+            }
+#endif
             if (list[best] != -1) {
-                area = list[best];
+                area = EM_SET_AREA(em, list[best]);
             }
         }
         if (Em_CanEnterArea(em, Area_IdForCurrentTime(area)) == 1) {
@@ -1813,7 +1852,7 @@ u8 *EmScript_IfGoalNearXZ(Em *em, u8 *script)
     switch (*script++) {
     case EMBLK_OPEN:
         lim = 100.0f * *script++;
-        if (!(Vec_DistanceXZ(&em->posX, em->goal) <= lim)) {
+        if (!(Vec_DistanceXZ(&em->posX, em->goal) <= EM_NEAR(em, lim))) {
             for (;;) {
                 if (script[0] == EMOP_IF_GOAL_NEAR_XZ && script[1] == EMBLK_ELSE) {
                     break;
@@ -2192,6 +2231,9 @@ u8 *EmScript_SwitchBaseArea(Em *em, u8 *script)
     switch (*script++) {
     case EMBLK_OPEN:
         x = Map_DayId(gScene.map);
+
+
+
         n = script[0];
         i = 0;
         script += 3;
@@ -3103,7 +3145,7 @@ u8 *EmScript_IfPrevArea(Em *em, u8 *script)
         if (id == 0xFFFF) {
             ok = 1;
         } else {
-            if (em->prevArea == Area_IdForCurrentTime(id)) {
+            if (em->prevArea == Area_IdForCurrentTime(EM_SET_AREA(em, id))) {
                 break;
             }
             ok = 1;
@@ -3154,7 +3196,7 @@ u8 *EmScript_SwitchPrevArea(Em *em, u8 *script)
                 areaId = script[0] << 8;
                 areaId |= script[1];
                 script += 2;
-                if (x == Area_IdForCurrentTime(areaId) && x != 0xFFFF) {
+                if (x == Area_IdForCurrentTime(EM_SET_AREA(em, areaId)) && x != 0xFFFF) {
                     break;
                 }
                 script = EmScript_SkipBlock(em, script, EMOP_SWITCH_PREV_AREA, EMBLK_END_SWITCH);
@@ -3212,7 +3254,7 @@ u8 *EmScript_StartRoute(Em *em, u8 *script)
     area |= script[1];
     em->routeHeight = *(script += 2);
     height = 10.0f * em->routeHeight;
-    if (em->area == Area_IdForCurrentTime(area)) {
+    if (em->area == Area_IdForCurrentTime(EM_SET_AREA(em, area))) {
         return script + 1;
     }
     set = (EmRouteSet *) Em_FindAreaEntry(em, em->tables[6], em->area);
@@ -3220,7 +3262,7 @@ u8 *EmScript_StartRoute(Em *em, u8 *script)
     if (route == NULL) {
         return script + 1;
     }
-    em->nextArea = Area_IdForCurrentTime(area);
+    em->nextArea = Area_IdForCurrentTime(EM_SET_AREA(em, area));
     if (em->nextArea == 0xFFFF) {
         best = -1.0f;
         for (j = 0; j < set->n; j++, route++) {
@@ -3242,7 +3284,7 @@ u8 *EmScript_StartRoute(Em *em, u8 *script)
         idx = sel;
     } else {
         for (idx = 0; idx < set->n; idx++, route++) {
-            if (em->nextArea == Area_IdForCurrentTime(route->area)) {
+            if (em->nextArea == Area_IdForCurrentTime(EM_SET_AREA(em, route->area))) {
                 found = 1;
                 break;
             }
@@ -4532,7 +4574,7 @@ struct EmAreaValue;
 void Em_SetAreaTimer2(Em *em, struct EmAreaValue *pair);
 u8 *EmScript_SetAreaTimer2(Em *em, u8 *script)
 {
-    Em_SetAreaTimer2(em, EM_KIND_ROW(gEmAreaTimer2Values, em->type));
+    Em_SetAreaTimer2(em, EM_LIST_ROW(gEmAreaTimer2Values, em));
     return script;
 }
 
@@ -4706,6 +4748,11 @@ u8 *EmScript_IfInArena(Em *em, u8 *script)
 {
     switch (*script++) {
     case EMBLK_OPEN:
+
+
+
+
+
         if ((u32) ((Map_DayId(gScene.map) & 0xFF) - MAP_GREAT_ARENA) > 1) {
             for (;;) {
                 if (script[0] == EMOP_IF_IN_ARENA && script[1] == EMBLK_ELSE) {
@@ -4978,6 +5025,9 @@ u8 *EmScript_RandomBranch(Em *em, u8 *script)
     case 11:
     case 12:
     case 13:
+
+
+
         script += 2;
         for (;;) {
             script = EmScript_SkipBlock(em, script, EMOP_RANDOM_BRANCH, EMBLK_END_BRANCH);
@@ -5070,7 +5120,7 @@ u8 *EmScript_SetGoal(Em *em, u8 *script)
         em->goalNo = *(u16 *) &em->goalNo << 8;
         *(u16 *) &em->goalNo |= script[1];
         script += 2;
-        em->goalNo = Area_IdForCurrentTime(*(u16 *) &em->goalNo);
+        em->goalNo = Area_IdForCurrentTime(EM_SET_AREA(em, *(u16 *) &em->goalNo));
         em->goalArg = *(u16 *) &em->goalNo;
         em->nextArea = *(u16 *) &em->goalNo;
         *(u16 *) &em->destArea = 65535;
@@ -5081,9 +5131,13 @@ u8 *EmScript_SetGoal(Em *em, u8 *script)
         em->goalNo = *(script += 2);
         script++;
         if ((s8) em->scriptPlayer == -1) {
-            em->goalNo = *(u8 *) &em->area;
+            em->goalNo = AREA_LOW(em->area);
         } else {
+
+
+
             em->goalNo = ((u8 *)&gPlayers[0].area)[(s8) em->scriptPlayer * sizeof(Player)];
+
         }
         em->goalArg = *(u16 *) &em->goalNo;
         em->nextArea = *(u16 *) &em->goalNo;
@@ -5130,6 +5184,11 @@ u8 *EmScript_SwitchTargetDist(Em *em, u8 *script)
     switch (*script++) {
     case EMBLK_OPEN:
         k = em->scriptPlayer;
+#if PLATFORM_PC
+        if (Pal_NetGoalEm(em) != 0) {   /* net play: the monster it goes for, whose number scriptPlayer does not hold */
+            k = Pal_NetGoalEm(em);
+        }
+#endif
         if (k == -1) {
             dist = -1.0f;
         } else if (em->curGoalKind == 13) {
@@ -5236,6 +5295,24 @@ u8 *EmScript_End(Em *em, u8 *script)
         if (em->routePoint >= routes->n) {
             em->routePoint = routes->n - 1;
         }
+#if PLATFORM_PC
+        /* net play: the count above is the first route's, and the goal's numbers can be another's word, for another area: none past what this area's route has */
+        if (Pal_NetMend(NET_MEND_ROUTE_END)) {
+            if (pts == NULL || routes[em->routeNo].n < 1) {
+                script = em->routeResume;
+                em->routeResume = NULL;
+                em->goalKind = 0;
+                em->curGoalKind = 0;
+                break;
+            }
+            if (em->routePoint >= routes[em->routeNo].n) {
+                em->routePoint = routes[em->routeNo].n - 1;
+            }
+            if (em->curGoalArg >= set->n) {
+                em->curGoalArg = em->routeNo;
+            }
+        }
+#endif
         if (em->remote != 0) {
             if (em->curGoalKind == 9) {
                 em->routePointScript = pts[em->routePoint].script;
@@ -5251,7 +5328,7 @@ u8 *EmScript_End(Em *em, u8 *script)
         } else {
             dist = Vec_DistanceXZ(&em->posX, pts[em->routePoint].pos);
         }
-        if (!(dist <= pts[em->routePoint].radius)) {
+        if (!(dist <= EM_NEAR(em, pts[em->routePoint].radius))) {
             if (++*(s8 *) &em->routeMissCount >= 10) {
                 if (em->routePoint == 0) {
                     goto last;
@@ -5276,8 +5353,8 @@ u8 *EmScript_End(Em *em, u8 *script)
                 em->posZ = routes[em->routeNo].pos[2];
                 Vec_Copy(&em->prevPosX, &em->posX);
                 em->rotY = routes[em->curGoalArg].rotY;
-                em->prevArea = (u8) em->area;
-                em->area = Area_IdForCurrentTime(routes[em->curGoalArg].area);
+                em->prevArea = AREA_CUT(em->area);
+                em->area = Area_IdForCurrentTime(EM_SET_AREA(em, routes[em->curGoalArg].area));
                 Em_TypeSetup(em);
                 Em_RequestSync(em, 1);
                 Em_GetFloorInfoEx(em, &em->posX, (struct TriHdr *) &em->floorKind, &em->floorY, &em->surfaceY);
@@ -5397,7 +5474,7 @@ u8 *EmScript_End(Em *em, u8 *script)
         } else {
             lim = 500.0f;
         }
-        if (dist <= lim) {
+        if (dist <= EM_NEAR(em, lim)) {
             em->loopIndex++;
             switch (em->loopMode) {
             case 0:
@@ -6385,6 +6462,9 @@ u8 *EmScript_NextCmd(Em *em, u8 *script)
         case 11:
         case 12:
         case 13:
+
+
+
             script += 2;
             break;
         case 255:
@@ -6416,6 +6496,10 @@ u8 *EmScript_NextCmd(Em *em, u8 *script)
         break;
     case EMOP_ADVANCE_STATE_RAND:
     case EMOP_ADVANCE_STATE_RAND_ALT:
+
+
+
+
         script += 1;
         break;
     case EMOP_END:
@@ -6539,6 +6623,9 @@ u8 *EmScript_NextCmd(Em *em, u8 *script)
             break;
         }
         break;
+
+
+
     case EMOP_SWITCH_BASE_AREA:
         script += 1;
         switch (*script++) {
@@ -6608,7 +6695,13 @@ void Em_EnterNextArea(Em *em)
     f32 x;
     f32 z;
 
-    em->prevArea = *(u8 *) &em->area;
+
+
+
+
+
+
+    em->prevArea = AREA_LOW(em->area);
     em->area = em->nextArea;
     Map_GetPosition(v[0], &v[0][2], em->prevArea);
     Map_GetPosition(v[1], &v[1][2], em->area);
@@ -6673,14 +6766,20 @@ void Em_PickRoutePoint(Em *em)
     u16 diff[8];
     u16 ids[8];
 
+
+
+
+
+
+
     if (*(u16 *) &em->destArea == 0xFFFF) {
-        *(u16 *) &em->destArea = *(u8 *) &em->nextArea;
+        *(u16 *) &em->destArea = AREA_LOW(em->nextArea);
     }
     list = Em_NextAreas(em);
     found = 0;
     if (list != NULL) {
         for (i = 0; i < 8; i++) {
-            if (em->nextArea == Area_IdForCurrentTime(list[i])) {
+            if (em->nextArea == Area_IdForCurrentTime(EM_SET_AREA(em, list[i]))) {
                 found = 1;
                 break;
             }
@@ -6690,6 +6789,9 @@ void Em_PickRoutePoint(Em *em)
         }
     } else {
         found = 1;
+
+
+
     }
     if (found) {
         return;
@@ -6704,8 +6806,8 @@ void Em_PickRoutePoint(Em *em)
         if (list[i] == -1) {
             break;
         }
-        areaRec = Stage_GetAreaRecord(list[i]);
-        ids[i] = list[i];
+        areaRec = Stage_GetAreaRecord(EM_SET_AREA(em, list[i]));
+        ids[i] = EM_SET_AREA(em, list[i]);
         pts[i][0] = areaRec->originX + areaRec->sizeX / 2.0f;
         n++;
         pts[i][2] = areaRec->originZ + (f32) (areaRec->sizeZ / 2.0f);
@@ -6717,7 +6819,7 @@ void Em_PickRoutePoint(Em *em)
     best = -1;
     ang[8] = Math_AngleXZ(pts[8], pts[9]);
     for (i = 0; i < n; i++) {
-        if (em->prevArea != 0xFFFF && em->prevArea == Area_IdForCurrentTime(list[i])) {
+        if (em->prevArea != 0xFFFF && em->prevArea == Area_IdForCurrentTime(EM_SET_AREA(em, list[i]))) {
             continue;
         }
         ang[i] = Math_AngleXZ(pts[8], pts[i]);
@@ -6733,8 +6835,13 @@ void Em_PickRoutePoint(Em *em)
             bestd = diff[i];
         }
     }
+#if PLATFORM_PC
+    if (best == -1 && Pal_NetMend(NET_MEND_NEXT_AREA)) {   /* net play: as in EmScript_GoalAreaToward */
+        return;
+    }
+#endif
     if (list[best] != -1) {
-        em->nextArea = Area_IdForCurrentTime(list[best]);
+        em->nextArea = Area_IdForCurrentTime(EM_SET_AREA(em, list[best]));
     }
 }
 
@@ -7148,6 +7255,11 @@ s32 Em_SetCombat(Em *em, u8 mode, s16 frames)
 {
     s8 i;
 
+
+
+
+
+
     if (em->combat == mode) {
         return 0;
     }
@@ -7179,17 +7291,17 @@ s32 Em_CanEnterArea(Em *em, u16 area)
     u16 **kindAreas = EM_KIND_ROW(gEmEnterAreaLists, em->type);
     u16 *entry;
 
+
+
+
+
+
     if (em->area == area) {
         return 1;
     }
     if (kindAreas == NULL) {
         return 0;
     }
-
-
-
-
-
     kindAreas += Map_DayId(gScene.map);
     entry = *kindAreas;
     if (entry == NULL) {

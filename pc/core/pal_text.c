@@ -20,6 +20,9 @@
 #include "ee_stdarg.h"
 
 #include "chat_log.h"
+
+
+
 #include "crt/crt_text.h"
 #include "io/io_host.h"
 #include "kernel/kern.h"
@@ -113,12 +116,16 @@ static struct Image {
     char *copy;
 } sImage[PAL_OVCALL_WINDOWS] KERN_HOSTBSS;
 
-/* 1 for a string of the program itself: the executable's, or that of an overlay, where it still stands as it was loaded. */
+/* 1 for a string of the program itself: the executable's, or that of an overlay, where it still stands as it was loaded. The content pack's names and descriptions count as the program's. */
 static int InProgram(const char *s)
 {
     int i;
     if (Host_TextInProgram(s))
         return 1;
+
+
+
+
     for (i = 0; i < PAL_OVCALL_WINDOWS; i++) {
         struct Image *m = &sImage[i];
         const char *at;

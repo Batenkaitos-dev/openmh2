@@ -1,0 +1,29 @@
+The stash is put back before its pages are marked (development builds)
+
+commit_stash() (patch 0009) gave the pages their timeline value before it submitted the copy that writes them, as
+rewind_speculation() did before patch 0012. The same order put right in the same way. Inside PGS_DEV_STASH: a release build's
+renderer is what it was.
+
+paraLLEl-GS is LGPL-3.0-or-later; this patch is published with the port under the same license.
+
+diff --git a/gs/gs_interface.cpp b/gs/gs_interface.cpp
+index c337891..d2aa34f 100644
+--- a/gs/gs_interface.cpp
++++ b/gs/gs_interface.cpp
+@@ -41,6 +41,8 @@ void GSInterface::commit_stash()
+ 		return;
+ 	stash_valid = false;
+ 	flush();
++	// The copy first, then the marks, as in rewind_speculation().
++	renderer.commit_vram_pages(stash_bits);
+ 
+ 	// What was cached from the pages is not what they will hold.
+ 	PageRect rect = {};
+@@ -62,7 +64,6 @@ void GSInterface::commit_stash()
+ 		}
+ 	}
+ 	flush();
+-	renderer.commit_vram_pages(stash_bits);
+ 
+ 	// The CLUT cache: the instance of the stash, copied into a fresh one (the instances only move forward).
+ 	const uint32_t instance = (render_pass.clut_instance + 1) % CLUTInstances;

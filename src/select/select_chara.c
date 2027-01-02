@@ -28,6 +28,9 @@ extern u8 gOldGameKind;
 #include "scene.h"
 #include "pad.h"
 #include "select.h"
+#if PLATFORM_PC
+#include "pal.h"
+#endif
 #include "player.h"
 #include "sprite.h"
 #include "model.h"
@@ -270,6 +273,11 @@ void Chara_MakeSave(ChrEdit *edit, u8 slot)
     Save_SetTitleIn(newSave, 1);
     Save_SetTitleIn(newSave, 2);
     Save_SetTitleIn(newSave, 3);
+
+
+
+
+
 }
 
 /* A record of sub_main's gStartPos: an area's start position (no shared
@@ -2137,6 +2145,11 @@ void Chara_DrawPrompts(DrawSlot *hook)
     task = hook->owner;
     edit = &gChrEdit;
     Gs_SetState(RS_ALPHA_REF, 0);
+#if PLATFORM_PC
+    if (Pal_HunterAskDraw() != 0) {
+        return;   /* the port's own window stands: the screen's texts would show through it */
+    }
+#endif
     if (task->mode < CHARA_SELECT_MESSAGE) {
         if (task->mode == CHARA_SELECT_CONFIRM) {
             Chara_DrawQuestion(edit, CHARA_ASK_SELECT);
@@ -2416,6 +2429,16 @@ void Chara_SelectTask(TaskSlot *task)
         }
         break;
     case CHARA_SELECT_CONFIRM:
+#if PLATFORM_PC
+        switch (Pal_HunterAsk(&gCardSlots[edit->slot], edit->slot, gCardMenu.slot, (trig & 0x20) && edit->choice == CHARA_CHOICE_YES, trig, pressedOrRepeat)) {
+        case PAL_ASK_OPEN:
+            goto asked;
+        case PAL_ASK_BACK:
+            Chara_PlayCancelSe();
+            task->mode = CHARA_SELECT_CHOOSE;
+            goto asked;
+        }
+#endif
         if (Chara_EquipViewOn() == 0) {
             Chara_RotateByPad();
         }
@@ -2442,8 +2465,16 @@ void Chara_SelectTask(TaskSlot *task)
             Sound_PlaySeFlat(0, 18, 0);
             edit->choice = CHARA_CHOICE_NO;
         }
+#if PLATFORM_PC
+    asked:
+#endif
         break;
     case CHARA_SELECT_MESSAGE:
+#if PLATFORM_PC
+        if (Pal_HunterTold(trig) != 0) {
+            break;
+        }
+#endif
         edit->timer++;
         if (trig & 0x20) {
             gSysSettings.systemSaved = 1;

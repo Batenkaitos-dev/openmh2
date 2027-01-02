@@ -51,6 +51,8 @@
 
 
 
+
+
 #define RAM_WORDS 0x100000u   /* 2 MiB */
 #define RAM_MASK (RAM_WORDS - 1)
 #define ADDR_HI 0x1Fu
@@ -342,9 +344,18 @@ static void block_end(Core *c, Voice *v, int i)
     }
 }
 
+
+
+
+
 static void key_on(Core *c, int i)
 {
     Voice *v = &c->v[i];
+
+
+
+
+
     v->nax = v->ssa & ~7u;
     v->lsa_set = 0;
     v->counter = 0;
@@ -546,6 +557,7 @@ static void adma_feed(Core *c, int core)
     }
 }
 
+
 static void adma_read(Core *c, int core, s32 *l, s32 *r)
 {
     u32 half = c->in_pos >> 8, base = 0x2000u + (u32)core * 0x400u;
@@ -651,6 +663,66 @@ void Spu2_DmaWrite(int core, u32 reg, u32 v, u32 mask)
     }
 }
 
+/* ------------------------------------------------------------ the client's limiter */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* ------------------------------------------------------------ mixing */
 
 static void core_tick(Core *c, int core, s32 ext_l, s32 ext_r, s32 *out_l, s32 *out_r)
@@ -707,6 +779,17 @@ static void core_tick(Core *c, int core, s32 ext_l, s32 ext_r, s32 *out_l, s32 *
     vol_tick(&c->mvolx[1], c->mvol[1]);
     *out_l = (clamp16(tdl + rl) * c->mvolx[0].level) >> 15;
     *out_r = (clamp16(tdr + rr) * c->mvolx[1].level) >> 15;
+
+
+
+
+
+
+
+
+
+
+
     if (iabs(*out_l) > c->peak_out)
         c->peak_out = iabs(*out_l);
 }
@@ -724,6 +807,10 @@ static void gen_frame(void)
     s32 l0, r0, l1, r1;
     core_tick(&g_core[0], 0, 0, 0, &l0, &r0);
     core_tick(&g_core[1], 1, l0, r0, &l1, &r1);
+
+
+
+
     g_out[g_nout * 2] = (s16)clamp16(l1);
     g_out[g_nout * 2 + 1] = (s16)clamp16(r1);
     s16 seam[2] = {(s16)clamp16(l1), (s16)clamp16(r1)};
@@ -1007,6 +1094,9 @@ void Spu2_Init(void)
     snd_memset(g_core, 0, sizeof(g_core));
     snd_memset(g_raw, 0, sizeof(g_raw));
     g_irqinfo = 0;
+
+
+
     for (int c = 0; c < 2; c++) {
 
 
@@ -1048,6 +1138,13 @@ void Spu2_Stats(void)
                  (u16)k->evol[0], (u16)k->avol[0], (u16)k->bvol[0], k->peak_voices, k->peak_in, k->peak_ext, k->peak_out);
     }
 }
+
+
+
+
+
+
+
 
 
 

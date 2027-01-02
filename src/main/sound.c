@@ -21,6 +21,7 @@
 
 
 
+
 typedef struct SndFile {
     u32 unk0[2];
     u32 headOffset;     /* 0x08: bank header (Head/Prog/Smpl/Vagi) */
@@ -202,6 +203,9 @@ s32 Sound_LoadBankFile(s32 data, s32 slot)
     head = (u8 *)(data + file->headOffset);
     Sound_SetBank(slot, head, file->headSize);
     Snd_UploadBank(slot, (u32)(data + file->bodyOffset), Snd_GetBankBodySize(head), 0);
+
+
+
     return 0;
 }
 
@@ -275,7 +279,11 @@ s32 Sound_LoadBankWait(SndFile *file, u32 slot)
 
 s32 Sound_CheckTransfer(void)
 {
+
+
+
     return Snd_CheckTransfer(0);
+
 }
 
 /*

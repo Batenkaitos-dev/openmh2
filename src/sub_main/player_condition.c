@@ -28,6 +28,10 @@
 #include "qsync.h"
 #include "engine_math.h"
 #include "game_util.h"
+#include "content_chill.h"
+
+
+
 extern u8 gGestureStates[];
 extern u8 gBowgunClipSizes[][32];
 extern s16 D_005B396C;
@@ -110,7 +114,7 @@ s16 Player_GetAreaPitModel(Player *pl)
     if (Scene_CanPlaceKind2() == 0) {
         return -1;
     }
-    return AREA_OR(AT_FXMODELS, gAreaFxModels, pl->area, Pal_ContentNoFx())[0];
+    return AREA_OR(AT_FXMODELS, gAreaFxModels, pl->area, Pal_ContentAreaFx(pl->area))[0];
 }
 
 /* 1 while the player doesn't flinch: its own timer, an item's
@@ -251,6 +255,9 @@ u8 Player_GetSharpnessLevel(Player *pl)
         } else {
             level = 5;
         }
+
+
+
     }
     return level;
 }
@@ -524,6 +531,11 @@ void Player_AddStamina(Player *pl, s16 n)
         if (n < 0 && Player_StaminaLocked(pl) == 1) {
             return;
         }
+
+
+
+
+
         pl->stamina += n;
         if (pl->stamina <= 0) {
             pl->stamina = 0;
@@ -638,6 +650,11 @@ void Player_UpdateHunger(Player *pl)
                 rate++;
             }
         }
+
+
+
+
+
         if (rate > 0) {
             pl->staminaTimer -= rate;
             if (pl->staminaTimer <= 0) {

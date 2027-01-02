@@ -201,7 +201,7 @@ int movietable_make(const char *archive, const char *libdir, MovieProgress progr
     int lrc = count ? movielib_load(&lib, libdir, lpath, sizeof(lpath), why, sizeof(why)) : MOVIELIB_OK;   /* (no movies: no library) */
     if (lrc != MOVIELIB_OK) {
         if (lrc == MOVIELIB_NOLOAD)   /* (no path, no file name: the words read the same on every system) */
-            snprintf(text, cap, "the movie library could not be loaded: it is not beside mh2, or the FFmpeg files it needs are not");
+            snprintf(text, cap, "the movie library is missing. Unpack the release again.");
         else
             snprintf(text, cap, "the movie library beside mh2 is of another version");
         free(toc);

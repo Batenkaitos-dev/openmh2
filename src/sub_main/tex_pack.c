@@ -24,6 +24,8 @@
 #include "file_load.h"
 #include "tex_files.h"
 #include "packs.h"
+#include "content_area.h"
+#include "content_itemicon.h"
 
 extern u8 *gLoadBuf;
 extern u8 *gReadBuf;
@@ -127,6 +129,14 @@ s32 Tex_LoadPack(s32 id, s32 slot, s32 kind)
 {
     u8 *buf = gLoadBuf;
 
+
+
+
+
+
+
+
+
     LoadCompressedFile(buf, id);
     return Tex_RegisterPack(slot, kind, buf);
 }
@@ -171,6 +181,11 @@ void Tex_RegisterTim2Pair(TexPackHead *pack, s32 slot, s32 kind, s32 secondId, u
 void Tex_LoadPackFile(TexPackHead *pack, s32 slot, s32 kind, s32 secondId)
 {
     u8 *buf = gLoadBuf;
+
+
+
+
+
 
     LoadCompressedFile(buf, gTexPackFiles[*pack->file]);
     Tex_RegisterTim2Pair(pack, slot, kind, secondId, buf, 0);

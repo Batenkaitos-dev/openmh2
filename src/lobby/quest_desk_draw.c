@@ -27,6 +27,7 @@
  * map groups the draws before it use.
  */
 #include "common.h"
+#include "pal_net.h"
 #include "content_map.h"
 #include "lobby_text.h"
 #include "lobby_state.h"
@@ -91,8 +92,11 @@ void Text_DrawShadowRgb(s16 x, s16 y, u32 c1, u32 c2, char *s);
 
 
 
-#define DESK_ENTRY_TEXT(e) gInfoIndexTexts[e]
 
+
+
+
+#define DESK_ENTRY_TEXT(e) gInfoIndexTexts[e]
 
 /*
  * The desk window's entries, at (x, y): the season's frame

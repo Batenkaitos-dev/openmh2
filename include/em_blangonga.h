@@ -416,4 +416,6 @@ u8 EmBlangonga_ScriptQuery(Em *em, u8 query);
 
 
 
+
+
 #endif /* EM_BLANGONGA_H */

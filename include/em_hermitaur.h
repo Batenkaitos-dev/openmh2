@@ -333,4 +333,6 @@ s32 EmHermitaur_AreaHasCeiling(u16 area);
 
 
 
+
+
 #endif /* EM_HERMITAUR_H */

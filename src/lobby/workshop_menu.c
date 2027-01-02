@@ -37,6 +37,7 @@
 #include "lobby_util.h"
 #include "menu_steps.h"
 #include "offer_menu.h"
+#include "pal.h"
 #include "talk.h"
 #include "town_frame.h"
 #include "town_players.h"
@@ -61,6 +62,10 @@ void Workshop_Open(Em *npc)
     gTownMenuOpen = 1;
     gTownMode = TOWN_MODE_WORKSHOP;
     memset(menu, 0, MENU_WORK_SIZE);
+
+
+
+
     LobbyMenu_Init();
     LobbyMenu_SetDraw(Workshop_Draw, Workshop_Draw2, 0, 0);
     menu->saved = npcWork->menuSave;

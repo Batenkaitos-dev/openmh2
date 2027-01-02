@@ -30,6 +30,10 @@
 #include "hud.h"
 #include "qnet.h"
 #include "save.h"
+
+
+
+
 #include "text.h"
 #include "window.h"
 #include "camera.h"
@@ -50,11 +54,53 @@ typedef struct EmFortWork {
 typedef char EmFortWork_size_check[(sizeof(EmFortWork) == sizeof(EmWork)) ? 1 : -1];
 
 s32 strlen(char *);
+#if PLATFORM_PC
+/* The PC clears each message before it is built: the game sends whole lengths and leaves
+ * the fields a kind does not use as the stack had them (up to 63 bytes, addresses among them). */
+void *memset(void *dst, s32 c, u32 n);
+#endif
 void Plsel_LogChatFrom(u8 slot, u8 flag, char *text);
 /* gScene.userIds, the players' user ids (message 10 kind 2), under its own
  * name: QSync_OnState matches only with the address loaded whole (the
  * field form folds the offset into the store). */
 extern s8 gSceneUserIds[SCENE_PLAYERS][LOBBY_USER_ID_LEN];
+
+/* The number of a monster's goal has eight bits in a message and in the queue of states. That holds the id of each area of the game's own; an area of the pack's (goal kind 3 on a
+ * map of the pack's) goes by its place in the map's list instead. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#define SPAWN_AREA_OUT(area) area
+#define SPAWN_AREA_IN(kept, now) kept
+#define GOAL_NO_OUT(kind, no) no
+#define GOAL_NO_IN(kind, no) no
+
 
 u8 Pouch_Add(Player *p, u16 item, s16 n);
 
@@ -81,6 +127,9 @@ void QSync_SendPlayer(Player *pl, s32 kind, u16 mode)
     QSyncPlayerMsg msg;
 
     if (Game_IsOnline() != 0 && Scene_InField() != 0 && pl->isEm == 0 && Player_IsLocal(pl) != 0) {
+#if PLATFORM_PC
+        memset(&msg, 0, sizeof(msg));
+#endif
         msg.flags = 0;
         msg.cmd = pl->index + QSYNC_CMD_PLAYER;
         msg.kind = kind;
@@ -103,7 +152,11 @@ void QSync_SendPlayer(Player *pl, s32 kind, u16 mode)
             msg.u.k1.useItem = pl->useItem;
             msg.u.k1.ammoType = pl->ammoType;
             msg.u.k1.stateRand = pl->stateRand;
+
+
+
             msg.u.k1.chargeLevel = pl->chargeLevel;
+
             msg.u.k1.carry = pl->carry;
             msg.u.k1.hp = pl->hp;
             msg.u.k1.stamina = pl->stamina;
@@ -116,6 +169,12 @@ void QSync_SendPlayer(Player *pl, s32 kind, u16 mode)
             msg.u.k1.attack = pl->attack;
             QSync_QueuePlayerPos(pl, pl->pos);
             pl->syncTimer = gQSyncResendDelay;
+
+
+
+
+
+
             break;
         case QSYNC_PL_STATE_AIM:
             msg.len = QSYNC_LEN_PL_STATE;
@@ -131,7 +190,11 @@ void QSync_SendPlayer(Player *pl, s32 kind, u16 mode)
             msg.u.k1.useItem = pl->useItem;
             msg.u.k1.ammoType = pl->ammoType;
             msg.u.k1.stateRand = pl->stateRand;
+
+
+
             msg.u.k1.chargeLevel = pl->chargeLevel;
+
             msg.u.k1.carry = pl->carry;
             msg.u.k1.hp = pl->hp;
             msg.u.k1.stamina = pl->stamina;
@@ -270,11 +333,24 @@ void QSync_OnPlayer(u8 from, QSyncPlayerMsg *msg, s32 arg)
             } else {
                 player->targetYaw = data->k1.angle;
             }
+
+
+
             Player_SetState(player, data->k1.state, data->k1.sub, 0);
+
+
+
+
+
+
             player->useItem = data->k1.useItem;
             player->ammoType = data->k1.ammoType;
             player->stateRand = data->k1.stateRand;
+
+
+
             player->chargeLevel = data->k1.chargeLevel;
+
             player->carry = data->k1.carry;
             player->hp = data->k1.hp;
             player->stamina = data->k1.stamina;
@@ -329,11 +405,18 @@ void QSync_OnPlayer(u8 from, QSyncPlayerMsg *msg, s32 arg)
             } else {
                 player->targetYaw = data->k1.angle;
             }
+
+
+
             Player_SetState(player, data->k1.state, data->k1.sub, 0);
             player->useItem = data->k1.useItem;
             player->ammoType = data->k1.ammoType;
             player->stateRand = data->k1.stateRand;
+
+
+
             player->chargeLevel = data->k1.chargeLevel;
+
             player->carry = data->k1.carry;
             player->hp = data->k1.hp;
             player->stamina = data->k1.stamina;
@@ -516,6 +599,9 @@ void QSync_SendEm(Em *em, u8 kind, u8 arg)
         prevAreaIdx = QSYNC_AREA_NONE;
     }
     if (Game_IsOnline() != 0 && Scene_InField() != 0) {
+#if PLATFORM_PC
+        memset(&msg, 0, sizeof(msg));
+#endif
         msg.cmd = QSYNC_CMD_EM;
         msg.flags = 0;
         msg.kind = kind;
@@ -534,7 +620,7 @@ void QSync_SendEm(Em *em, u8 kind, u8 arg)
             msg.u.k1.state = em->syncArg;
             msg.u.k1.goalKind = em->syncGoalKind;
             msg.u.k1.goalArg = em->syncGoalArg;
-            msg.u.k1.goalNo = em->syncGoalNo;
+            msg.u.k1.goalNo = GOAL_NO_OUT(em->syncGoalKind, em->syncGoalNo);
             msg.u.k1.area = areaIdx;
             msg.u.k1.prevArea = prevAreaIdx;
             msg.u.k1.index = em->index;
@@ -593,7 +679,7 @@ void QSync_SendEm(Em *em, u8 kind, u8 arg)
             msg.u.k1.state = em->state;
             msg.u.k1.goalKind = em->syncGoalKind;
             msg.u.k1.goalArg = em->syncGoalArg;
-            msg.u.k1.goalNo = em->syncGoalNo;
+            msg.u.k1.goalNo = GOAL_NO_OUT(em->syncGoalKind, em->syncGoalNo);
             msg.u.k1.area = areaIdx;
             msg.u.k1.prevArea = prevAreaIdx;
             msg.u.k1.index = em->index;
@@ -648,7 +734,7 @@ void QSync_SendEm(Em *em, u8 kind, u8 arg)
             msg.u.k3.timer = em->timer;
             msg.u.k3.goalKind = em->syncGoalKind;
             msg.u.k3.goalArg = em->syncGoalArg;
-            msg.u.k3.goalNo = em->syncGoalNo;
+            msg.u.k3.goalNo = GOAL_NO_OUT(em->syncGoalKind, em->syncGoalNo);
             msg.u.k3.combat = em->combat;
             msg.u.k3.partsBroken = em->partsBroken;
             QSync_PackEmParts(em, &msg.u.k3.parts);
@@ -706,7 +792,7 @@ void QSync_SendEm(Em *em, u8 kind, u8 arg)
             msg.u.k4.goalKind = em->goalKind;
             /* the s16 fields read as u16: the game loads them unsigned */
             msg.u.k4.goalArg = *(u16 *)&em->goalArg;
-            msg.u.k4.goalNo = *(u16 *)&em->goalNo;
+            msg.u.k4.goalNo = GOAL_NO_OUT(em->goalKind, *(u16 *)&em->goalNo);
             msg.u.k4.poisonDamage = em->poisonDamage;
             msg.u.k4.syncKind = em->syncKind;
             msg.u.k4.partsBroken = em->partsBroken;
@@ -759,7 +845,7 @@ void QSync_OnEm(u8 from, QSyncEmMsg *msg, s32 arg)
             state = data->k1.state;
             em->curGoalKind = data->k1.goalKind;
             em->curGoalArg = data->k1.goalArg;
-            em->curGoalNo = data->k1.goalNo;
+            em->curGoalNo = GOAL_NO_IN(data->k1.goalKind, data->k1.goalNo);
             if (gQuest.stage != 0) {
                 em->area = Map_AreaAt(gScene.map, data->k1.area);
                 if (data->k1.prevArea != QSYNC_AREA_NONE) {
@@ -922,7 +1008,7 @@ void QSync_OnEm(u8 from, QSyncEmMsg *msg, s32 arg)
             em->rotZ = data->k3.rot[2];
             em->curGoalKind = data->k3.goalKind;
             em->curGoalArg = data->k3.goalArg;
-            em->curGoalNo = data->k3.goalNo;
+            em->curGoalNo = GOAL_NO_IN(data->k3.goalKind, data->k3.goalNo);
             em->stateRand = data->k3.rand;
             if (data->k3.flags & QSYNC_EM_BLIND) {
                 em->blind = 10; /* frames */
@@ -1032,7 +1118,7 @@ void QSync_OnEm(u8 from, QSyncEmMsg *msg, s32 arg)
             target->hostNo = data->k4.hostNo;
             target->goalKind = data->k4.goalKind;
             target->goalArg = data->k4.goalArg;
-            target->goalNo = data->k4.goalNo;
+            target->goalNo = GOAL_NO_IN(data->k4.goalKind, data->k4.goalNo);
             if (data->k4.flags & QSYNC_EM_BLIND) {
                 target->blind = 10; /* frames */
             } else {
@@ -1349,6 +1435,9 @@ void QSync_SendState(u8 kind, u8 who)
     s32 k;
 
     if (Game_IsOnline() != 0 && who == gScene.localPlayer) {
+#if PLATFORM_PC
+        memset(&msg, 0, sizeof(msg));
+#endif
         msg.flags = 0;
         msg.cmd = QSYNC_CMD_QUEST;
         msg.kind = kind;
@@ -1557,6 +1646,9 @@ void QSync_SendChat(u8 who, u8 kind, char *text, u8 toPlayer)
     if (Game_IsOnline() != 0 && who == gScene.localPlayer) {
         n = strlen(text);
         if (n < QSYNC_CHAT_TEXT_MAX) {
+#if PLATFORM_PC
+            memset(&msg, 0, sizeof(msg));
+#endif
             msg.cmd = QSYNC_CMD_CHAT;
             msg.flags = 0;
             msg.kind = kind;
@@ -1627,6 +1719,9 @@ void QSync_SendSupply(u8 kind, u8 who)
     QSyncSupplyMsg msg;
 
     if (Game_IsOnline() != 0 && who == gScene.localPlayer) {
+#if PLATFORM_PC
+        memset(&msg, 0, sizeof(msg));
+#endif
         msg.cmd = QSYNC_CMD_SUPPLY;
         msg.flags = 0;
         msg.kind = kind;
@@ -1861,8 +1956,8 @@ void QSync_QueueEmState(Em *em, u8 arg)
                 ((EmSpawn *)((u8 *)em->spawns + k))->rand = em->syncRand;
                 ((EmSpawn *)((u8 *)em->spawns + k))->goalKind = em->syncGoalKind;
                 ((EmSpawn *)((u8 *)em->spawns + k))->goalArg = em->syncGoalArg;
-                ((EmSpawn *)((u8 *)em->spawns + k))->goalNo = em->syncGoalNo;
-                ((EmSpawn *)((u8 *)em->spawns + k))->area = em->area;
+                ((EmSpawn *)((u8 *)em->spawns + k))->goalNo = GOAL_NO_OUT(em->syncGoalKind, em->syncGoalNo);
+                ((EmSpawn *)((u8 *)em->spawns + k))->area = SPAWN_AREA_OUT(em->area);
                 ((EmSpawn *)((u8 *)em->spawns + k))->timer = em->timer;
                 break;
             }
@@ -1902,8 +1997,8 @@ void QSync_UpdateEmState(Em *em)
                         stateId = em->spawns[i].state;
                         em->curGoalKind = em->spawns[i].goalKind;
                         em->curGoalArg = em->spawns[i].goalArg;
-                        em->curGoalNo = em->spawns[i].goalNo;
-                        em->area = em->spawns[i].area;
+                        em->curGoalNo = GOAL_NO_IN(em->spawns[i].goalKind, em->spawns[i].goalNo);
+                        em->area = SPAWN_AREA_IN(em->spawns[i].area, em->area);
                         em->timer = em->spawns[i].timer;
                         em->stateRand = em->spawns[i].rand;
                         em->stateGroup = groupId;

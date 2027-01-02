@@ -9,6 +9,8 @@
 
 #include <stddef.h>
 
+#define BUILD_NEED_FREE (2500ull * 1000 * 1000)   /* the build's files while it runs */
+
 enum { BD_IDLE, BD_RUNNING, BD_DONE, BD_FAILED, BD_CANCELLED };
 
 typedef struct BuildStatus {
@@ -35,6 +37,12 @@ void build_poll(BuildStatus *st);
 void build_cancel(void);
 /* Forgets a finished build. */
 void build_reset(void);
+
+
+
+
+
+
 /* The build's log file. */
 const char *build_log_path(void);
 

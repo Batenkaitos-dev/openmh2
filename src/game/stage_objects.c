@@ -43,7 +43,12 @@
 #include "vec_math.h"
 #include "em_chameleos.h"
 #include "em_kind38.h"
+#include "mine_point.h"
+#include "content_empak.h"
 #include "pal.h"
+
+
+
 /* The game built this file at optimization level 4. */
 #pragma optimization_level 4
 /* prototypes of callees */
@@ -3000,7 +3005,7 @@ void EmTail_Run(StageObj *obj)
             obj->pos[1] = 30.0f + AreaGrid2_GetFloorY(obj->pos);
         }
         if (obj->var2 != EMTAIL_NO_POINT) {
-            MinePoint_SetPos(obj->var2, obj->pos);
+            MinePoint_SetPos(obj->var2, EM_TAIL_POS(obj, obj->var2));
             if (MinePoint_Count(obj->var2) == 0) {
                 obj->var0++;
                 MinePoint_Remove(obj->var2);
@@ -3132,6 +3137,12 @@ void EmTail_Draw(DrawSlot *node)
  */
 s32 EmTail_RootBone(Em *em)
 {
+
+
+
+
+
+
     switch (em->type) {
     default:
         return 43;

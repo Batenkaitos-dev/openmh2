@@ -328,4 +328,24 @@ u8 EmRathalos_UpdateCurves(Em *em);
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 #endif /* EM_RATHALOS_H */

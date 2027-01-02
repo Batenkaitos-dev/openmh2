@@ -46,3 +46,6 @@ NOT_REACHED(Mtx_Translation) NOT_REACHED(ObjAttach_Alloc) NOT_REACHED(ObjAttach_
 NOT_REACHED(ObjAttach_StartOwnedAttack) NOT_REACHED(Player_InCurrentArea) NOT_REACHED(Player_TestSetFlags) NOT_REACHED(Rand_Signed)
 NOT_REACHED(Rand_Unit) NOT_REACHED(Sound_PlaySeAtPosChecked) NOT_REACHED(Vec_Diff) NOT_REACHED(Vec_Elevation) NOT_REACHED(Vec_Heading)
 NOT_REACHED(Vec_Scale)
+
+
+

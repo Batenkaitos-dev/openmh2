@@ -52,12 +52,20 @@ extern NetUser gNetUsers[];
  * differs from gPlayerText, copies it into every copy: the player's member
  * entry, LobbyState.myText, gPlayerText and the player's network user.
  * The buffer is 224 bytes though 256 are compared and copied: the
- * game's stack frame has that size.
+ * game's stack frame has that size. On the PC it is whole and cleared: the
+ * 40 bytes after the card go to the other players, and were the program's stack.
  */
 void Lobby_UpdatePlayerText(void)
 {
+#if PLATFORM_PC
+    u8 text[sizeof(UserText)];
+#else
     u8 text[224];
+#endif
 
+#if PLATFORM_PC
+    memset(text, 0, sizeof(text));
+#endif
     HunterCard_Build(text);
     if (memcmp(text, gPlayerText.raw, sizeof(gLobby->myText)) != 0) {
         memcpy(gLobby->members[gScene.localPlayer].text, text, sizeof(gLobby->myText));

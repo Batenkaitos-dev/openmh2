@@ -22,6 +22,7 @@
 #include "scene.h"
 #include "stageobj.h"
 #include "area.h"
+#include "content_area.h"
 #include "area_draw.h"
 #include "draw_slots.h"
 #include "engine_math.h"
@@ -1260,6 +1261,15 @@ void AreaFlag_Draw(DrawSlot *drawSlot)
     }
 }
 
+
+
+
+
+
+#define AREA_WEAPON_PART_KIND(obj) AreaWeapon_PartKinds[(obj)->type][(obj)->var2]
+#define AREA_WEAPON_FOLLOW(obj) 66.0f
+
+
 /*
  * Makes the parts of the area's weapon set weaponSet (0 to 9, two to five
  * parts), one object a part with its index in Obj.var2.
@@ -1289,6 +1299,11 @@ void AreaWeapon_Create(u8 weaponSet)
     case 9:
         count = 4;
         break;
+
+
+
+
+
     default:
         count = 0;
         break;
@@ -1334,10 +1349,22 @@ void AreaWeapon_Update(Obj *obj)
  */
 void AreaWeapon_Setup(Obj *obj)
 {
-    u8 partKind = AreaWeapon_PartKinds[obj->type][obj->var2];
+    u8 partKind = AREA_WEAPON_PART_KIND(obj);
     f32 *posSrc;
 
+
+
+
     switch (obj->type) {
+
+
+
+
+
+
+
+
+
     case 1:
     case 6:
         posSrc = AreaWeapon_PosFortress5[obj->var2];
@@ -1384,7 +1411,7 @@ void AreaWeapon_Setup(Obj *obj)
 }
 
 /* unit's own declaration: declared here with ang as u16 though the function takes an s32: AreaWeapon_Run compiles as the game's code only with this declaration. */
-void StageShot_CreateAt(f32 *pos, u8 code, u8 area, u16 ang);
+void StageShot_CreateAt(f32 *pos, u8 code, AREA_BYTE area, u16 ang);
 extern u16 AreaWeapon_GunTurnSounds[];
 extern u16 AreaWeapon_GunRestYawBattleTown1[];
 extern f32 AreaWeapon_BurstPosFortress5[];
@@ -1428,7 +1455,7 @@ void AreaWeapon_Run(Obj *obj)
     *offsetY = 0.0f;
     *offsetZ = 0.0f;
     player = gPlayers;
-    switch (AreaWeapon_PartKinds[obj->type][obj->var2]) {
+    switch (AREA_WEAPON_PART_KIND(obj)) {
     case 2:
         obj->timer++;
         switch (obj->type) {
@@ -1577,7 +1604,7 @@ void AreaWeapon_Run(Obj *obj)
         for (i = 0; i < 4; i++, player++) {
             flags[i] = 0;
             if (player->active && player->visible && (u8) Obj_InCurrentArea(player) && player->motionId[0] == PL_MOT_MOUNTED_GUN &&
-                Motion_ReachedFrame(player, 0, 66.0f)) {
+                Motion_ReachedFrame(player, 0, AREA_WEAPON_FOLLOW(obj))) {
                 flags[i] = 1;
                 if (Player_IsLocal(player)) {
                     local = 1;
@@ -1631,6 +1658,11 @@ void AreaWeapon_Run(Obj *obj)
         case 8:
             obj->timer = AreaWeapon_GunRestYawBattleTown1[obj->var2];
             break;
+
+
+
+
+
         }
     done:
         offset[0] = 0.0f;
@@ -1690,6 +1722,12 @@ void AreaWeapon_Draw(DrawSlot *drawSlot)
     f32 barrelOfs[3];
     f32 mtx[16];
     f32 uvMtx[16];
+
+
+
+
+
+
 
     if (day == Area_DayId(gScene.area) && stage != NULL && stage->active != 0) {
         partKind = AreaWeapon_PartKinds[weaponSet][obj->var2];

@@ -48,6 +48,7 @@
 #include "quest_order_terms.h"
 #include "screen_fade.h"
 #include "libc.h"
+#include "pal_net.h"
 
 extern NetUser gNetUsers[10];
 
@@ -575,6 +576,11 @@ void IdMenu_Draw(void)
         spr.color = -1;
         Sprite_Draw(&spr);
         Font_SetPos(360, 80);
+#if PLATFORM_PC
+        if (Pal_NetPlay()) {
+            Text_Printf("%s", gLobby->errText); /* the other machine's text: never the format */
+        } else
+#endif
         Text_Printf(gLobby->errText);
     }
 }

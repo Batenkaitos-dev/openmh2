@@ -1420,6 +1420,9 @@ void PartFx_InitForEm(Em *em, s32 bone, s32 type, StageObj *fx)
         break;
     case 6:
         switch (em->type) {
+
+
+
         case EM_KIND_RATHIAN:
         case EM_KIND_GOLD_RATHIAN:
         case EM_KIND_PINK_RATHIAN:

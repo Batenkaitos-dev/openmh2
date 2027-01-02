@@ -36,10 +36,12 @@ mh2_arc_tables("${CMAKE_CURRENT_BINARY_DIR}/arc_tables.inc" "${MH2_ROOT}")
 set(MH2_TEXTPACK_SRCS textpack.c "${MH2_ROOT}/pc/core/io/host_text.c" "${MH2_ROOT}/pc/core/io/host_sha256.c")
 set_source_files_properties("${MH2_ROOT}/pc/core/io/host_text.c" "${MH2_ROOT}/pc/core/io/host_sha256.c"
                             PROPERTIES COMPILE_OPTIONS "-I${MH2_ROOT}/pc/core;-Wno-ignored-attributes")
-add_executable(mh2 main.c ${MH2_TEXTPACK_SRCS} hostfs.c core_args.c core_kind.c process.c gs.c present.c scale.c hfr.c input.c camstick.c keyboard.c states.c freecam.c pace.c packs.c audio.c movie.c settings.c launcher.c launcher_make.c launcher_build.c arcmake.c sha1.c movietable.c movielib.c launcher_ui.c launcher_stb.c launcher_font.c launcher_text.c play.c cards.c crash.c
+add_executable(mh2 main.c ${MH2_TEXTPACK_SRCS} hostfs.c core_args.c core_kind.c process.c gs.c present.c scale.c hfr.c input.c camstick.c keyboard.c states.c freecam.c pace.c packs.c audio.c movie.c settings.c launcher.c gpu.c launcher_make.c launcher_build.c arcmake.c sha1.c movietable.c movielib.c launcher_ui.c launcher_stb.c launcher_font.c launcher_text.c play.c cards.c crash.c
                    "${MH2_ROOT}/pc/ipc/mh2ipc_os_${MH2_PLATFORM}.c")
   # the release host: without the development-only features
 target_include_directories(mh2 PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${CMAKE_CURRENT_BINARY_DIR}" "${MH2_ROOT}/pc")
+# gpu.c asks Vulkan for the graphics cards' names: the headers alone, the loader is opened when it is asked (a host without them lists none).
+set_source_files_properties(gpu.c PROPERTIES INCLUDE_DIRECTORIES "${MH2_ROOT}/tools/deps/src/parallel-gs/Granite/third_party/khronos/vulkan-headers/include")
 # stb_truetype's code is the library's (public domain, unmodified): compiled apart from the host's own warnings. The font is
 # embedded with C23's #embed.
 set_source_files_properties(launcher_stb.c PROPERTIES COMPILE_OPTIONS "-w")
@@ -105,7 +107,7 @@ if(MH2_HOST_GS)
   endif()
   enable_language(CXX)
   add_subdirectory(mh2gs)
-  add_dependencies(mh2 mh2gs)
+  add_dependencies(mh2 mh2gs mh2hw)
 endif()
 
 # The host's check (Linux): mh2 runs mh2-fake-core (the core's build, pc/core/ipc/tests) without a
@@ -144,6 +146,9 @@ if(MH2_PLATFORM STREQUAL "linux")
                     --archive "${CMAKE_CURRENT_BINARY_DIR}/test-disc.arc"
                     --no-window --gs-off --mute --no-card --quit-after 2 --core "${_fake}" ${_dirs})
   set_tests_properties(host_hires_rule_ctl PROPERTIES PASS_REGULAR_EXPRESSION "line 2: hires is off, on [(]2x[)], 2 or 4: ignored" WILL_FAIL TRUE)
+  # renderer = new where the new renderer cannot be made (planted: no graphics card is needed): the standard one is loaded after all; the control has renderer = standard
+  # "Hunt with friends" by the settings file, the way a player has it (the runs of tools/netlab give the words on the command line): no translation pack is set, and the name has a comma, which
+  # parts the words of --net-play.
     # a settings file with the frame rate (fps = 144), the old key of a development build (fps60 = on) and a rate not offered (fps = 50):
     # fps is read (line 1 says nothing), fps60 is a setting it does not use, 50 is refused with the row's rule; the fake core runs
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/test-old-fps.ini" "fps = 144\nfps60 = on\nfps = 50\n")
@@ -261,6 +266,9 @@ host_add_exe_test(host_hfr host_hfr_test)
 # its control: the ring asked of 30 must fail
 host_add_exe_test(host_hfr_control host_hfr_test control)
 set_tests_properties(host_hfr_control PROPERTIES WILL_FAIL TRUE)
+# the presenter's beat's control: a plan that does not follow it stands a refresh beside it at every second refresh, and must fail
+host_add_exe_test(host_hfr_beat_control host_hfr_test beat)
+set_tests_properties(host_hfr_beat_control PROPERTIES WILL_FAIL TRUE)
 # the presenter's repaints: drawn at once, as before, a window that is asked all the time must show too few frames
 host_add_exe_test(host_hfr_repaint_control host_hfr_test repaint)
 set_tests_properties(host_hfr_repaint_control PROPERTIES WILL_FAIL TRUE)
@@ -450,6 +458,7 @@ host_add_exe_test(host_hostfs host_hostfs_test "${CMAKE_CURRENT_BINARY_DIR}/host
 # The log's pipe (play.c): bytes left in the pipe after its reader has stopped are found in both sinks after the close; the control leaves the final
 # drain out, so the same program fails (WILL_FAIL). The hooks are a development build's.
 
+
 # The disc archive maker (arcmake.c, sha1.c, movietable.c) on fake discs made by the test itself, with nothing of the game in them.
 
 # The settings table's writer (settings.c, the launcher's save): the file's other lines stay, a CRLF file stays CRLF, a value
@@ -462,6 +471,16 @@ target_include_directories(host_settings_writer_test PRIVATE "${CMAKE_CURRENT_LI
 target_compile_options(host_settings_writer_test PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(host_settings_writer_test PRIVATE SDL3::SDL3)
 host_add_exe_test(host_settings_writer host_settings_writer_test "${CMAKE_CURRENT_BINARY_DIR}/settings-writer")
+
+# The graphics cards' names (pc/gs/mh2gs_card.h), which the launcher and both renderers read alike; the control asks for the second of two equal cards by the first's.
+add_executable(host_gpu_test tests/gpu_test.c gpu.c)
+  target_compile_definitions(host_gpu_test PRIVATE MH2_RELEASE=1)
+target_include_directories(host_gpu_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${MH2_ROOT}/pc")
+target_compile_options(host_gpu_test PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(host_gpu_test PRIVATE SDL3::SDL3)
+host_add_exe_test(host_gpu host_gpu_test)
+host_add_exe_test(host_gpu_ctl host_gpu_test control)
+set_tests_properties(host_gpu_ctl PROPERTIES WILL_FAIL TRUE)
 
 # The Frontier controls setting (settings.c): auto follows the Frontier content, on and off as written, a saved off kept, and no
 # translation twice (a recorded pad, a game played back and a command line that names the option are left as they are).
@@ -491,7 +510,7 @@ host_add_exe_test(host_menu_stick host_menu_stick_test "${CMAKE_CURRENT_BINARY_D
 # When the launcher appears (launcher.c): never in an automated run, never with --no-launcher, only with an archive. launcher.c
 # and settings.c are compiled into the test with stubs for the window.
 file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/launcher-wanted")
-add_executable(host_launcher_wanted_test tests/launcher_wanted_test.c launcher.c launcher_make.c launcher_build.c arcmake.c sha1.c movietable.c movielib.c settings.c hostfs.c packs.c launcher_text.c ${MH2_TEXTPACK_SRCS})
+add_executable(host_launcher_wanted_test tests/launcher_wanted_test.c launcher.c gpu.c launcher_make.c launcher_build.c arcmake.c sha1.c movietable.c movielib.c settings.c hostfs.c packs.c launcher_text.c ${MH2_TEXTPACK_SRCS})
 target_compile_definitions(host_launcher_wanted_test PRIVATE MH2_SETTINGS_TEST=1)
   target_compile_definitions(host_launcher_wanted_test PRIVATE MH2_RELEASE=1)
 target_include_directories(host_launcher_wanted_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${CMAKE_CURRENT_BINARY_DIR}" "${MH2_ROOT}/pc")

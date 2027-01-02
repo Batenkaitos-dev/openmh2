@@ -42,6 +42,11 @@ HOST unsigned int Host_PageSize(void);
 /* Zeroed read/write memory at exactly addr (size bytes, whole pages), or NULL
  * when that range is not free. */
 HOST void *Host_LowMap(unsigned int addr, unsigned int size);
+
+
+
+
+
 /* A thread of the process, running FN(ARG) (LOW: below the normal priority), and a counting semaphore to wake it by: for the second pass's threads
  * (gfx_pass_run.c). Host_ThreadStart returns 1 when the thread runs; Host_SemWait waits up to MS milliseconds and returns 1 when it took a count. */
 typedef void (HOST *HostThreadFn)(void *arg);

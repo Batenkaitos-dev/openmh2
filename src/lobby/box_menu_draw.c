@@ -48,6 +48,12 @@
 #include "name_tags.h"
 #include "libc.h"
 
+
+
+
+
+
+
 /* Compiled at optimization level 4: BoxMenu_DrawAmount and BoxMenu_DrawZenny match only
  * there, and every other function of the file matches at both levels. */
 #pragma optimization_level 4
@@ -195,6 +201,9 @@ void BoxMenu_DrawItemList(s16 cur, u32 flags, f32 listX)
     s32 iconSlot;
     u8 alphaByte;
 
+
+
+
     save = &gSave;
     equip = (flags & BOX_LIST_EQUIP) != 0;
     alpha = (u8)((flags & BOX_LIST_DIM) == 0 ? 255 : 96);
@@ -277,7 +286,7 @@ void BoxMenu_DrawItemList(s16 cur, u32 flags, f32 listX)
                 sprite.x = 153.0f + listX - 146.0f + 28.8f * (i % 10);
                 sprite.y = (i / 10) * 25 + 59;
                 Equip_GetIconUV(eqItem, (struct Pt *)&sprite.u0, (struct Pt *)&sprite.u1);
-                rare = Equip_GetRarity(eqItem->type, eqItem->id);
+                rare = Equip_ItemRarity(eqItem);
                 if (flags & BOX_LIST_WORN_ALT) {
                     if (Equip_IsSlotEquipped(save, iconSlot) == 1) {
                         sprite.color = Equip_Color(rare, alpha, 1);
@@ -388,7 +397,15 @@ void BoxMenu_DrawItemList(s16 cur, u32 flags, f32 listX)
         }
         if (!(flags & BOX_LIST_SORTED)) {
             Font_SetPos(5.0f + listX, 319);
+
+
+
             Text_Printf("%s", buf);
+
+
+
+
+
             if ((flags & BOX_LIST_PRICE) && price >= 0) {
                 Font_SetSpacing(24, 18);
                 Font_SetPos(198.0f + listX, 319);
@@ -544,7 +561,7 @@ void BoxMenu_DrawEquipGrid(f32 gridX, s16 y, s16 cur, u32 flags)
             sprite.x = cellsX + 25.0f * (i % 10);
             sprite.y = y + (i / 10) * 17;
             Equip_GetIconUV(eqItem, (struct Pt *)&sprite.u0, (struct Pt *)&sprite.u1);
-            rare = Equip_GetRarity(eqItem->type, eqItem->id);
+            rare = Equip_ItemRarity(eqItem);
             if (flags & BOX_LIST_UNFIT_ALT) {
                 sprite.color = Equip_Color(rare, alpha, 0);
                 if (List6_Contains(equipped, iconSlot) == 1) {
@@ -586,7 +603,15 @@ void BoxMenu_DrawEquipGrid(f32 gridX, s16 y, s16 cur, u32 flags)
             if (!eqItem->used) {
                 Text_Draw(*(char * *)&gItemNames);
             } else {
+
+
+
                 Text_Draw(Equip_GetName(eqItem->type, eqItem->id));
+
+
+
+
+
             }
         }
         BoxMenu_DrawPageTabs(146.0f + gridX, y + 172, page, flags, alpha, 1);
@@ -1256,6 +1281,9 @@ void BoxMenu_DrawListHeader(u8 *equipSet, s32 flags, u8 which)
 
 extern u8 gBoxEquipListU[];
 extern char **gArmorNameTables[];
+
+
+
 /* The unit's own declaration: the box menu's draws pass alpha unmasked, as the game's code
  * does; the definition's prototype (u8 idx, u8 alpha, s32 alt) would add a mask at each call. */
 #if PLATFORM_PC
@@ -1270,6 +1298,11 @@ u32 Equip_Color(u8 idx, s32 alpha, u8 alt); /* unit's own declaration: alpha is 
  * does; level 4 writes them straight into nameCol. The armour names' y is written
  * i * 21 + 73: the compiler then steps it between the table walks as the game's code does. */
 #pragma optimization_level 3
+
+
+
+typedef u8 EquipListId;
+
 /* Draws an equipment set (slot: its six box indexes, EquipSet.idx) as a list under its header:
  * the weapon's icon and name, then the five armour pieces in the order head, body, arms,
  * waist, legs (icons from gBoxEquipListU, names from gArmorNameTables). part is the cursor's
@@ -1293,10 +1326,10 @@ u8 BoxMenu_DrawEquipList(u16 *slot, s32 part, s32 flags)
     u8 sel;
     char *name;
     u8 bit;
-    u8 *id;
+    EquipListId *id;
     u8 nameCol;
-    u8 ids[6];
-    u8 armorIds[5];
+    EquipListId ids[6];
+    EquipListId armorIds[5];
     PrimLine band;
     PrimLine rule;
     Sprite spr;
@@ -1400,7 +1433,7 @@ u8 BoxMenu_DrawEquipList(u16 *slot, s32 part, s32 flags)
         armorIds[3] = id[EQUIP_WAIST];
         armorIds[4] = id[EQUIP_LEGS];
         Equip_GetIconUV(weapon, (struct Pt *)&spr.u0, (struct Pt *)&spr.u1);
-        spr.color = Equip_Color(Equip_GetRarity(weapon->type, weapon->id), 255, !(sel & 1) ? 1 : 0);
+        spr.color = Equip_Color(Equip_ItemRarity(weapon), 255, !(sel & 1) ? 1 : 0);
         name = Equip_GetName(weapon->type, weapon->id);
     } else {
         wearMask = 0;
@@ -1619,7 +1652,7 @@ void BoxMenu_DrawEquipPick(EquipIdx *cur, s8 sel, u32 flags)
                 item = &save->box[*entry];
                 spr.y = y;
                 Equip_GetIconUV(item, (struct Pt *)&spr.u0, (struct Pt *)&spr.u1);
-                spr.color = Equip_Color(Equip_GetRarity(item->type, item->id), alpha, 0);
+                spr.color = Equip_Color(Equip_ItemRarity(item), alpha, 0);
                 EQUIP_ICON_DRAW((struct Sprite *)&spr);
                 if (*entry == wornSlots[SAVE_EQUIP_WEAPON]) {
                     *(u32 *)&spr.u0 = TEX_UV(96, 288);
@@ -1676,7 +1709,7 @@ void BoxMenu_DrawEquipPick(EquipIdx *cur, s8 sel, u32 flags)
             armor = &armorTable[item->id];
             spr.y = y;
             Equip_GetIconUV(item, (struct Pt *)&spr.u0, (struct Pt *)&spr.u1);
-            spr.color = Equip_Color(Equip_GetRarity(item->type, item->id), alpha, 0);
+            spr.color = Equip_Color(Equip_ItemRarity(item), alpha, 0);
             Sprite_Draw((struct Sprite *)&spr);
             if (*entry == wornSlot) {
                 *(u32 *)&spr.u0 = TEX_UV(96, 288);

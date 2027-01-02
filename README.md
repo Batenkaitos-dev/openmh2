@@ -1,85 +1,67 @@
 # OpenMH2
 
-**OpenMH2 lets you play Monster Hunter 2 (Dos) on your PC, on Windows or Linux.**
+OpenMH2 is a native PC port of Monster Hunter 2 (Dos) for Windows and Linux.
 
-**A fully native port, built from the ground up.** OpenMH2 is built on [mh2-decomp](https://github.com/Batenkaitos-dev/mh2-decomp), which turns the game's code back into readable C source that, compiled for the PS2, rebuilds the original game byte for byte. OpenMH2 compiles that same source into a native PC program, with its own new code in place of the PS2's system software, so no PS2 BIOS is needed. It is not an emulator and not a recompilation: unlike a "recomp", it does not translate the PS2's machine code, and nothing emulates the PS2's processor.
+It's built from [mh2-decomp](https://github.com/Batenkaitos-dev/mh2-decomp), a decompilation that compiles back into the original PS2 game byte for byte. OpenMH2 compiles the same C source for PC, with new code replacing the PS2's system software. It isn't an emulator or a recomp, and it doesn't need a PS2 BIOS.
 
-It adds things the PS2 never had: higher frame rates, widescreen, sharper graphics, texture packs, save states and more. Only the higher frame rate is on from the start, and it changes nothing but the picture. Everything else waits until you turn it on, so the game plays as it did on the PS2.
+By default, it plays like the PS2 version at 60fps. Widescreen, higher resolutions, texture packs and more can be turned on in the launcher.
 
-**This repository holds no game data.** You need your own copy of the game, and OpenMH2 builds everything it needs
-from it, on your PC. Nothing made from your copy ever leaves your PC, and please don't share it.
+**No game data is included.** You need your own copy of the game, and everything is built from it on your PC. Please don't share the files it creates.
 
-## What you need
+## Requirements
 
-- **Your own copy of Monster Hunter 2 (Dos)**: the Japanese PS2 game, NTSC-J, version 1.04 (disc code
-  `SLPM-66280`, boot file `SLPM_662.80`). Use the disc image (`.iso`) or a folder with the disc's files (the one
-  with `SYSTEM.CNF` in it). Other versions and regions don't work.
-- **A PC** with Windows 11 (64-bit) or Linux (64-bit; Ubuntu 24.04 is the tested system), a graphics card and driver
-  with Vulkan 1.2, 8 GB of memory, and about 5 GB of free disk space (about 10 GB to build from source).
+- Monster Hunter 2 (Dos) for PS2, Japanese version 1.04 (`SLPM-66280`), as an `.iso` or a folder with the disc's files (the one with `SYSTEM.CNF`). Other versions and regions don't work.
+- Windows 11 or Linux, 64-bit (tested on Ubuntu 24.04)
+- A graphics card with Vulkan 1.2, or 1.3 for the new renderer
+- 8 GB of RAM and about 5 GB of free space (10 GB to build from source)
 
-## Install and start
+## Getting started
 
-1. Download the release for your system (Windows or Linux) from this repository's Releases page, and unpack it
-   anywhere you like. You don't need Git, Python or any other program.
-2. Run `mh2` (`mh2.exe` on Windows). The **launcher** opens. You can use a gamepad, the keyboard or the mouse.
-3. The first time, the launcher walks you through the setup. You choose your disc image or folder, and the launcher
-   copies your disc into one file (the game archive, 2.7 GB), builds the game on your PC (5 to 15 minutes) and sets
-   up your memory card. You do this once. After an update, it only builds the game again.
-4. Press **Play**. If you'd rather go straight into the game next time, turn on **Skip launcher**.
+1. Download the latest release for your system and extract it anywhere.
+2. Run `mh2` (`mh2.exe` on Windows).
+3. Select your disc image or folder. The launcher creates the game archive (2.7 GB), builds the game (5 to 15 minutes) and sets up your memory card. After an update, it only builds the game again.
+4. Press **Play**. Turn on **Skip launcher** to go straight into the game next time.
 
-If you want to build OpenMH2 from the source code instead, see "Building from source" below.
+## Features
 
-## Where your saves go
+- **Frame rates:** 30, 60 (default), 120 or 144fps, at the original game speed. 120 and 144 need a CPU with at least 8 threads.
+- **New renderer (testing):** much easier on your GPU. Windows only for now.
+- **Graphics card:** pick which one to use if you have more than one.
+- **Widescreen:** 16:9, with the HUD centered or in the corners. Movies stay 4:3.
+- **Graphics:** 2x to 16x anti-aliasing, 2x or 4x resolution, and smooth, sharp or whole-number scaling
+- **Texture packs:** use your own PNG textures at the original size or larger. The game's textures can be dumped as a starting point.
+- **Translation packs:** replace the game's text. See [Making a translation pack](#making-a-translation-pack).
+- **Save states:** ten slots
+- **Fast loading, fast-forward, pause and frame advance**
+- **Freecam and photo mode**
+- **Modern camera:** on the right stick
+- **Frontier controls:** attacks on the face buttons, like in Monster Hunter Frontier
+- **Gamepad support:** for the launcher too, and the left stick can move through the game's menus
+- **Keyboard text input:** for names and chat
+- **Offline Dundorma:** visit the online town without a connection, take its quests and raise your Hunter Rank
+- **Accurate PS2 math:** built in, so hits, physics and the camera behave like on the PS2. Credit to PCSX2 for the solution this is based on.
 
-The game saves to memory cards, as on the PS2. Yours are files (`Mcd001.ps2`, 8 MB, the same kind PCSX2 uses) in the
-`cards` folder of the user data folder:
+## Not included
 
-- Windows: `%APPDATA%\mh2-decomp\mh2` (paste it into Explorer's address bar)
-- Linux: `~/.local/share/mh2-decomp/mh2`
-
-The launcher's **Folders and logs** page opens that folder. Your settings (`mh2.ini`), save states, textures,
-photos and the logs of your last sessions are there too. To bring in a card from PCSX2 or another emulator, run
-`mh2 --import-card FILE`. It's a good idea to copy the `cards` folder somewhere safe from time to time.
-
-## Where to get help
-
-- The **guide**, `docs/guide.md`, covers the first start, the launcher, the controls, every setting, and what to do
-  when something goes wrong.
-- If the game doesn't start or something looks wrong, open an issue in this repository and tell us what happened. The
-  log helps a lot: the launcher's **Folders and logs** page shows it, and the guide's section 8 says what else to
-  include.
-- If you want to change the code, read `CONTRIBUTING.md`.
-
-## What it can do
-
-The guide explains each of these, and how to turn it on.
-
-- **Higher frame rates**: 60 frames per second from the start, for smoother movement, and 120 or 144 if you like (on a PC with fewer than 8 processor threads, those run at 60). The game itself still takes 30 steps a second, as on the PS2, so it plays just the same. Choose 30 for the original picture.
-- **Play with a gamepad from the first screen**: a gamepad moves the whole launcher, the **Controller** page shows what your buttons do, and the left stick can move through the game's menus as well as the D-pad.
-- **Widescreen**: the game in 16:9, with more of the world to the sides. The clock, the gauges, the map and the item box can move out to the corners of the screen. Movies stay 4:3.
-- **A sharper picture**: smoother edges (anti-aliasing, 2x to 16x), high resolution (2 or 4 times the original size), and a choice of how the picture is stretched to your screen (smooth, sharp or whole numbers).
-- **Texture packs**: replace the game's textures with your own PNG files, at the original size or larger (2x, 3x, etc.). OpenMH2 can save the game's textures for you to start from.
-- **Translation packs**: replace the game's text with a translation. OpenMH2 provides the tools to make one: see [Making a translation pack](#making-a-translation-pack).
-- **Save states**: save and load the whole game at almost any moment, with ten slots.
-- **Fast loading, fast-forward and pause**, and a key that moves the game forward one frame.
-- **Free camera and photo mode**: fly the camera through the village or a hunt, and take photos.
-- **Right stick camera**, as in modern games.
-- **Frontier controls**: a second way to play, with the attacks on the face buttons, the way Monster Hunter Frontier lays out the pad.
-- **Keyboard text input**: type names and chat on your keyboard, with stand-ins for a Japanese keyboard's extra keys.
-- **Offline Dundorma**: visit Dundorma, the online town, without an internet connection. You can take its online
-  quests and earn Hunter Rank, awards and rewards, saved to your memory card as usual.
-
-**The PS2's math, built in.** A PC does some of the game's sums (positions, physics, the camera, damage) slightly
-differently from the PS2, and that can change small things, such as whether a hit bounces off a monster. OpenMH2 always
-does them the way the PS2 does. Before, this fix had to be applied externally; in OpenMH2 it is built in.
-Credit to PCSX2 for providing a solution for better emulating the PS2's math on PCs.
-
-## Not in this release
-
-- **An English translation.** OpenMH2 does not come with an English translation, out of respect for the hard work of translators like the BREAK ARTS team. If you want to, you can make your own translation pack with the tools OpenMH2 provides: "Making a translation pack", below, says where they are and how to use them.
-- **Online play.** OpenMH2 has no online play, and it sends nothing anywhere. It is not set up to connect to the MHOldschool servers, out of respect for the MHOldschool team.
+- **An English translation,** out of respect for the hard work of translators like the BREAK ARTS team. You can make your own translation pack with the included tools.
+- **Online play.** OpenMH2 doesn't connect to the MHOldschool servers, out of respect for the MHOldschool team.
 
 If either team would like to give their confirmation for packaging the BREAK ARTS translation or for allowing connections to the MHOldschool servers, they can contact the project's author at batenkaitos.dev@gmail.com.
+
+## Saves
+
+Memory cards are stored as `Mcd001.ps2` files, the same format PCSX2 uses, in the `cards` folder:
+
+- Windows: `%APPDATA%\mh2-decomp\mh2`
+- Linux: `~/.local/share/mh2-decomp/mh2`
+
+Settings, save states, textures, photos and logs are in the same place. The launcher's **Folders and logs** page opens it. To import a card from PCSX2 or another emulator, run `mh2 --import-card FILE`.
+
+## Help
+
+- The [guide](docs/guide.md) covers the launcher, controls, settings and common problems.
+- If something doesn't work, open an issue and attach the log from the launcher's **Folders and logs** page.
+- To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Making a translation pack
 
@@ -87,7 +69,7 @@ A translation pack is a folder that replaces the game's text with your own. Noth
 
 **Where the tools are.** In `tools/pc`: `textpack.py`, with `textpack_table.py` and `textpack_font.py` beside it. They need Python 3 and nothing else (they use only Python's own library). In the download they are in `kit/src/tools/pc`, and the download's own Python runs them, so you need no other Python: `kit\python\python.exe kit\src\tools\pc\textpack.py` on Windows, `kit/python/bin/python3 kit/src/tools/pc/textpack.py` on Linux. Below, the commands start with `python3 tools/pc/textpack.py`: in the download, start them with that instead.
 
-**What you need.** Your game archive, `mh2-disc.arc`, which the launcher made from your disc: it is in the user data folder (see "Where your saves go"), unless you chose another place for it on the launcher's **Game archive** page. Below, `ARCHIVE` stands for its full path. You also need a text editor that saves UTF-8 and keeps tabs as tabs.
+**What you need.** Your game archive, `mh2-disc.arc`, which the launcher made from your disc: it is in the user data folder (see "Saves"), unless you chose another place for it on the launcher's **Game archive** page. Below, `ARCHIVE` stands for its full path. You also need a text editor that saves UTF-8 and keeps tabs as tabs.
 
 **The dialogue and the quests**, which are most of the text:
 
@@ -207,7 +189,7 @@ The game's code is compiled from source, not translated from the PS2's machine c
 | `config/` | what the split and the build read about the game; `config/pc/layout/` is the layout manifest |
 | `pc/core` | OpenMH2's own versions of the PS2's kernel, libraries and hardware, written from scratch (no Sony or CRI code); with the game's code they make `mh2-core` (32-bit x86) |
 | `pc/host`, `pc/ipc` | `mh2`: window, input, sound device, display, and its channel to `mh2-core` |
-| `pc/gs`, `pc/movie` | `mh2gs` (the graphics, on paraLLEl-GS) and `mh2movie` (the movies, on FFmpeg) |
+| `pc/gs`, `pc/gs-hw`, `pc/movie` | `mh2gs` (the standard renderer, on paraLLEl-GS), `mh2hw` (the new renderer) and `mh2movie` (the movies, on FFmpeg) |
 | `tools/` | setup, the split, the generators and the build; `tools/port/make_archive.py` makes the game archive |
 
 ## Licences
@@ -227,7 +209,8 @@ links or loads:
 - **SDL3** (zlib licence), built from the pinned source.
 - **paraLLEl-GS**, Granite and volk (LGPL-3.0-or-later; MIT), built into `mh2gs`, which `mh2` loads at run time, so
   that it can be replaced. Its source is the pinned commits in `tools/versions.txt` plus the patches in
-  `pc/gs/patches`.
+  `pc/gs/patches`. The new renderer, `mh2hw` (`pc/gs-hw`), is OpenMH2's own work and uses volk and the Vulkan headers
+  alone.
 - **stb_image** 2.30 and **stb_image_write** 1.16 (public domain or MIT, at your choice), unmodified, in
   `pc/gs/third_party/stb`; the graphics code uses them for the textures it dumps and loads.
 - **stb_truetype** 1.26 (public domain or MIT, at your choice), unmodified, in `pc/host/third_party/stb`; the launcher

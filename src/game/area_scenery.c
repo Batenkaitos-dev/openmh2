@@ -33,6 +33,7 @@
 #include "scene.h"
 #include "sprite.h"
 #include "area.h"
+#include "content_area.h"
 #include "bgm.h"
 #include "objattach.h"
 #include "render_state.h"
@@ -113,7 +114,7 @@ typedef struct EmSenseView {
 /* prototypes */
 extern f32 CastleGate_SoundPos[];
 extern f32 D_008B149C[3];
-void StageShot_CreateAt(f32 *pos, u8 kind, u8 area, s32 ang);
+void StageShot_CreateAt(f32 *pos, u8 kind, AREA_BYTE area, s32 ang);
 s32 Em_PartBroken(Em *em, s32 arg1);
 extern f32 D_008B0B8C[];
 extern f32 BreakableStructure_EffectPos[][3];

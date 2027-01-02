@@ -246,6 +246,20 @@ int main(int argc, char **argv)
     run("hires = 2 is read as 2x too", "ssaa = 4\nhires = 2\n", NULL, (Step[]){{0}}, "ssaa = 4\nhires = 2\n", "hires=1");
     run("4x, then 2x again: written as on", "ssaa = 4\nhires = on\n", NULL, (Step[]){{"hires", "4"}, {"hires", "on"}, {0}},
         "ssaa = 16\nhires = on\n", "hires=1");
+    run("a graphics card by its name", "graphics_card = GeForce GTX 1060 6GB\n", NULL,
+        (Step[]){{"graphics_card", "AMD Radeon(TM) 890M Graphics"}, {0}}, "graphics_card = AMD Radeon(TM) 890M Graphics\n", NULL);
+    run("a graphics card, Automatic", "graphics_card = GeForce GTX 1060 6GB\n", NULL, (Step[]){{"graphics_card", "auto"}, {0}}, "graphics_card = auto\n", NULL);
+    /* a release for Linux reads the renderer's line and never writes one: the new one is not tried on a card there yet */
+    int row = 1;
+#ifndef _WIN32
+    row = 0;
+#endif
+    if (!row)
+        run("the renderer has no row", "renderer = new\n", NULL, (Step[]){{"renderer", "standard"}, {0}}, "renderer = new\n", NULL);
+    if (row)
+        run("the new renderer", NULL, NULL, (Step[]){{"renderer", "new"}, {0}}, "[launcher]\nrenderer = new\n", NULL);
+    if (row)
+        run("the standard one again", "renderer = new\n", NULL, (Step[]){{"renderer", "standard"}, {0}}, "renderer = standard\n", NULL);
     run("skip the launcher", NULL, NULL, (Step[]){{"launcher", "off"}, {0}}, "[launcher]\nlauncher = off\n", NULL);
     run("a blank line before the section is not doubled", "mute = on\n\n", NULL, (Step[]){{"vsync", "off"}, {0}},
         "mute = on\n\n[launcher]\nvsync = off\n", NULL);

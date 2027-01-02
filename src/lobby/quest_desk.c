@@ -16,6 +16,7 @@
  * next file, the quests the desk offers, is no closer a subject.
  */
 #include "common.h"
+#include "pal_net.h"
 #include "item.h"
 #include "player.h"
 #include "save.h"
@@ -296,6 +297,13 @@ void QuestDesk_Update(void)
     Chat_SetWindowMode(1, 2);
     switch (desk->step) {
     case QUEST_DESK_STEP_START:
+#if PLATFORM_PC
+        if (Pal_FriendsDeskStart() == 1) {   /* a quest taken with friends: their page, which has "Put the quest back" */
+            desk->step = QUEST_DESK_STEP_FRIENDS;
+            CamFocus_SetAside(1);
+            break;
+        }
+#endif
         if (QuestDesk_Greet() == 1) {
             desk->step++;
             WinSlide_Step(&desk->win, QUEST_DESK_WIN_X_OUT, QUEST_DESK_WIN_X);
@@ -485,6 +493,11 @@ void QuestDesk_Update(void)
         switch (Talk_Update()) {
         case MENU_DONE:
             desk->step = QUEST_DESK_STEP_CLOSE;
+#if PLATFORM_PC
+            if (desk->quest != NULL && Pal_FriendsPosted() == 1) {
+                desk->step = QUEST_DESK_STEP_FRIENDS;
+            }
+#endif
             break;
         }
         break;
@@ -602,6 +615,9 @@ void QuestDesk_Accept(u16 id, s16 money, s32 pay)
             gQuestQNetReadyArg = *(u16 *)(gLobbyWorkBuf + LOBBY_WORK_QNET_READY_ARG);
         }
     } else {
+#if PLATFORM_PC
+        Pal_FriendsTaken(id);
+#endif
         gQuestOfferId = 0;
         gLobbyLastSeason = LobbyWorld_GetSeason();
         gLobbyLastPm = LobbyTime_IsPm();
@@ -620,6 +636,7 @@ void QuestDesk_Drop(void)
 {
     gLobby->questTaken = 0;
 #if PLATFORM_PC
+    Pal_FriendsDropped();
     if (Game_HubOffered() == 1) {
         gQuestReturnArea = 0;
     }

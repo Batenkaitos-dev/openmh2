@@ -17,6 +17,9 @@
 #include "objattach.h"
 #include "hit_setup.h"
 #include "engine_math.h"
+
+
+
 /* end of prototypes */
 
 /* Does nothing: the game's function is empty. Player_UpdateHitTimers calls
@@ -130,6 +133,20 @@ s32 BoneHit_Place(ObjHead *owner, HitShape *def, HitCapsule *cap, HitSphere *sph
     if (def->bone == 127) {
         return -1;
     }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     bones = owner->model->bones;
     Mtx_GetTrans(pos, bones[def->bone].world);
     switch (def->kind) {

@@ -40,6 +40,9 @@
 #include "rand.h"
 #include "vec_math.h"
 #include "em_script.h"
+
+
+
 /* prototypes */
 void EmRangedAttack_CreateAtBone(Em *em, s32 a, s32 b, s32 c, s32 d, s32 e);
 void *EmEffectAttack_Create(Em *em, s32 kind, s32 c, s32 a, s32 b);
@@ -683,6 +686,9 @@ void EmFatalis_AddMinePoints(Em *em)
             break;
         }
     }
+
+
+
     for (i = 0; i < 3; i++) {
         point.radius = EmFatalis_MinePtRadius[i];
         point.area = (u8) em->area;

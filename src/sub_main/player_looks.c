@@ -25,6 +25,7 @@
 #include "packs.h"
 #include "tex_files.h"
 #include "content_area.h"
+#include "content_armour.h"
 
 /* prototypes */
 extern s32 gAreaCamDataFiles[];
@@ -113,6 +114,8 @@ typedef struct PlayerLook {
 u8 WeaponClass_IsGunner(u8 cls);
 u8 WeaponType_Flags(u8 cls);
 u8 Equip_GetBladeSpecial(EquipItem *e);
+
+
 
 
 
@@ -225,6 +228,19 @@ void Player_LoadLookModels(Player *pl)
         pack = gPlayerLookFiles[fileSet + pl->gender * 7];
         pack += lookId;
         pl->lookPartId[part] = lookId;
+
+
+
+
+
+
+
+
+
+
+
+
+
         switch (part) {
         case 0:
             LzDecompressSized(gReadBuf + 0x20000, gLoadBuf, 0x18000);
@@ -373,6 +389,14 @@ s32 Player_QueueLookFiles(Player *pl)
 
 
 
+
+
+
+
+
+
+
+
     pl->weaponKind = Equip_GetKind(&pl->equip[6]);
     look->kind = pl->weaponKind;
     look->weapon = pl->equip[6];
@@ -400,6 +424,22 @@ s32 Player_QueueLookFiles(Player *pl)
         } else {
             fileSet = part;
         }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
         if (pl->gender == 0) {
             modelFile = gPartModelFilesMale[fileSet];
         } else {

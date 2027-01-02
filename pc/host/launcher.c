@@ -11,9 +11,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "gpu.h"
 #include "launcher.h"
 #include "launcher_build.h"
 #include "launcher_make.h"
+
+
+
 #include "launcher_text.h"
 #include "launcher_ui.h"
 #include "mh2host.h"
@@ -26,14 +30,25 @@
 #endif
 
 enum { PG_HOME, PG_PICTURE, PG_GAME, PG_KEYS, PG_FOLDERS, PG_LOG, PG_DISC, PG_MAKING, PG_CARDS, PG_NEWCARD, PG_FIRST1,
-       PG_FIRST3, PG_FCKEYS, PG_CONTENT, PG_PZKEYS, PG_BUILDING, PG_CAMSTICK, PG_CONTROLLER, NPAGES };
+       PG_FIRST3, PG_FCKEYS, PG_CONTENT, PG_PZKEYS, PG_BUILDING, PG_CAMSTICK, PG_CONTROLLER,
+
+
+
+       NPAGES };
 enum { A_INFO, A_SET, A_GO, A_PLAY, A_QUIT, A_BACK, A_DEFAULTS, A_OPEN_DATA, A_OPEN_LOGS, A_SHOWLOG,
+       A_GPU /* the Graphics page's row of cards: auto, or a card's name (gc_step) */,
        A_PICK_ISO, A_PICK_DIR, A_CHOOSE_ARC, A_MAKE_TABLE, A_USE_SOURCE, A_CANCEL_MAKE, A_MAKE_DONE,
        A_CARDPORT, A_NEWCARD, A_IMPORT, A_OPEN_CARDS, A_NC_NAME, A_NC_PORT, A_NC_MAKE, A_FIRST_NEW, A_LATER, A_OPEN_PACKS, A_PACK, A_TEXTPACK, A_OPEN_TPACKS, A_BUILD, A_CANCEL_BUILD, A_BUILD_DONE,
-       A_FR_SRC, A_FR_QUESTS, A_FR_QDIR, A_FR_CLEAR, A_FR_MAKE,
+
+
+
        A_GAMEPAD /* the Controller page's device row: first, or a connected gamepad (gp_step) */,
        A_SETDIM /* a setting's row shown grey: its value kept, the arrows, Return and the mouse change nothing (add_setting_if) */ };
-enum { D_NONE, D_SAVE, D_FAIL, D_OPENFAIL, D_MAKEFAIL, D_PACK, D_BUILDFAIL };
+enum { D_NONE, D_SAVE, D_FAIL, D_OPENFAIL, D_MAKEFAIL, D_PACK, D_BUILDFAIL,
+
+
+
+};
 enum { ARC_MISSING, ARC_READY, ARC_BAD, ARC_NOTABLE };
 
 #define MAXROWS UI_MAXROWS
@@ -53,6 +68,7 @@ typedef struct Page {
     int n;
     const char *title;
     const char *note;   /* one line under the title that holds for all of the page's rows, or NULL */
+    int note_warn;      /* that line says what is wrong */
 } Page;
 
 static struct {
@@ -113,6 +129,10 @@ static struct {
         char why[1600];           /* what is wrong with it */
         char help[1800];          /* the row's help line when the game refuses the pack */
     } tp;
+
+
+
+
 } L;
 
 static struct {
@@ -133,6 +153,16 @@ static int shift_held(void)
 
 static void arc_refresh(void);
 
+/* The program that Play starts is there and this version's. */
+
+
+
+
+
+
+#define core_current build_core_current
+
+
 int launcher_wanted(void)
 {
     if (g_cfg.launcher < 0 || g_cfg.no_window || g_cfg.import_card)
@@ -144,8 +174,13 @@ int launcher_wanted(void)
         return 1;   /* the game cannot start from what is there (no archive: the first run's steps; an archive that is not valid for this
                      * version, or has no movie table: the banner): the core's refusal sends the player to the Game archive page, so it
                      * opens, whatever "skip" says. --no-launcher (and an automated run) was tested above and still wins. */
-    if (build_kit_present(NULL, 0) && !build_core_current())
+    if (build_kit_present(NULL, 0) && !core_current())
         return 1;   /* the release's game program is not built yet, or by an older kit */
+
+
+
+
+
     if (g_cfg.launcher > 0 || shift_held())
         return 1;
     return !strcmp(settings_text(settings_find("launcher")), "on");
@@ -207,6 +242,8 @@ static void add_setting_if(Page *p, int idx, int on)
     add(p, TX(s->label), settings_shown(idx), UR_DIM, A_SETDIM, idx, TX(s->help));
 }
 
+static const char *gc_cur(int idx);
+
 static void add_defaults(Page *p)
 {
     int off = 0;
@@ -216,6 +253,9 @@ static void add_defaults(Page *p)
             p->ui[i].flags |= UR_CHANGED;   /* (the row's mark and the Defaults row stand on the same two tests) */
         } else if (p->row[i].act == A_GAMEPAD && *settings_text(p->row[i].arg) && strcmp(settings_text(p->row[i].arg), "first")) {
             off = 1;   /* (the device row: empty or first is the default) */
+            p->ui[i].flags |= UR_CHANGED;
+        } else if (p->row[i].act == A_GPU && strcmp(gc_cur(p->row[i].arg), "auto")) {
+            off = 1;
             p->ui[i].flags |= UR_CHANGED;
         }
     if (off)
@@ -239,6 +279,8 @@ static void summary_picture(char *out, size_t cap)
         snprintf(part, sizeof(part), TX(T_SUM_FPS), settings_shown(settings_find("fps")));
         snprintf(out + strlen(out), cap - strlen(out), "%s%s", out[0] ? ", " : "", part);
     }
+    if (settings_row(settings_find("renderer"))->page == PAGE_PICTURE && !strcmp(settings_text(settings_find("renderer")), "new"))
+        snprintf(out + strlen(out), cap - strlen(out), "%s%s", out[0] ? ", " : "", TX(T_SUM_RENDERER));
     if (!strcmp(settings_text(settings_find("scaling")), "sharp"))
         snprintf(out + strlen(out), cap - strlen(out), "%s%s", out[0] ? ", " : "", TX(T_SUM_SHARP));
     if (!strcmp(settings_text(settings_find("scaling")), "whole"))
@@ -623,6 +665,13 @@ static void packs_summary(char *out, size_t cap)
         snprintf(out, cap, TX(T_CONTENT_SUM), on, present);
     if (L.tp.status)
         snprintf(out + strlen(out), cap - strlen(out), ", %s", TX(L.tp.status > 0 ? T_CONTENT_SUM_TP : T_CONTENT_SUM_TPBAD));
+
+
+
+
+
+
+
 }
 
 /* A pack's row: a tick box (ticked when the pack is on), its name and, at the right, its author and its files. */
@@ -824,6 +873,138 @@ static void tp_rows(Page *p)
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* ---------------------------------------------------------------- the Controller page: the gamepads it lists and names */
 
 #define GP_MAX 8
@@ -993,6 +1174,72 @@ static void gp_shown(Page *p, const GpList *g, const char *cur)
     add(p, TX(T_PG_BUTTONS), "mh2.ini", UR_DIM, A_INFO, 0, TX(T_BIND_H));
 }
 
+/* ---------------------------------------------------------------- the Graphics page: the graphics cards (gpu.c) */
+
+typedef struct GcChoices {
+    int n, pos;                               /* pos: the setting's place among them */
+    char v[GPU_MAX + 2][MH2GS_CARD_NAME];     /* auto, each card, and the file's name when this computer has no such card */
+} GcChoices;
+
+/* The setting's value: auto, or a name. */
+static const char *gc_cur(int idx)
+{
+    const char *c = settings_text(idx);
+    return *c && SDL_strcasecmp(c, "auto") ? c : "auto";
+}
+
+static void gc_choices(const GpuList *g, const char *cur, GcChoices *c)
+{
+    memset(c, 0, sizeof(*c));
+    snprintf(c->v[c->n++], sizeof(c->v[0]), "auto");
+    for (int i = 0; i < g->n; i++)
+        snprintf(c->v[c->n++], sizeof(c->v[0]), "%s", g->name[i]);
+    while (c->pos < c->n && strcmp(c->v[c->pos], cur))
+        c->pos++;
+    if (c->pos == c->n)
+        snprintf(c->v[c->n++], sizeof(c->v[0]), "%s", cur);
+}
+
+/* The row's step: DIR 1 or -1. WRAP: confirm at the last choice goes round to the first. 1 when the value changed. */
+static int gc_step(int idx, int dir, int wrap)
+{
+    GpuList g;
+    GcChoices c;
+    if (!gpu_cards(&g))
+        return 0;   /* the cards have not answered yet */
+    gc_choices(&g, gc_cur(idx), &c);
+    int to = c.pos + dir;
+    if (to >= c.n && wrap)
+        to = 0;
+    if (to < 0 || to >= c.n || to == c.pos)
+        return 0;
+    settings_put(idx, c.v[to]);
+    return 1;
+}
+
+/* A card's name as the row shows it: the row has room for "GeForce RTX 5070 Laptop GPU", not for its maker as well. */
+static const char *gc_short(const char *name)
+{
+    static const char maker[] = "NVIDIA ";
+    return strncmp(name, maker, sizeof(maker) - 1) ? name : name + sizeof(maker) - 1;
+}
+
+static void add_gpu(Page *p, int idx)
+{
+    GpuList g;
+    GcChoices c;
+    char v[300];
+    const char *cur = gc_cur(idx);
+    const int known = gpu_cards(&g), named = strcmp(cur, "auto") != 0;
+    if (known && !g.n && !named) {
+        add(p, TX(T_GPU), TX(T_GPU_NONE), UR_DIM, A_INFO, idx, TX(T_GPU_NONE_H));
+        return;
+    }
+    gc_choices(&g, cur, &c);
+    snprintf(v, sizeof(v), named && known && c.pos > g.n ? TX(T_GPU_ABSENT) : "%s", named ? gc_short(cur) : TX(T_GPU_AUTO));
+    add(p, TX(T_GPU), v, UR_ARROWS | (c.pos <= 0 ? UR_NOLEFT : 0) | (known && c.pos >= c.n - 1 ? UR_NORIGHT : 0), A_GPU, idx, TX(T_GPU_H));
+}
+
 static void build(Page *p)
 {
     memset(p, 0, sizeof(*p));
@@ -1014,7 +1261,11 @@ static void build(Page *p)
         summary_game(sum, sizeof(sum));
         add(p, TX(T_GAME), sum, 0, A_GO, PG_GAME, TX(T_GAME_H));
         packs_summary(sum, sizeof(sum));
+
+
+
         add(p, TX(T_CONTENT), sum, L.tp.status < 0 ? UR_WARN : 0, A_GO, PG_CONTENT, TX(T_CONTENT_H));
+
         add(p, TX(T_FOLDERS), NULL, 0, A_GO, PG_FOLDERS, TX(T_FOLDERS_H));
         int li = settings_find("launcher");
         add(p, TX(T_SKIP), settings_text(li)[1] == 'n' ? "off" : "on", UR_ARROWS | UR_GAP, A_SET, li, TX(T_SKIP_H));
@@ -1029,6 +1280,7 @@ static void build(Page *p)
         for (int i = 0; i < settings_count(); i++)
             if (settings_row(i)->page == PAGE_PICTURE && (settings_row(i)->type != SET_TEXT || settings_row(i)->choices))   /* (the textures folder: mh2.ini) */
                 add_setting(p, i);
+        add_gpu(p, settings_find("graphics_card"));
         add_defaults(p);
         add(p, TX(T_BACK), NULL, UR_GAP, A_BACK, PG_HOME, TX(T_BACK_H));
         break;
@@ -1036,6 +1288,11 @@ static void build(Page *p)
         p->title = TX(T_HEAD_GAME);
         add_setting(p, settings_find("widescreen"));
         add_setting_if(p, settings_find("widescreen_hud"), !strcmp(settings_text(settings_find("widescreen")), "on"));
+
+
+
+
+
         add_setting(p, settings_find("offline_hub"));
         add_setting(p, settings_find("fast_loading"));
         add_setting(p, settings_find("usb_keyboard"));
@@ -1107,6 +1364,7 @@ static void build(Page *p)
     case PG_CONTENT: {
         p->title = TX(T_HEAD_CONTENT);
         add_setting(p, settings_find("texture_packs"));
+        p->row[p->n - 1].help = "";    /* its text names this page */
         if (settings_find("texture_preload") >= 0)
             add_setting(p, settings_find("texture_preload"));
         if (settings_find("texture_cache_mb") >= 0)
@@ -1123,6 +1381,13 @@ static void build(Page *p)
         }
         add(p, TX(T_OPEN_PACKS), NULL, (L.pk_dir[0] ? 0 : UR_DIM) | UR_GAP, A_OPEN_PACKS, 0, TX(T_OPEN_PACKS_H));
         tp_rows(p);
+
+
+
+
+
+
+
         add(p, TX(T_BACK), NULL, UR_GAP, A_BACK, PG_HOME, TX(T_BACK_H));
         break;
     }
@@ -1195,12 +1460,29 @@ static void build(Page *p)
         else
             add(p, TX(T_MK_CANCEL), NULL, 0, A_CANCEL_MAKE, 0, TX(T_MK_CANCEL_H));
         break;
+
+
+
+
+
+
+
+
+
+
+
+
+
     case PG_BUILDING:
         p->title = TX(T_BUILD);
         if (L.bs.state == BD_DONE)
             add(p, TX(T_MK_CONTINUE), NULL, 0, A_BUILD_DONE, 0, TX(T_MK_CONTINUE_H));
         else
+
+
+
             add(p, TX(L.bs.state == BD_RUNNING && L.bd_stopping ? T_BD_STOPPING : T_BD_CANCEL), NULL, 0, A_CANCEL_BUILD, 0, TX(T_BD_CANCEL_H));
+
         break;
     case PG_CARDS: {
         p->title = TX(T_HEAD_CARDS);
@@ -1373,6 +1655,10 @@ static void set_page(int page)
     L.top[page] = 0;
     if (page != PG_MAKING && page != PG_BUILDING)
         L.build_after_make = 0;
+
+
+
+
     if (page == PG_HOME || page == PG_DISC)
         arc_refresh();
     if (page == PG_HOME || page == PG_CARDS)
@@ -1430,6 +1716,13 @@ static void do_play(void)
         show_note(play_noarc_text());
         return;
     }
+
+
+
+
+
+
+
     int ti = settings_find("text_pack");
     if (ti >= 0 && !settings_given(ti)) {   /* the game would refuse the pack: say so here, where it can be changed */
         tp_refresh();
@@ -1482,8 +1775,21 @@ static void begin_pick(int kind)
     SDL_SetAtomicInt(&dlg.got, 0);
     static const SDL_DialogFileFilter iso[] = {{"Disc images", "iso"}, {"All files", "*"}};
     static const SDL_DialogFileFilter arc[] = {{"Game archives", "arc"}, {"All files", "*"}};
+
+
+
     const char *where = L.nsrc ? L.src[0].path : NULL;
     SDL_Window *win = ui_window();
+
+
+
+
+
+
+
+
+
+
     if (kind == 1)
         SDL_ShowOpenFolderDialog(dlg_cb, NULL, win, where, false);
     else
@@ -1509,7 +1815,12 @@ static void make_begin(const char *source)
 static void build_begin(const char *source, int first)
 {
     char err[800];
+
+
+
+
     if (build_start(source, err, sizeof(err)) != 0) {
+
         show_note(err);
         return;
     }
@@ -1534,6 +1845,44 @@ static void build_from_home(void)
     begin_pick(0);
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* The first run's step 3 follows step 2 unless a card is there already. */
 static void first_next(void)
 {
@@ -1555,6 +1904,14 @@ static void pick_done(void)
         L.pick_build = 0;
         return;
     }
+
+
+
+
+
+
+
+
     if (L.pick_kind == 2) {   /* another archive: it must be one */
         unsigned long long size;
         int n;
@@ -1674,6 +2031,11 @@ static void step(const PRow *r, int dir)
             ui_bounce(dir);
         return;
     }
+    if (r->act == A_GPU) {
+        if (gc_step(r->arg, dir, 0))
+            ui_bounce(dir);
+        return;
+    }
     if (r->act != A_SET)
         return;
     if (settings_step(r->arg, dir))
@@ -1694,6 +2056,10 @@ static void activate(Page *p, int sel)
         break;
     case A_GAMEPAD:   /* confirm moves on to the next choice, and round to First found */
         if (gp_step(r->arg, 1, 1))
+            ui_bounce(1);
+        break;
+    case A_GPU:   /* and round to Automatic */
+        if (gc_step(r->arg, 1, 1))
             ui_bounce(1);
         break;
     case A_TEXTPACK:   /* confirm moves on to the next choice, and round to Off */
@@ -1721,7 +2087,7 @@ static void activate(Page *p, int sel)
         break;
     case A_DEFAULTS:
         for (int i = 0; i < p->n; i++)
-            if (p->row[i].act == A_SET || p->row[i].act == A_SETDIM || p->row[i].act == A_GAMEPAD)
+            if (p->row[i].act == A_SET || p->row[i].act == A_SETDIM || p->row[i].act == A_GAMEPAD || p->row[i].act == A_GPU)
                 settings_default(p->row[i].arg);
         break;
     case A_OPEN_DATA:
@@ -1782,7 +2148,7 @@ static void activate(Page *p, int sel)
         break;
     case A_BUILD_DONE:
         build_reset();
-        L.core_ok = build_core_current();
+        L.core_ok = core_current();
         if (L.build_first)
             first_next();
         else
@@ -1825,6 +2191,24 @@ static void activate(Page *p, int sel)
                 show_note(TX(T_OPEN_FAIL));
         }
         break;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     case A_OPEN_TPACKS:
         if (L.tp.root[0]
         ) {
@@ -1899,6 +2283,14 @@ static void dialog_event(const UiEvent *ev)
         click.type = UE_CONFIRM;
         e = &click;
     }
+
+
+
+
+
+
+
+
     if (e->type == UE_CANCEL && L.dialog == D_MAKEFAIL) {
         L.dsel = 0;
         L.dialog = D_NONE;
@@ -1969,6 +2361,10 @@ static void dialog_event(const UiEvent *ev)
                     snprintf(keep, sizeof(keep), "%s", src);
                     set_page(L.build_back == PG_BUILDING ? PG_HOME : L.build_back);
                     build_begin(keep, first);
+
+
+
+
                 } else {
                     set_page(PG_HOME);
                     L.sel[PG_HOME] = 0;
@@ -2177,6 +2573,39 @@ static void draw_making(void)
     ui_rows_top(UI_MK_ROWS_TOP);
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* The build's progress screen: the step it is in, the compiler's count, a bar, the time. */
 static void draw_building(void)
 {
@@ -2185,10 +2614,18 @@ static void draw_building(void)
     if (L.build_first) {
         snprintf(step, sizeof(step), TX(T_FIRST_STEP), 3, L.steps, TX(T_FIRST_BUILD));
         ui_header_sub(TX(T_HEAD_FIRST), step);
+
+
+
+
     } else {
         ui_header(TX(T_BUILD));
     }
+
+
+
     ui_para(UI_BD_INTRO_Y, TX(T_BD_INTRO));
+
     float frac = 0;
     if (b->state == BD_DONE) {
         ui_line(UI_BD_STATUS_Y, 0, TX(T_BD_DONE));
@@ -2231,6 +2668,10 @@ static void draw(uint64_t *hash, const char *png)
             draw_building();
         } else if (L.page == PG_MAKING) {
             draw_making();
+
+
+
+
         } else if (L.page == PG_FIRST1 || L.page == PG_FIRST3) {
             char step[100];
             snprintf(step, sizeof(step), TX(T_FIRST_STEP), L.page == PG_FIRST1 ? 1 : L.steps, L.steps, TX(L.page == PG_FIRST1 ? T_FIRST_1 : T_FIRST_3));
@@ -2246,7 +2687,7 @@ static void draw(uint64_t *hash, const char *png)
         } else {
             ui_header(p.title);
             if (p.note) {
-                ui_line(UI_NOTE_Y, 1, p.note);
+                ui_line(UI_NOTE_Y, p.note_warn ? 2 : 1, p.note);
                 ui_rows_top(UI_NOTE_ROWS_TOP);
             }
         }
@@ -2305,7 +2746,7 @@ int launcher_run(void)
         L.nsrc = make_sources(L.src, 6, 0);
     L.first = first_run();
     L.kit = build_kit_present(NULL, 0);
-    L.core_ok = !L.kit || build_core_current();
+    L.core_ok = !L.kit || core_current();
     L.steps = L.kit ? 4 : 3;
     if (L.first && L.arc.state != ARC_READY) {
         L.page = PG_FIRST1;
@@ -2349,11 +2790,38 @@ int launcher_run(void)
             } else if (L.bs.state == BD_CANCELLED) {
                 build_reset();
                 L.bd_stopping = 0;
+
+
+
+
+
                 set_page(PG_HOME);
                 L.sel[PG_HOME] = 0;
+
+
+
+
+
+
+
+
+
             }
         }
         pick_done();
+
+
+
+
+
+
+
+
+
+
+
+
+
         if (script_end)
             break;
         if (script_wait)
@@ -2381,7 +2849,11 @@ int launcher_run(void)
     }
     int result = L.done ? L.result : LAUNCH_QUIT;
     make_reset();
+    gpu_cards_end();
     log_free();
+
+
+
     ui_text_input(0);
     ui_close();
     return result;

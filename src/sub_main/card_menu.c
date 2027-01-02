@@ -2896,6 +2896,12 @@ void CardNew_PrepareSave(NetMenu *menu)
     menu->timer = 30;
     func_6AF3D0(&gChrEdit, 0);
     Save_CopyToSlot(i);
+
+
+
+#if PLATFORM_PC
+    Pal_HunterMade(&gSysSave.save, i);
+#endif
     gSysSave.lastSlot = gChrEdit.slot;
     gSysSave.charSaved = 3;
     SaveMenu_CopyCharacterSlot(menu, i);
@@ -4998,76 +5004,6 @@ void Save_CopyToSlot(s32 slot)
     dst += slot;
     *dst = gSysSave.save;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 /* With save 0, copies a character file's body into save slot slot and keeps its date stamp.
  * Otherwise stamps the date, copies the slot into a cleared body and encrypts the file. */

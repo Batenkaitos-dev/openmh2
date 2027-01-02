@@ -20,6 +20,13 @@
 
 extern RecipeId gForgeRecipeList[];
 extern ArmorUpgradeRow *gArmorUpgradeRows[];
+
+/* A piece's upgrade table, by its row's number; a piece of the pack has the client's, by its own row. */
+
+
+
+#define ArmorUpgrade_Rows(piece, armor) gArmorUpgradeRows[(armor)->upgrade]
+
 #include "save.h"
 #include "lobby_forge.h"
 #include "font.h"
@@ -36,12 +43,6 @@ s32 Recipe_IsInList(s32 type, s32 id)
     RecipeId *entry = gForgeRecipeList;
     s32 entryId = gForgeRecipeList[0].id;
 
-
-
-
-
-
-
     while (entryId != 0) {
         if (type == entry->type && id == entryId) {
             return 1;
@@ -51,6 +52,46 @@ s32 Recipe_IsInList(s32 type, s32 id)
     }
     return 0;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include "item.h"
 #include "lobby_labels.h"
@@ -77,6 +118,11 @@ s32 WeaponForge_IsUnlocked(s32 type, s32 id)
         cond = gun->forgeCond;
         break;
     }
+
+
+
+
+
     return Forge_CheckCondition(cond);
 }
 
@@ -150,7 +196,7 @@ s32 ArmorUpgrade_GetMaterials(EquipItem *piece, ItemStack *out, s8 *cond)
     /* item holds the next level first: with this order the compiler gives
      * the values the game's registers */
     item = piece->level + 1;
-    row = gArmorUpgradeRows[armor->upgrade];
+    row = ArmorUpgrade_Rows(piece, armor);
     level = item;
     count = 0;
     item = row->item;
@@ -185,7 +231,7 @@ s32 ArmorUpgrade_GetMakeMaterials(EquipItem *piece, ItemStack *out, s8 *cond)
         return 0;
     }
     memset(out, 0, ARMOR_UPGRADE_MATERIALS * sizeof(ItemStack));
-    row = gArmorUpgradeRows[armor->upgrade];
+    row = ArmorUpgrade_Rows(piece, armor);
     item = row->item;
     count = 0;
     while (item != 0) {
@@ -245,6 +291,42 @@ s32 ArmorUpgrade_GetDerived(EquipItem *piece, u16 *out)
 void Win_Draw(s16 x, s16 y, s32 w, s32 h, u32 c1, u32 c2, s32 k); /* unit's own declaration: the coordinates are passed as s16 and the kind as s32 here; with the definition's s32 coordinates and s16 kind, the call converts them differently */
 void Font_SetSpacing(u8 a, u8 b);
 void Text_PrintfColored(char *fmt, ...);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /*
  * Draws the forges' materials window at x, y: the materials header, then a

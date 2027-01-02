@@ -88,9 +88,16 @@ struct Event
     uint64_t value;
 };
 
+/* LEN bytes at OFF of a moment's stream are those at OF in the step's own. */
+struct Span
+{
+    uint32_t off, of, len;
+};
+
 struct Step
 {
     std::vector<uint8_t> data;
+    std::vector<Span> from;          /* (a moment's skeleton: Mid::alt) in both streams' order */
     std::vector<Event> events;
     std::vector<Kick> kicks;
     std::vector<Vertex> verts;
@@ -108,6 +115,7 @@ struct Step
         ncam = 0;
         cam_at = 0;
         data.clear();
+        from.clear();
         events.clear();
         kicks.clear();
         verts.clear();
@@ -153,6 +161,7 @@ public:
     void gif(uint32_t path, const void *data, size_t bytes);
     void priv(uint32_t addr, uint64_t value);
     void fifo(uint32_t qwords);
+    size_t size() const { return cur_.data.size(); }   /* the bytes of the step so far */
     void finish(Step &out);   /* out is cleared first; the GS register state the parser follows is kept */
     void camera(const float *m);   /* a camera record (32 floats) came */
     void model(uint32_t handle, uint32_t flags, uint32_t prog, const float *world, const float *cam, uint32_t site, uint32_t owner);   /* a model label came (handle 0: the end of a labelled run) */
@@ -301,7 +310,8 @@ struct Params
     std::unordered_map<uint64_t, uint8_t> *hmap = nullptr;   /* (tests) per kick of a draw (handle, occurrence, key, occurrence in the draw): what 1 or 3 it had last step; the owner's memory, set with hyst */
     double anchor_tol = 2.0;       /* an anchor is followed only when its first 2D kick's vertex moved from a to b as the point's screen place did, to within this many px
                                       (a sprite that does not follow its point: a size that toggles, a jump to another point, a clamp, is the step's own) */
-    double anchor_min = 3.0;       /* a move of less than this many px (the shift from the step's own place) is not made: the game's own place of a sprite is a whole pixel off the projection by up to a pixel, and the skip test (which has the step's own place right) loses windows when smaller moves are made */
+    double anchor_min = 0.0;       /* a move of less than this many px (the shift from the step's own place) is not made. It was 3, for a score of whole frames; a name that stands up to 3 px beside its head
+                                      in every other frame is what a player sees of it while somebody walks */
     bool anchor_round = true;      /* the anchors' move is in whole pixels (the game's 2D is on the pixel grid) */
     bool anchors = true;           /* the 2D kicks of an anchor that a and b both have (by id and occurrence) move with the anchor's point on the screen: its world point (a to b)
                                       seen by the camera at alpha, against where the step has it; the other 2D is the step's own */
@@ -349,6 +359,11 @@ struct Plan
     };
     std::vector<AnchorPlan> anc;
 };
+
+/* The anchors' part of plan_interp alone (into Plan::anc), and where each anchor's 2D stands at a moment: the move from the step's own place in 1/16 px. The core's second pass makes a moment of its
+ * own, in which the 2D is the step's: the renderers move it by these (th_anchors in mh2gs_shared.inc). */
+void plan_anchors(const Step &base, const Step &a, const Index &ia, const Step &b, const Index &ib, const Params &p, std::vector<Plan::AnchorPlan> &anc);
+void move_anchors(const std::vector<Plan::AnchorPlan> &anc, double alpha, const Params &p, std::vector<int32_t> &dx, std::vector<int32_t> &dy, uint32_t *moved);
 
 /* What apply_interp works in (it does not depend on anything but the call): a caller that runs apply_interp on more
  * than one thread at once at one Plan gives each thread its own. */

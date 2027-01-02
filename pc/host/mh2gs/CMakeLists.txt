@@ -97,6 +97,19 @@ target_include_directories(host_mh2interp_test PRIVATE "${MH2_ROOT}/pc/gs")
 set_target_properties(host_mh2interp_test PROPERTIES CXX_STANDARD 14)
 host_add_exe_test(host_mh2interp host_mh2interp_test)
 
+# The names and marks over heads in a moment of the second pass (mh2gs_shared.inc, th_anchors), for both renderers and without a GPU; the control leaves them where the step has them.
+add_executable(host_mh2gs_anchor_test "${MH2_ROOT}/pc/gs/tests/mh2gs_anchor_test.cpp"
+               "${MH2_ROOT}/pc/gs/mh2interp.cpp")
+target_include_directories(host_mh2gs_anchor_test PRIVATE "${MH2_ROOT}/pc/gs")
+target_compile_options(host_mh2gs_anchor_test PRIVATE -Wno-unused-function)
+set_target_properties(host_mh2gs_anchor_test PROPERTIES CXX_STANDARD 14)
+if(MINGW)
+    target_link_options(host_mh2gs_anchor_test PRIVATE -static)
+endif()
+host_add_exe_test(host_mh2gs_anchor host_mh2gs_anchor_test)
+host_add_exe_test(host_mh2gs_anchor_control host_mh2gs_anchor_test control)
+set_tests_properties(host_mh2gs_anchor_control PROPERTIES WILL_FAIL TRUE)
+
 # The warm-up exemption's rule (pc/gs/mh2gs_warm.hpp), without a GPU; the control runs a case with the exemption
 # off, whose checks must then fail.
 add_executable(host_mh2gs_warm_test "${MH2_ROOT}/pc/gs/tests/mh2gs_warm_test.cpp")
@@ -190,4 +203,17 @@ target_compile_definitions(host_mh2gs_pic_rel_test PRIVATE MH2_RELEASE=1)
 set_target_properties(host_mh2gs_pic_rel_test PROPERTIES CXX_STANDARD 14)
 host_add_exe_test(host_mh2gs_pic_rel host_mh2gs_pic_rel_test)
 host_add_exe_test(host_mh2gs_pic_rel_control host_mh2gs_pic_rel_test control)
+
+
+# The new renderer, mh2hw (pc/gs-hw): a library with mh2gs's interface (mh2gs.h), which mh2 loads in the place of mh2gs with renderer = new (pc/host/gs.c). Its shaders
+# are kept compiled (mh2hw_spv.inc): the build needs no shader compiler. Of paraLLEl-GS's folder it takes volk and the Vulkan headers alone.
+add_library(mh2hw SHARED "${MH2_ROOT}/pc/gs-hw/mh2hw.cpp" "${MH2_ROOT}/pc/gs/mh2interp.cpp" "${PARALLEL_GS_DIR}/Granite/third_party/volk/volk.c")
+target_include_directories(mh2hw PRIVATE "${PARALLEL_GS_DIR}/Granite/third_party/volk" "${PARALLEL_GS_DIR}/Granite/third_party/khronos/vulkan-headers/include")
+target_link_libraries(mh2hw PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
+set_target_properties(mh2hw PROPERTIES CXX_STANDARD 17 CXX_VISIBILITY_PRESET hidden C_VISIBILITY_PRESET hidden PREFIX ""
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}" LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+    target_compile_definitions(mh2hw PRIVATE MH2_RELEASE=1)
+if(MINGW)
+    target_link_options(mh2hw PRIVATE -static)
+endif()
 

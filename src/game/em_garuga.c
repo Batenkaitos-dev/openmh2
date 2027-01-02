@@ -21,6 +21,9 @@
 #include "scene.h"
 #include "quest.h"
 #include "em.h"
+
+
+
 #include "shadow.h"
 #include "em_garuga.h"
 #include "objattach.h"
@@ -4634,6 +4637,18 @@ void EmGaruga_StunDownedEnd(Em *em, EmWork *work)
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * GARUGA_REACT_HOLD2: held by the second hold (Em_SetHold2 every frame):
  * GARUGA_MOT_FLINCH_A without root motion (EM_FLAG_NO_ROOT_MOTION) to frame
@@ -5794,6 +5809,10 @@ void EmGaruga_RunReactState(Em *em, EmWork *work)
 
 
 
+
+
+
+
     case GARUGA_REACT_HOLD2:
         EmGaruga_Hold2(em, work);
         
@@ -5937,6 +5956,14 @@ void EmGaruga_Update(Em *em)
         Em_ResetKindTimer(em);
         EmGaruga_ChangeState(em, EM_GROUP_REACT, GARUGA_REACT_HOLD2, EM_SYNC_OWNER);
         break;
+
+
+
+
+
+
+
+
 
 
 
@@ -6102,6 +6129,11 @@ void EmGaruga_RunState(Em *em, s32 work)
 {
     em->prevStateGroup = em->stateGroup;
     em->prevState = em->state;
+
+
+
+
+
     switch (em->stateGroup) {
     case EM_GROUP_IDLE:
         EmGaruga_RunIdleState(em, (EmWork *) work);

@@ -110,13 +110,13 @@ enum EquipType {
 #define EQUIP_RATTLE_ALL    0
 
 /* BladeData/GunData.elementType: the weapon's element. Player_GetWeaponStat
- * reads it for WSTAT_FIRE ... WSTAT_ICE and WSTAT_DRAGON. */
+ * reads it for WSTAT_FIRE ... WSTAT_DRAGON and WSTAT_ICE. */
 #define WEAPON_ELEMENT_NONE     0
 #define WEAPON_ELEMENT_FIRE     1
 #define WEAPON_ELEMENT_WATER    2
 #define WEAPON_ELEMENT_THUNDER  3
-#define WEAPON_ELEMENT_ICE      4
-#define WEAPON_ELEMENT_DRAGON   5
+#define WEAPON_ELEMENT_DRAGON   4
+#define WEAPON_ELEMENT_ICE      5
 
 /* BladeData.statusType: the status a blade inflicts. Player_GetWeaponStat
  * reads it for WSTAT_POISON, WSTAT_STATUS_TYPE2 and WSTAT_STATUS_TYPE3. */
@@ -350,7 +350,7 @@ extern BladeData gBladeData[];
 /* Stops a monster stealing an item: the Chameleos's tongue, the Melynx's and
  * the Yian Kut-Ku's thefts test it. */
 #define SKILL_THEFT_GUARD       0x5C
-#define SKILL_STATUS_PLUS       0x47    /* the weapon's statuses and dragon element an eighth stronger */
+#define SKILL_STATUS_PLUS       0x47    /* the weapon's statuses and ice element an eighth stronger */
 /* The reload skills (Bowgun_ReloadLevel): the reload level less 1, 2 or 3, or plus 1 or 3. */
 #define SKILL_RELOAD_PLUS1      0x2E
 #define SKILL_RELOAD_PLUS2      0x2F
@@ -476,24 +476,24 @@ extern BladeData gBladeData[];
 #define SKILL_RES_WATER_MINUS3      0x6F
 #define SKILL_RES_WATER_MINUS5      0x70
 #define SKILL_RES_WATER_MINUS10     0x71
-#define SKILL_RES_DRAGON_PLUS3      0x72
-#define SKILL_RES_DRAGON_PLUS5      0x73
-#define SKILL_RES_DRAGON_PLUS10     0x74
-#define SKILL_RES_DRAGON_MINUS3     0x75
-#define SKILL_RES_DRAGON_MINUS5     0x76
-#define SKILL_RES_DRAGON_MINUS10    0x77
+#define SKILL_RES_ICE_PLUS3         0x72
+#define SKILL_RES_ICE_PLUS5         0x73
+#define SKILL_RES_ICE_PLUS10        0x74
+#define SKILL_RES_ICE_MINUS3        0x75
+#define SKILL_RES_ICE_MINUS5        0x76
+#define SKILL_RES_ICE_MINUS10       0x77
 #define SKILL_RES_THUNDER_PLUS3     0x78
 #define SKILL_RES_THUNDER_PLUS5     0x79
 #define SKILL_RES_THUNDER_PLUS10    0x7A
 #define SKILL_RES_THUNDER_MINUS3    0x7B
 #define SKILL_RES_THUNDER_MINUS5    0x7C
 #define SKILL_RES_THUNDER_MINUS10   0x7D
-#define SKILL_RES_ICE_PLUS3         0x7E
-#define SKILL_RES_ICE_PLUS5         0x7F
-#define SKILL_RES_ICE_PLUS10        0x80
-#define SKILL_RES_ICE_MINUS3        0x81
-#define SKILL_RES_ICE_MINUS5        0x82
-#define SKILL_RES_ICE_MINUS10       0x83
+#define SKILL_RES_DRAGON_PLUS3      0x7E
+#define SKILL_RES_DRAGON_PLUS5      0x7F
+#define SKILL_RES_DRAGON_PLUS10     0x80
+#define SKILL_RES_DRAGON_MINUS3     0x81
+#define SKILL_RES_DRAGON_MINUS5     0x82
+#define SKILL_RES_DRAGON_MINUS10    0x83
 #define SKILL_FISHING_BITE_X2       0xA0    /* a fish's bite lasts twice as long (Fish_StepBite) */
 
 /*
@@ -753,5 +753,13 @@ typedef struct StartItem {
     s16 n;
     u16 item;
 } StartItem;
+
+/* The rarity of the piece ITEM (Equip_GetRarity, which each unit declares): a weapon of the content pack that has levels has it by its level. */
+
+
+
+
+#define Equip_ItemRarity(item) Equip_GetRarity((item)->type, (item)->id)
+
 
 #endif /* ITEM_H */

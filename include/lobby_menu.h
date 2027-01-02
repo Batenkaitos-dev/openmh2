@@ -466,6 +466,19 @@ typedef struct ShopMenu {
     s8 state;           /* 0x62: enum ShopMenuStep */
 } ShopMenu;
 
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* An entry of a townsperson's conditional stock table (Shop_BuildStock):
  * the townsperson sells `items` (a list ending with item 0) when
  * Cond_Check(cond) holds. The first entry whose condition holds is used. */
@@ -481,6 +494,11 @@ enum ShopMenuStep {
     SHOP_MENU_BUY = 2,          /* the buy window (Shop_BuyStep) */
     SHOP_MENU_SELL = 3,         /* the sell window (Shop_SellStep) */
     SHOP_MENU_TALK_END = 4      /* the townsperson's closing talk, then the menu closes */
+
+
+
+
+
 };
 
 /* ShopMenu.items: what a line of the shop's menu does. */
@@ -489,6 +507,10 @@ enum ShopMenuLine {
     SHOP_LINE_SELL = 2,
     SHOP_LINE_GALLERY = 3,      /* the shooting gallery (NPC_GALLERY_KEEPER's menu) */
     SHOP_LINE_OFFERS = 4        /* the townsperson's offers (OfferMenu_Open) */
+
+
+
+
 };
 
 /* ItemListWin.state: the shop's buy and sell windows' steps (Shop_BuyStep,

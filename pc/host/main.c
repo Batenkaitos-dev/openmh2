@@ -29,6 +29,9 @@
 #include "hfr.h"
 #include "launcher.h"
 #include "launcher_make.h"
+
+
+
 #include "launcher_text.h"
 #include "mh2host.h"
 #include "settings.h"
@@ -198,11 +201,13 @@ static void fatal_box(const char *msg)
         return;
     char text[2400];
     const char *log = play_log_path();
-    snprintf(text, sizeof(text), "%s\n\nThe details are at the end of the log%s%s. If you report this problem, please include the log (see section 8 of the guide).",
-             msg, log ? ", " : "", log ? log : "");
+    snprintf(text, sizeof(text), log ? "%s\n\nLog: %s\nPlease include it if you report this." : "%s", msg, log);
     present_leave_fullscreen();
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "OpenMH2", text, NULL);
 }
+
+/* The driver was started again while the game ran (Windows does that when the card gives no answer, and an update of the driver does): gs_card_gone. */
+#define CARD_GONE_TEXT "The graphics driver restarted, so the game had to close. If this keeps happening, update your graphics driver."
 
 /* The core refused to run with what it was given, or the check before it said so: a message for the player, not a fault.
  * Logged always; the box only for a player (as fatal_box). */
@@ -285,13 +290,26 @@ int main(int argc, char **argv)
     for (int p = 1; p >= 0; p--)   /* mh2's --memcard1/2: before cards_choose, which leaves a named port alone */
         if (g_cfg.memcard[p])
             launcher_core_arg(p ? "--memcard2" : "--memcard1", g_cfg.memcard[p]);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     if (!g_cfg.core_path)
         g_cfg.core_path = process_default_core();
     if (core_is_content(g_cfg.core_path))   /* the core's own mark: the renderer is made before the core runs */
         g_cfg.content_core = 1;
     if (launcher_disc() != 0) {
-        fatal_box("The game archive was not found. Put mh2-disc.arc next to mh2 or in the user data folder, "
-                  "or name it with --archive FILE or archive = FILE in mh2.ini. The launcher can make it from your copy of the game.");
+        fatal_box("Game archive missing. Create it in the launcher, or set archive = FILE in mh2.ini.");
         return 1;
     }
     launcher_widescreen();       /* the core's --widescreen when the setting is on (settings.c) */
@@ -314,7 +332,7 @@ int main(int argc, char **argv)
 
     /* the in-between pictures (60 frames per second and above) are made by the core's second pass, which hands them over in a ring of their own */
     const int pass_ring = hfr_pass_ring(hfr_rate_rule(g_cfg.fps, SDL_GetNumLogicalCPUCores()));
-    if (mh2ipc_create(&g_map, MH2IPC_TOTAL_BYTES + (pass_ring ? MH2IPC_PASS_BYTES : 0)) != 0) {
+    if (mh2ipc_create(&g_map, MH2IPC_TOTAL_BYTES + (pass_ring ? MH2IPC_PASS_BYTES : 0) + net_bytes()) != 0) {
         host_log("the shared memory for mh2-core could not be made");
         return 1;
     }
@@ -367,7 +385,7 @@ int main(int argc, char **argv)
     }
     if (process_start(g_cfg.core_path, g_cfg.core_args, g_cfg.core_nargs) != 0) {
         char msg[1200];
-        snprintf(msg, sizeof(msg), "The game could not be started (%s). mh2-core is missing or damaged. See section 8 of the guide.", g_cfg.core_path);
+        snprintf(msg, sizeof(msg), "Couldn't start the game: %s is missing or damaged. Unpack the release again.", g_cfg.core_path);
         fatal_box(msg);
         return 1;
     }
@@ -375,6 +393,7 @@ int main(int argc, char **argv)
     int code = 0, running = 1;
     uint64_t quit_at = 0;
     int kind_checked = 0, kind_mismatch = 0;
+    int card_gone = 0;
     while (running) {
         SDL_Event e;
         if (SDL_WaitEventTimeout(&e, present_wait_ms())) {
@@ -385,6 +404,8 @@ int main(int argc, char **argv)
                 else if (e.type == SDL_EVENT_WINDOW_EXPOSED || e.type == SDL_EVENT_WINDOW_RESIZED ||
                          e.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED || e.type == SDL_EVENT_WINDOW_RESTORED)
                     present_dirty();   /* a paused game sends no picture: the window is drawn again with the one it has */
+                else if (e.type == SDL_EVENT_RENDER_DEVICE_RESET || e.type == SDL_EVENT_RENDER_DEVICE_LOST)
+                    present_device_reset(e.type == SDL_EVENT_RENDER_DEVICE_LOST);
                 else if (e.type == g_present_event)
                     ;   /* drawn below */
                 else if (states_key(&e))
@@ -410,6 +431,20 @@ int main(int argc, char **argv)
         states_update();
         freecam_update();
         pace_update();
+        {   /* the renderer's words, one after the other */
+            static Uint64 next;
+            const char *note = SDL_GetTicks() >= next ? gs_own_note() : NULL;
+            if (note) {
+                host_log("%s", note);
+                present_note(note);
+                next = SDL_GetTicks() + 4200;
+            }
+        }
+        if (!card_gone && gs_card_gone()) {   /* the game cannot be drawn any more: it ends as by the window's button, and says why (below) */
+            card_gone = 1;
+            host_log("the graphics card stopped: closing the game");
+            request_quit();
+        }
         if (!g_cfg.no_window)
             present_draw();
         /* a core that doesn't end within 5 s of the request is stopped */
@@ -437,7 +472,7 @@ int main(int argc, char **argv)
     gs_stop();
     unsigned int state = mh2ipc_load(&g_ipc->core_state);
     if (kind_mismatch) {
-        fatal_box("The game and its graphics memory do not agree, so it was stopped. Please report this.");
+        fatal_box("The game stopped because of a graphics memory error. Please report this.");
         code = 1;
     } else if (state == MH2IPC_STATE_FATAL) {
         g_ipc->fatal_message[sizeof(g_ipc->fatal_message) - 1] = 0;
@@ -452,9 +487,11 @@ int main(int argc, char **argv)
         }
     } else if (state == MH2IPC_STATE_EXITED) {
         host_log("mh2-core ended (%d) after %llu VSyncs", code, (unsigned long long)gs_vsyncs());
+        if (card_gone)
+            refusal_box(CARD_GONE_TEXT);
     } else {
         char msg[200];
-        snprintf(msg, sizeof(msg), "The game stopped unexpectedly (exit status %d).", code);
+        snprintf(msg, sizeof(msg), "The game crashed (exit status %d).", code);
         fatal_box(msg);
         if (!code)
             code = 1;

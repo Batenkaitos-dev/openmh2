@@ -21,6 +21,7 @@
  * the town's areas.
  */
 #include "common.h"
+#include "pal_net.h"
 
 
 
@@ -239,6 +240,9 @@ void Town_Frame(void)
     if (Lobby_GetPlace() != LOBBY_PLACE_LEVEL0) {
         TownPc_SyncMembers();
     }
+#if PLATFORM_PC
+    Pal_FriendsStand();   /* in the village offline: friends who walk in it are its members */
+#endif
     Npc_SpawnArea();
 
 

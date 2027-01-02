@@ -22,6 +22,7 @@
 #include "common.h"
 #include "em.h"
 #include "player.h"
+#include "content_armour.h"
 #include "chredit.h"
 #include "camera.h"
 #include "objhead.h"
@@ -61,6 +62,10 @@ typedef struct BoneRoot {
     u8 pad[208];
     EmBone *bones[64];            /* 0xD0 */
 } BoneRoot;
+
+
+
+
 
 extern s16 *gBoneMtxSlotMaps[];       /* per table: a bone index per node, 0 none, bit 6 relative */
 /* Sets the matrix slot of each bone of a tree (RS_MTX_SLOT(index)): skin
@@ -107,7 +112,13 @@ void Bone_SetMatricesRel(EmBone *bone, BoneRoot *root, s16 table, s32 unused, f3
 {
     f32 out[16];
     f32 mtx[16];
+
+
+
+
+
     s16 slot = gBoneMtxSlotMaps[table][bone->index];
+
 
     if (slot > 0) {
         if (slot < 64) {
@@ -219,6 +230,12 @@ void Key3_EvalByTimer(Player *pl, Key3 *key, f32 *out)
         }
     }
 }
+
+
+
+
+
+
 
 
 
@@ -1741,6 +1758,36 @@ extern Key1 gBowKey580ScaleZ[];
 extern Key1 gBowKey587ScaleZ[];
 extern Key1 gBowKey58AScaleZ[];
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 #pragma optimization_level 4
 /*
  * Draws the player's weapon (weaponModel) at the alpha given:
@@ -2658,6 +2705,11 @@ extern u8 *gPlayerPartFlagTbls[];
 /* An entry of the per-gender (6 slots each) table of slot's lists, by pl's armourKind for the slot. */
 u8 Player_PartFlags(Player *pl, u8 slot)
 {
+
+
+
+
+
     return gPlayerPartFlagTbls[pl->gender * 6 + slot][pl->armourKind[slot]];
 }
 
@@ -2765,6 +2817,41 @@ void Player_SetLight(Player *pl, u8 slot, s32 setIndex, s32 matIndex, ModelMat *
 
 extern u16 gPlPartRootBone[];
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * Draws the local player's hunter (Player_Draw draws the others), unless it is aiming in the
  * first person (CamCtl_IsAiming):
@@ -2864,6 +2951,9 @@ void Player_DrawLocal(Player *pl, s32 unused /* a1: DrawCb_LocalPlayer passes 0 
         setCount = partModel->matSetCount;
         Bone_UpdateWorldScaledRoot(partModel->bones, pl->partRecs[*rootBone]->m1);
         if (slot == EQUIP_BODY || slot == EQUIP_WAIST) {
+
+
+
             Mtx_Identity(identity);
             Bone_SetMatricesRel(partModel->bones, (struct BoneRoot *) pl, slot, variant - 1, identity);
         } else if (slot == EQUIP_HEAD) {
@@ -2878,6 +2968,11 @@ void Player_DrawLocal(Player *pl, s32 unused /* a1: DrawCb_LocalPlayer passes 0 
         }
         partMats = pl->partModels[slot]->mats;
         for (partSetIndex = 0; partSetIndex < setCount; partSetIndex++, partSet++) {
+
+
+
+
+
             if (partSet->id != -1) {
                 if (0 < partSet->count) { /* if + do-while: j2 = 0 in the test slot, the walker after it */
                     partMatIndex = 0;
@@ -3144,6 +3239,9 @@ void Player_Draw(Player *pl, s32 unused /* a1: DrawCb_Player passes 0 */)
         setCount = partModel->matSetCount;
         Bone_UpdateWorldScaledRoot(partModel->bones, pl->partRecs[*rootBone]->m1);
         if (slot == EQUIP_BODY || slot == EQUIP_WAIST) {
+
+
+
             Mtx_Identity(identity);
             Bone_SetMatricesRel(partModel->bones, (struct BoneRoot *) pl, slot, variant - 1, identity);
         } else if (slot == EQUIP_HEAD) {
@@ -3158,6 +3256,11 @@ void Player_Draw(Player *pl, s32 unused /* a1: DrawCb_Player passes 0 */)
         }
         partMats = pl->partModels[slot]->mats;
         for (partSetIndex = 0; partSetIndex < setCount; partSetIndex++, partSet++) {
+
+
+
+
+
             if (partSet->id != -1) {
                 if (0 < partSet->count) {
                     partMatIndex = 0;

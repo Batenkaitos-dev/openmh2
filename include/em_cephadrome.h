@@ -303,4 +303,6 @@ void EmCephadrome_StepAreaPoint(Em *em, u8 dir);
 
 
 
+
+
 #endif

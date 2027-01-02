@@ -520,6 +520,47 @@ s32 Pal_OfflineHub(void);
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * The 2D picture's shape (pc/core/pal_hud.c; level 2): Pal_HudMark marks the packet the emitter is about to send,
  * Pal_HudPacket(packet, frameWidth) rewrites the x coordinates of a marked packet (the GS's 12.4 fixed point, in
@@ -551,6 +592,28 @@ extern int Pal_TextPack;   /* 1 with a pack that has a table of texts */
 void Pal_TextDrawn(const char *s);
 s32 Pal_TextFormat(char *buf, s32 size, const char *fmt, __builtin_va_list ap);
 s32 Pal_TextFormatRun(char *buf, s32 room, const char *fmt, __builtin_va_list ap);
+/*
+ * The hunter selection's one question of the port's (pc/core/pal_ask.c). Pal_HunterAsk, each frame of the game's own yes or no: S is the hunter the cursor stands on, of SLOT on the card in PORT; YES: the
+ * player has just said yes to him; PRESSED and HELD the pad's words. PAL_ASK_NONE: the game goes on with its own answer. PAL_ASK_OPEN: the question stands, the pad is its own. PAL_ASK_BACK: he is not
+ * loaded. Pal_HunterTold, each frame after the load: 1 while the player is being told something. Pal_HunterAskDraw draws what stands open: 1, or 0 when
+ * nothing does.
+ */
+struct SaveData;
+#define PAL_ASK_NONE 0
+#define PAL_ASK_OPEN 1
+#define PAL_ASK_BACK 2
+/* what he may be told of the file beside his card: */
+#define PAL_NOTICE_BEFORE  1    /* the file was damaged: the one of the save before took its place */
+#define PAL_NOTICE_DAMAGED 2    /* it was damaged, and nothing could take its place */
+#define PAL_NOTICE_FULL    3    /* the box had no room for all of it */
+#define PAL_NOTICE_MISSING 4    /* the pack in use does not have all of it */
+s32 Pal_HunterAsk(const struct SaveData *s, u32 slot, u32 port, s32 yes, u32 pressed, u32 held);
+s32 Pal_HunterTold(u32 pressed);
+s32 Pal_HunterAskDraw(void);
+/* A hunter made with the content off (pc/core/pal_ask.c): S was made just now for SLOT; the game has written the hunter of SLOT to the card in PORT. What lies beside the card for the one before him,
+ * when that one had the same name, sex and face, is not his: once he is on the card it is put aside. */
+void Pal_HunterMade(const struct SaveData *s, u32 slot);
+void Pal_HunterWritten(u32 slot, u32 port);
 void Pal_HudPacket(u32 *packet, s32 frameWidth);
 void Pal_HudPivot(s32 x);
 void Pal_HudPivotEnd(void);
@@ -606,6 +669,8 @@ typedef struct PalFreecamObjs {
 void Pal_FreecamField(s32 on);
 void Pal_FreecamBegin(const PalFreecamObjs *objs);
 void Pal_FreecamEnd(void);
+/* AreaAtmos_Draw: the place of a sheet that hangs before the camera (POS), before the free camera while that draws; POINT: what it hangs toward (NULL: nothing, it keeps its place in the view). */
+const f32 *Pal_FreecamSheet(const f32 *pos, const f32 *point);
 
 /*
  * The stages of Frame_Draw after the world, in the order of the code (the freecam pose's hide mask has a bit for each). The
@@ -739,6 +804,13 @@ typedef struct PalCtlCtx {
 } PalCtlCtx;
 
 extern PalCtlCtx gPalCtlCtx;
+
+/* 1 while the Frontier controls are on (pc/core/pal_ctl.c): the sword and shield's guard then takes the item button, as Frontier's does
+ * (Player_GuardItem, src/game/player_states.c). 0 with Dos's own controls. */
+s32 Pal_ItemFromGuard(void);
+/* Called by each step of the game that asks for that button (Player_GuardItem, the drawn idle): 1 when the step before asked too. Only then does a
+ * press count, as in Frontier, whose inputs are live from the step after the first question. */
+s32 Pal_ItemAsked(void);
 
 #endif /* PLATFORM_PC */
 

@@ -569,6 +569,9 @@ GestureOneShot gTownGestureOneShots[4] = {
 };
 /* The recipe tables run to a recipe of type FORGE_RECIPE_END (the readers'
  * loops stop there); the upgrade tables are indexed by the weapon's id. */
+
+
+
 ForgeRecipe gArmorRecipes[518] = {
 #include "lobby/00802C70.inc"
 };

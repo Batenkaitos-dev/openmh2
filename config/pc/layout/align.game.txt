@@ -3167,7 +3167,7 @@ G 8D9B90 PlayerFx_Curves_39
 G 8D9BC0 PlayerFx_ColorKeys_50
 G 8D9BE0 PlayerFx_ColorKeys_51
 G 8D9C00 PlayerFx_ColorKeys_52
-G 8D9C20 PlayerFx_DragonPartTypes
+G 8D9C20 PlayerFx_IcePartTypes
 G 8D9C30 PlayerFx_Durations_12
 G 8D9C40 PlayerFx_Curves_41
 G 8D9C80 PlayerFx_Curves_42

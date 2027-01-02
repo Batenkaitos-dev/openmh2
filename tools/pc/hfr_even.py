@@ -4,7 +4,8 @@
 DUMPDIR holds the pictures of an MH2_HFR_DUMP run: rVBLANK.png (the game's own picture of a step) and mVBLANK_ALPHA.png (an in-between picture
 made at that VBlank, alpha in 256ths). The run is made hosted and not in real time (the pictures are the same whatever the machine does).
 
-For each step with the real picture before it (alpha 0), its in-between pictures and the real picture after it (alpha 1): d_j is the mean absolute
+An in-between picture mV is shown after rV and before the next real picture (hfr_plan: alpha counts from the time rV is shown).
+For each step: the real picture of its VBlank (alpha 0), its in-between pictures and the next real picture (alpha 1): d_j is the mean absolute
 difference (over the red, green and blue bytes, 0 to 255) of pictures j and j+1, e_j the alpha between them, and the step's index is
 max_j(d_j / e_j) / (sum d / sum e). 1.0 is change spread as time is; a picture shown twice makes it rise. Steps that are still (sum d under
 --floor) or cut (the two real pictures differ by more than --cut) are left out. Printed for each folder: the steps used, the ones left out, and
@@ -14,6 +15,8 @@ the median, the 95th percentile, the worst index and how many steps are over 1.5
                        of a step with an even change comes out about 2
     --control-hold     every in-between picture is replaced by the real picture before it: the step jumps at its end, the index comes out
                        about the number of pictures a step has
+    --control-pair     the in-between pictures are held against the two real pictures one step too early (so this tool did until 2026-12-31): an even
+                       change no longer reads 1.0
     --rows N           compare every Nth row only (default 1: every pixel)
     --floor F, --cut C the limits above (defaults 0.05 and 30)
     --steps            one line for each step
@@ -85,9 +88,10 @@ def read_png(path):
     return w, h, rows
 
 
-def steps_of(d, bare=None):
+def steps_of(d, bare=None, early=False):
     """The steps of a folder: (vblank, real picture before, [(alpha, picture)], real picture after), in order. bare, a list, gets the number of the steps that have a real
-    picture on both ends and no in-between picture (a black or 2D stretch makes none: the stretch is then not the scene it was meant to be)."""
+    picture on both ends and no in-between picture (a black or 2D stretch makes none: the stretch is then not the scene it was meant to be).
+    The picture before is that of the in-between pictures' own VBlank, the one after the next that was dumped. early: the control, both one step too early."""
     reals, mids = {}, {}
     for f in os.listdir(d):
         m = re.match(r"r(\d+)\.png$", f)
@@ -99,9 +103,10 @@ def steps_of(d, bare=None):
             mids.setdefault(int(m.group(1)), []).append((int(m.group(2)), os.path.join(d, f)))
     vs = sorted(reals)
     out = []
-    for before, v in zip(vs, vs[1:]):
+    for before, after in zip(vs, vs[1:]):
+        v = after if early else before
         if v in mids:
-            out.append((v, reals[before], sorted(mids[v]), reals[v]))
+            out.append((v, reals[before], sorted(mids[v]), reals[after]))
         elif bare is not None:
             bare.append(v)
     return out
@@ -143,7 +148,7 @@ def run_folder(d, control, rows, floor, cut, show):
     pics = Pics(rows)
     idx, still, cutn, used = [], 0, 0, 0
     bare = []
-    for v, before, mids, after in steps_of(d, bare):
+    for v, before, mids, after in steps_of(d, bare, control == "pair"):
         seq = [before] + [p for _, p in mids] + [after]
         al = [0.0] + [a / 256.0 for a, _ in mids] + [1.0]
         if pics.diff(before, after) > cut:
@@ -209,9 +214,9 @@ def selftest():
             for k, v in enumerate((2, 4, 6, 8)):
                 base = 40 + 20 * k
                 png(os.path.join(d, "r%06d.png" % v), w, h, [(base, base, base)] * h, (0, 1, 2, 3, 4))
-                if k:
+                if v != 8:   # (the last real picture has none after it)
                     for a in alphas:
-                        lv = round(base - 20 + 20 * ease(a / 256.0))
+                        lv = round(base + 20 * ease(a / 256.0))
                         png(os.path.join(d, "m%06d_%03d.png" % (v, a)), w, h, [(lv, lv, lv)] * h, (4, 3, 2, 1, 0))
         # a decoder check: a coloured picture through every filter
         px = [tuple(((x * 17 + y * 5 + c * 40) * 7) % 256 for c in range(3)) for y in range(h) for x in [y]]
@@ -223,11 +228,13 @@ def selftest():
         eased = run_folder(os.path.join(t, "eased"), None, 1, 0.05, 30, False)
         rep = run_folder(os.path.join(t, "even"), "repeat", 1, 0.05, 30, False)
         hold = run_folder(os.path.join(t, "even"), "hold", 1, 0.05, 30, False)
+        pair = run_folder(os.path.join(t, "even"), "pair", 1, 0.05, 30, False)
         print("selftest: " + line("even change", even))
         print("selftest: " + line("eased change", eased))
         print("selftest: " + line("control, one picture repeated", rep))
         print("selftest: " + line("control, held", hold))
-        ok = even["used"] == 3 and even["worst"] < 1.15 and eased["median"] > 1.4 and 1.8 < rep["median"] < 2.6 and hold["median"] > 4.0
+        print("selftest: " + line("control, the real pictures one step too early", pair))
+        ok = even["used"] == 3 and even["worst"] < 1.15 and eased["median"] > 1.4 and 1.8 < rep["median"] < 2.6 and hold["median"] > 4.0 and pair["median"] > 1.8
         print("hfr_even selftest: " + ("OK" if ok else "FAILED"))
         return 0 if ok else 1
 
@@ -242,6 +249,8 @@ def main():
             control = "repeat"
         elif a[i] == "--control-hold":
             control = "hold"
+        elif a[i] == "--control-pair":
+            control = "pair"
         elif a[i] == "--steps":
             show = True
         elif a[i] in ("--rows", "--floor", "--cut"):

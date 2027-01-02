@@ -45,6 +45,7 @@
 #include "libc.h"
 #include "vec_math.h"
 #include "light.h"
+#include "content_chill.h"
 
 
 
@@ -326,6 +327,9 @@ s32 Player_GetHpSkillBonus(Player *pl)
 void Player_CalcSharpnessMax(Player *pl)
 {
     pl->sharpnessMax = gBladeData[pl->equip[EQUIP_SLOT_WEAPON].id].sharpMax * 50 + 150;
+
+
+
     if (Player_HasSkill(pl, SKILL_SHARPNESS_PLUS50) == 1) {
         pl->sharpnessMax += 50;
         if (pl->sharpnessMax > 400) {
@@ -442,6 +446,11 @@ void Player_Reset(Player *pl)
         pl->mashBuildup = 0;
         pl->status6Timer = 0;
         pl->status7Timer = 0;
+
+
+
+
+
         pl->status2Buildup = 0;
         pl->status4Buildup = 0;
         pl->recoverTimer = 0;
@@ -582,6 +591,11 @@ void Player_Reset(Player *pl)
         pl->poison = 0;
         pl->status6Timer = 0;
         pl->status7Timer = 0;
+
+
+
+
+
         pl->mashLeft = 0;
         pl->mashBuildup = 0;
         pl->status2Buildup = 0;
@@ -809,6 +823,10 @@ void Player_UpdateStatus(Player *pl)
             pl->status7Timer = 0;
         }
     }
+
+
+
+
     if (pl->weaponType == WEAPON_LONG_SWORD && pl->swordGaugeTimer == 0 && pl->swordGauge != 0 && !(gScene.frame & 7)) {
         pl->swordGauge--;
     }
@@ -895,6 +913,11 @@ void Player_UpdateStatus(Player *pl)
             }
         }
         rate = pl->floorHazard;
+
+
+
+
+
         if (rate == 0 && Player_InEmAura(pl) == 1) {
             rate = 2;
         }

@@ -755,6 +755,9 @@ void LobbyRoute_Level2UserOut(NetMsg msg, NetMsg *msgRef)
 
     memset(&user, 0, sizeof(user));
     LobbyNet_GetUserInOut(&user);
+#if PLATFORM_PC
+    found = LOBBY_ROOM_USER_COUNT; /* nobody of the room: nobody moves up (found was never set, and the list moved from wherever it said) */
+#endif
     for (i = 0; i < LOBBY_ROOM_USER_COUNT; i++) {
         if (gLobby->playersListed == 0 && memcmp(gLobby->players[i].id, user.id, LOBBY_USER_ID_LEN) == 0) {
             if (Lobby_GetPlace() != LOBBY_PLACE_LEVEL0 && gLobby->players[i].name[0] != 0) {

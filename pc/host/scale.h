@@ -18,6 +18,9 @@ typedef enum {
 int scale_mode_of(const char *word);
 int scale_strength_of(const char *word);   /* low 1, medium 2, high 3; -1 for another */
 
+/* The sharp mode's cubic: its edge for a strength (1 to 3). A development build's second renderer filters by the same on the graphics card. */
+double scale_edge(int strength);
+
 /* The sharp mode's filter: RGBA8 rows of SW x SH to DW x DH (strength 1 to 3). The rows are tight (SW * 4 bytes). WORKERS
  * more threads help (0: this one only). Returns 0, or -1 when memory fails (DST is then untouched). */
 int scale_resample(const uint8_t *src, int sw, int sh, uint8_t *dst, int dw, int dh, int strength, int workers);

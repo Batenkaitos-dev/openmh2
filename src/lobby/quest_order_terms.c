@@ -636,13 +636,13 @@ s32 Quest_CheckOrderTerms(u8 id, u8 ordering)
     case 74:
         return Player_CheckRequirement(pl, QUEST_REQ_THUNDER_RES_MAX, -15);
     case 75:
-        return Player_CheckRequirement(pl, QUEST_REQ_DRAGON_RES_MIN, 15);
-    case 76:
-        return Player_CheckRequirement(pl, QUEST_REQ_DRAGON_RES_MAX, -15);
-    case 77:
         return Player_CheckRequirement(pl, QUEST_REQ_ICE_RES_MIN, 15);
-    case 78:
+    case 76:
         return Player_CheckRequirement(pl, QUEST_REQ_ICE_RES_MAX, -15);
+    case 77:
+        return Player_CheckRequirement(pl, QUEST_REQ_DRAGON_RES_MIN, 15);
+    case 78:
+        return Player_CheckRequirement(pl, QUEST_REQ_DRAGON_RES_MAX, -15);
     case 79:
         if (gSave.money >= 50000 || ordering == 1) {
             return 1;

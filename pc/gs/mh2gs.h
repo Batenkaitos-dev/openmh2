@@ -93,6 +93,9 @@ typedef struct mh2gs_config {
      * every 5 minutes while the cache grows and at mh2gs_shutdown. NULL or empty: no file (the driver's own cache only).
      * Appended without a new ABI version, as pass was. */
     const char *pipeline_cache_path;
+    /* The graphics card, by its name in the settings (mh2gs_card.h); NULL: the library's own choice. A name no card has: mh2gs_init returns
+     * MH2GS_NO_CARD. With a name the pipeline cache's file has the card's number in its own name. Appended without a new ABI version, as pass was. */
+    const char *card;
 } mh2gs_config;
 
 enum { MH2GS_PASS_OFF = 0, MH2GS_PASS_ON = 1 };
@@ -123,6 +126,7 @@ typedef uint64_t (*mh2gs_vsync_fn)(uint32_t field, int readback);
 typedef int (*mh2gs_get_frame_fn)(uint64_t id, mh2gs_frame *out);
 typedef void (*mh2gs_read_fifo_fn)(void *dst, uint32_t qwords);
 typedef void (*mh2gs_shutdown_fn)(void);
+typedef int (*mh2gs_card_lost_fn)(void);
 typedef int64_t (*mh2gs_state_get_fn)(void *dst, size_t cap);
 typedef int (*mh2gs_state_set_fn)(const void *src, size_t len);
 typedef size_t (*mh2gs_state_size_fn)(void);
@@ -168,6 +172,9 @@ MH2GS_API int mh2gs_get_frame(uint64_t id, mh2gs_frame *out);
 /* Local->host transfer data (TRXDIR = 1), as read through the VIF1/GIF FIFO. */
 MH2GS_API void mh2gs_read_fifo(void *dst, uint32_t qwords);
 MH2GS_API void mh2gs_shutdown(void);
+/* 1: the graphics card's device is lost (its driver was started again), and nothing drawn from now on reaches a picture. What the game sent to the card is gone with it, so the
+ * renderer has no way back: no other function need be called after it, mh2gs_shutdown neither. Asks the driver, a few microseconds. A host finds it by name. */
+MH2GS_API int mh2gs_card_lost(void);
 MH2GS_API void mh2gs_interp_status_get(mh2gs_interp_status *out);
 
 /* The in-between pictures of one step (MH2GS_INTERP_ON only).
@@ -239,8 +246,9 @@ MH2GS_API int mh2gs_pass_wait(uint32_t ms);
 /* Save states. The renderer's part of a state: the GS's local memory (4 MB), the registers (the general and the
  * privileged ones, the GIF paths), the CLUT cache, and the texture code's copy of local memory (mh2tex). One
  * block, written by mh2gs_state_get and read by mh2gs_state_set, which a state file carries as the host's
- * section; its layout is mh2gs.cpp's, and only the
- * same build of mh2gs reads it back (the block says what it was made by). Like every call, both are made from
+ * section. Its layout is mh2gs.cpp's, in numbers in mh2gs_block.hpp: our own renderer writes and reads the same one, so
+ * a block goes from the one to the other, at any size of the picture and with or without texture packs. Another layout
+ * takes another MH2GS_STATE_VERSION, which the block and the host's identity (gs.c) hold. Like every call, both are made from
  * the thread that made the renderer, and the state is that of the ring records handled so far: call them
  * between records, after a VSync for a state at a VBlank. They wait for the GPU. Not saved, and rebuilt by the
  * frames that follow: the pictures kept for mh2gs_get_frame, the vertex queue (a primitive's start resets it),
@@ -250,9 +258,10 @@ enum {
     MH2GS_STATE_NO_RENDERER = -1,   /* no renderer (mh2gs_init failed or was not called) */
     MH2GS_STATE_BUSY = -2,          /* get: a transfer is half sent or half read; ask again after the next record */
     MH2GS_STATE_TOO_SMALL = -3,     /* get: cap is less than mh2gs_state_size() */
-    MH2GS_STATE_BAD = -4,           /* set: not a block of this build of mh2gs, or damaged */
+    MH2GS_STATE_BAD = -4,           /* set: not a block of this layout, or damaged */
     MH2GS_STATE_MISMATCH = -5       /* set: made with other settings (memory size) */
 };
+#define MH2GS_STATE_VERSION 1       /* the block's layout */
 /* The bytes mh2gs_state_get writes: the same every time in a session. 0 without a renderer. */
 MH2GS_API size_t mh2gs_state_size(void);
 /* Writes the block (at most cap bytes: use mh2gs_state_size). Returns its length, or an MH2GS_STATE_* code. */

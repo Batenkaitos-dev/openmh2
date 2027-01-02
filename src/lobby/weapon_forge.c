@@ -94,6 +94,40 @@ u16 Box_AddItem(SaveData *save, u8 type, u16 id, u16 level);
 /* The forge's opening, its top input and its make and upgrade steps are
  * built at optimization level 4, the rest of the file at the default. */
 #pragma optimization_level 4
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * Sets up the weapon forge when the workshop opens it: the model preview
  * starts hidden, and the workshop header's list-only flag is copied into
@@ -166,11 +200,19 @@ s32 WeaponForge_Input(u8 *task, u16 pad)
 
     switch (forge->step) {
     case FORGE_STEP_CHOOSE:
+
+
+
+
+
         if (pad & PAD_CIRCLE) {
             forge->previewOff = 1;
             forge->row = 0;
             if (forge->choice == FORGE_CHOICE_MAKE) {
                 forge->step = FORGE_STEP_MAKE;
+
+
+
                 WeaponForge_SetBladeKind(forge);
             } else {
                 EquipPreview_Reset();
@@ -184,7 +226,11 @@ s32 WeaponForge_Input(u8 *task, u16 pad)
             LobbySe_Play(LOBBY_SE_CANCEL);
             return MENU_CANCEL;
         } else {
+
+
+
             forge->choice = Menu_WrapUpDownSe(forge->choice, 2, LOBBY_SE_CURSOR);
+
         }
         break;
     case FORGE_STEP_UPGRADE:
@@ -210,6 +256,12 @@ s32 WeaponForge_Input(u8 *task, u16 pad)
                 return MENU_CANCEL;
             }
             forge->step = FORGE_STEP_CHOOSE;
+
+
+
+
+
+
             Chat_SetColor(-1);
             break;
         }
@@ -436,6 +488,71 @@ s32 WeaponForge_Confirm(u8 *task, u16 pad)
     return WeaponForge_UpgradeConfirm(forge, pad);
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * Applies the upgrade at the cursor to the box piece under the box cursor:
  * a blade or a bow becomes the chosen weapon at level 0, for its three
@@ -459,12 +576,24 @@ void WeaponForge_Upgrade(WeaponForgeWork *forge)
     piece = gSave.box[idx];
     switch (forge->upgradeKind) {
     case EQUIP_BLADE:
+
+
+
+
+
+
+
+
         piece = forge->upgrades[forge->cursor];
         cost = forge->upgradeCost[forge->cursor];
         for (i = 0; i < WEAPON_UP_MATS; i++) {
             Items_Take(forge->mats[forge->cursor].need[i].item, forge->mats[forge->cursor].need[i].count);
         }
         piece.level = 0;
+
+
+
+
 
 
 
@@ -684,7 +813,8 @@ s32 WeaponForge_CanMake(WeaponForgeWork *forge, s16 line)
 /*
  * Fills the forge list with page `page` of the recipes listed on the
  * current tab that pass the filter (seven a page), sets the line count and
- * the page count, and keeps the cursor on a line.
+ * the page count, and keeps the cursor on a line. With one of the pack's lists
+ * open the recipes are that list's, and the filter isn't asked.
  */
 void WeaponForge_LoadMakePage(WeaponForgeWork *forge, s32 page)
 {
@@ -704,8 +834,16 @@ void WeaponForge_LoadMakePage(WeaponForgeWork *forge, s32 page)
     listed = 0;
     recipeIdx = 0;
     while (type != FORGE_RECIPE_END) {
-        if (WeaponForge_IsListed(forge->row, recipe, recipeIdx) == 1) {
-            if ((forge->filter == 0 && Recipe_IsInList(recipe->type, recipe->id) == 0)
+        if (
+
+
+
+            WeaponForge_IsListed(forge->row, recipe, recipeIdx) == 1) {
+            if (
+
+
+
+                (forge->filter == 0 && Recipe_IsInList(recipe->type, recipe->id) == 0)
                 || (forge->filter == 1 && Recipe_IsInList(recipe->type, recipe->id) == 1)) {
 
 
@@ -1097,6 +1235,12 @@ s32 WeaponForge_UpgradeInput(WeaponForgeWork *forge, u16 pad)
             EquipPreview_Hide(1);
             forge->view = FORGE_UPGRADE_VIEW_COMPARE;
             WeaponForge_UpgradeDetail(forge);
+
+
+
+
+
+
             break;
         case MENU_CANCEL:
             forge->subStep = FORGE_UPGRADE_BOX;
@@ -1107,6 +1251,21 @@ s32 WeaponForge_UpgradeInput(WeaponForgeWork *forge, u16 pad)
             break;
         }
         break;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     case FORGE_UPGRADE_ASK:
         if (pad & PAD_R1) {
             if (forge->detailPages > 1) {
@@ -1462,6 +1621,42 @@ const char gForgeTextFmt[3] = {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * Loads what the box piece under the cursor can become: for a blade or a
  * bow, each next weapon of its upgrade entry that may be forged, with its
@@ -1483,6 +1678,9 @@ void WeaponForge_LoadUpgrades(WeaponForgeWork *forge)
         forge->upgradeKind = EQUIP_BLADE;
         forge->upgradeEntry = BLADE_UP(gSave.box[idx].id);
         forge->count = 0;
+
+
+
         for (i = 0; i < FORGE_UPGRADE_LINES; i++) {
             if (forge->upgradeEntry->next[i] != 0 && WeaponForge_IsUnlocked(type, forge->upgradeEntry->next[i]) == 1) {
                 memset(&forge->upgrades[forge->count], 0, sizeof(EquipItem));
@@ -1767,6 +1965,17 @@ s32 WeaponForge_CanUpgrade(WeaponForgeWork *forge, s16 line)
 
     } else {
         upgrade = forge->upgrades[line];
+
+
+
+
+
+
+
+
+
+
+
         if (Equip_TestFlag(&upgrade, EQUIP_FLAG_MADE) == 0) {
             Equip_SetFlag(&upgrade, EQUIP_FLAG_NEW);
             Equip_SetFlag(&upgrade, EQUIP_FLAG_MADE);
@@ -2009,10 +2218,31 @@ void WeaponForge_DrawUpgradeDetail(WeaponForgeWork *forge, s32 x, s16 y)
             EquipDetail_Draw(&gPlayers[gScene.localPlayer], 310, 58, forge->detailPage);
             return;
         }
+
+
+
+
         Win_DrawText(304, 352, 316, 80, 0xBDB59F6C, 0xA0202020, gForgeTexts[FORGE_TEXT_PICK_UPGRADE_KIND]);
+
         break;
+
+
+
+
+
+
+
+
     case FORGE_UPGRADE_ASK:
         EquipCompare_Draw(&gSave.box[idx], &shownItem, 310, y + 4, forge->detailPage | 0x50);
+
+
+
+
+
+
+
+
         if (forge->upgradeKind == EQUIP_BLADE) {
             text = Text_FillDollar(gForgeTexts[FORGE_TEXT_MATERIALS_FEE_ASK], forge->upgradeCost[forge->cursor]);
         } else {
@@ -2067,7 +2297,11 @@ void WeaponForge_DrawUpgrades(WeaponForgeWork *forge, s16 x, s16 y)
     s16 i;
     s16 lineY = y;
 
+
+
+
     if (forge->upgradeEntry->next[0] == 0 || forge->count == 0) {
+
         Font_SetColor(0x807F7F7F);
         Font_SetPos(Text_CenterX(gForgeTexts[FORGE_TEXT_NO_UPGRADE], x + 138, 17), y + 51);
         Text_PrintfColored(gForgeTexts[FORGE_TEXT_NO_UPGRADE]);
@@ -2088,6 +2322,18 @@ void WeaponForge_DrawUpgrades(WeaponForgeWork *forge, s16 x, s16 y)
             }
             lineY += 20;
             Font_SetPos(x + 14, lineY);
+
+
+
+
+
+
+
+
+
+
+
+
             Text_PrintfColored(Equip_GetName(upgrade->type, upgrade->id));
             Font_SetPos(x + 200, lineY);
             Text_PrintfColored(gForgePriceFmt, cost);
@@ -2128,6 +2374,8 @@ void WeaponForge_DrawGunMods(WeaponForgeWork *forge, s32 idx, s16 x, s16 y)
             } else {
                 Font_SetColor(0x807F7F7F);
             }
+
+
 
 
 
@@ -2209,7 +2457,11 @@ void WeaponForge_DrawUpgradePanel(WeaponForgeWork *forge, s16 x, s16 y)
             }
             WeaponForge_DrawUpgrades(forge, x, y);
             shownItem = forge->upgrades[forge->cursor];
+
+
+
             if (forge->upgradeEntry->next[0] == 0 || forge->count == 0) {
+
                 return;
             }
             break;
@@ -2230,8 +2482,28 @@ void WeaponForge_DrawUpgradePanel(WeaponForgeWork *forge, s16 x, s16 y)
             Font_SetColor(0x807F7F7F);
             Font_SetPos(textX += 70, panelY + 124);
             type = &shownItem.type;
+
+
+
+
+
+
+
+
+
+
             Text_PrintfColored(gForgeTextFmt, Equip_GetName(*type, *id));
+
             Font_SetPos(textX, panelY + 144);
+
+
+
+
+
+
+
+
+
             Text_PrintfColored("%s%s%3d", gCountLabels[COUNT_LABEL_HELD], gLobbyWords[LOBBY_WORD_TIMES], Box_CountEquip(*type, *id));
         }
         break;
@@ -2329,6 +2601,11 @@ void WeaponForge_DrawMakeListFull(WeaponForgeWork *forge, s16 x, s16 y)
                 Text_PrintfColored("%-20s %6d%s", gGameMenuLabels[MENU_LABEL_UNKNOWN_NAME], WEAPON_RANDOM_PRICE, gLobbyWords[LOBBY_WORD_ZENNY]);
 
             } else {
+
+
+
+
+
                 Text_PrintfColored("%-20s %6d%s", Equip_GetName(recipe->type, recipe->id), Equip_HalfPrice(recipe->type, recipe->id), gLobbyWords[LOBBY_WORD_ZENNY]);
             }
             rowY += 22;
@@ -2404,6 +2681,9 @@ void WeaponForge_DrawMakeList(WeaponForgeWork *forge, s16 x, s16 y)
                 Text_PrintfColored("%6d%s", WEAPON_RANDOM_PRICE, gLobbyWords[LOBBY_WORD_ZENNY]);
 
             } else {
+
+
+
                 Text_PrintfColored("%-20s", Equip_GetName(recipe->type, recipe->id));
                 Font_SetPos((s16)textX + 178, rowY);
                 Text_PrintfColored("%6d%s", Equip_HalfPrice(recipe->type, recipe->id), gLobbyWords[LOBBY_WORD_ZENNY]);
@@ -2413,6 +2693,52 @@ void WeaponForge_DrawMakeList(WeaponForgeWork *forge, s16 x, s16 y)
         } while (i < forge->count);
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /*
  * Draws the forging page for the make step: the class choice, then the
@@ -2432,11 +2758,18 @@ void WeaponForge_DrawMake(WeaponForgeWork *forge)
     ForgeRecipe *recipe;
 
     memset(&item, 0, sizeof(item));
+
+
+
+
+
+
     if (forge->subStep != FORGE_MAKE_TAB) {
+
+
+
+
         Font_SetSpacing(22, 22);
-
-
-
         Menu_DrawLabelBar(10, 18, 190, 0xFFB0B000, gWeaponClassTexts[forge->row], 2, 1);
 
         Menu_DrawMoney(480, 16, 0);
@@ -2547,6 +2880,25 @@ void WeaponForge_DrawMakeMaterials(WeaponForgeWork *forge, s16 x, s16 y)
     }
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * Draws the weapon workshop by its step: the forge/upgrade choice, the
  * upgrade pages (the chosen weapon's detail and the upgrade box), or the
@@ -2560,7 +2912,11 @@ void WeaponForge_Draw(u8 *work)
     switch (forge->step) {
     case FORGE_STEP_CHOOSE:
         Font_SetSpacing(20, 20);
+
+
+
         Menu_DrawLabelList(460, gWeaponForgeTexts, 2, forge->choice, 0xFFB0B000);
+
         break;
     case FORGE_STEP_UPGRADE:
         WeaponForge_DrawUpgradeDetail(forge, (s16)(forge->detailWin.pos + 10), 50);

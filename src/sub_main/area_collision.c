@@ -115,6 +115,9 @@ void Area_LoadTables(s32 id)
     memcpy(dst, (void *)Pack_GetPart(buf, 0), Pack_PartSize(buf, 0));
     AreaTable_Relocate(dst);
     dst = gSysSettings.extraBuf;
+
+
+
     memcpy(dst, (void *)Pack_GetPart(buf, 1), Pack_PartSize(buf, 1));
     AreaTable2_Relocate(dst);
 }
@@ -2916,7 +2919,7 @@ void Obj_UpdateLightColors(u8 floorKind, f32 *pos, ObjHead *obj)
         *dst = NULL;
         return;
     }
-    if (zone && (zones = gAreaLightZones[id]) != NULL) {
+    if (zone && (zones = AREA_AT(AT_LZONES, gAreaLightZones, id)) != NULL) {
         zoneRec = &zones[zone];
         dist = Vec_Distance(zoneRec->pos, pos);
         if (dist <= zoneRec->far) {
@@ -2927,7 +2930,7 @@ void Obj_UpdateLightColors(u8 floorKind, f32 *pos, ObjHead *obj)
             }
             return;
         }
-    } else if (zone2 && (zones = gAreaLightZones2[id]) != NULL) {
+    } else if (zone2 && (zones = AREA_AT(AT_LZONES2, gAreaLightZones2, id)) != NULL) {
         zoneRec = &zones[zone2];
         dist = Vec_Distance(zoneRec->pos, pos);
         if (dist <= zoneRec->far) {

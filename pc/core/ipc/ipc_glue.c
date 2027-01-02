@@ -58,6 +58,9 @@ static void PadFromHost(void)
     IpcPad in;
     IoPadState st;
     u32 i;
+
+
+
     Ipc_ReadPad(0, &in);
     st.connected = 1;
     if (in.connected) {
@@ -84,6 +87,11 @@ static void PadFromHost(void)
         for (i = 0; i < 12; i++)
             cp.pressure[i] = st.pressure[i];
         PalCtl_Run(&gPalCtlCtx, Kern_VblankCount(), &cp);
+
+
+
+
+
         PalMenuStick_Run(&gPalCtlCtx, Kern_VblankCount(), &cp);   /* the option menu_stick (off: the pad as it is) */
         st.buttons = cp.buttons;
         st.rx = cp.rx;
@@ -95,6 +103,12 @@ static void PadFromHost(void)
     }
     Io_PadSetState(0, &st);
     /* the modern camera's stick: two signed bytes of the host's pad record (zeros from a host that has none; at rest or off) */
+
+
+
+
+
+
     Pal_CamStickInput(in.connected ? (s8)in.camTurn : 0, in.connected ? (s8)in.camTilt : 0);
 }
 

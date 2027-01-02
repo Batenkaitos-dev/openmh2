@@ -3431,6 +3431,18 @@ void EmDiablos_Status2SandGetUp(Em *em)
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * EM_DMG_ATTACK13 (EmDiablos_ChangeState ends all statuses): Em_SetHold2 each
  * frame; DIAB_MOT_FLINCH without root motion to frame 52, then
@@ -4426,6 +4438,10 @@ void EmDiablos_RunReactState(Em *em, EmWork *work)
 
 
 
+
+
+
+
     case DIAB_REACT_HOLD2:
         EmDiablos_Hold2Flinch(em);
         break;
@@ -4602,6 +4618,14 @@ void EmDiablos_Update(Em *em)
             EmDiablos_ChangeState(em, EM_GROUP_REACT, DIAB_REACT_HOLD2, EM_SYNC_OWNER);
         }
         break;
+
+
+
+
+
+
+
+
 
 
 

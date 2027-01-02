@@ -57,6 +57,8 @@ static f32 *sDrawLight;                  /* the render state's copy of the light
 static f32 sLightPose[3], sLightGame[3];  /* the replaced view's, the game's, each of length 1 as Gs_SetState makes the copy */
 static s32 sHaveGame;
 static f32 sGameEye[3], sGameAt[3], sGameFov;
+static s32 sSheets;                       /* the game's camera matrix is replaced (Pal_FreecamSheet): */
+static f32 sGameCam[16], sFreeCam[16];    /* the game's, and the free camera's (the axes in rows 0 to 2, the eye in row 3) */
 
 
 
@@ -209,6 +211,7 @@ void Pal_FreecamBegin(const PalFreecamObjs *o)
     u32 hide;
     sActive = 0;
     sHide = 0;
+    sSheets = 0;
     if (!sField) {
         return;
     }
@@ -258,6 +261,9 @@ void Pal_FreecamBegin(const PalFreecamObjs *o)
     Mtx_Identity(yawm);
     Mtx_SetRotXYZ(yawm, 0.0f, ang, 0.0f);
     SwapIn(o->viewCopy, view, 64);
+    memcpy(sGameCam, o->camMatrix, 64);
+    memcpy(sFreeCam, inv, 64);
+    sSheets = 1;
     SwapIn(o->camMatrix, inv, 64);
     SwapIn(o->camYaw, yawm, 64);
     SwapIn(o->eye, eye, 12);
@@ -277,10 +283,47 @@ void Pal_FreecamBegin(const PalFreecamObjs *o)
     }
 }
 
+/*
+ * The sheets of haze and the sun's glare hang before the camera: the update puts them there, before the game's own (AreaAtmos_Update), and the draw turns them to the camera it finds. So with the free
+ * camera on they stood where the game's camera is. POS is a sheet's place; the answer is its place before the free camera: at the same distance toward POINT (the sun), or with no POINT at the same place
+ * in the camera's own view. POS itself while the game's camera draws. The game's memory keeps its own.
+ */
+const f32 *Pal_FreecamSheet(const f32 *pos, const f32 *point)
+{
+    static f32 at[3];
+    f32 rel[3], to[3], len;
+    s32 i, k;
+    if (!sSheets) {
+        return pos;
+    }
+    for (i = 0; i < 3; i++) {
+        rel[i] = pos[i] - sGameCam[12 + i];
+        at[i] = sFreeCam[12 + i];
+    }
+    if (point) {
+        for (i = 0; i < 3; i++) {
+            to[i] = point[i] - sFreeCam[12 + i];
+        }
+        len = Len3(to);
+        for (i = 0; i < 3 && len > 1e-3f; i++) {
+            at[i] += to[i] * (Len3(rel) / len);
+        }
+        return at;
+    }
+    for (k = 0; k < 3; k++) {
+        const f32 along = rel[0] * sGameCam[k * 4] + rel[1] * sGameCam[k * 4 + 1] + rel[2] * sGameCam[k * 4 + 2];
+        for (i = 0; i < 3; i++) {
+            at[i] += along * sFreeCam[k * 4 + i];
+        }
+    }
+    return at;
+}
+
 void Pal_FreecamEnd(void)
 {
     s32 i;
     sHide = 0;
+    sSheets = 0;
     Pal_HudHide(0);
     if (!sSwapped) {
         return;

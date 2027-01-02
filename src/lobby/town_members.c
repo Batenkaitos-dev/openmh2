@@ -38,6 +38,7 @@
 #include "game_util.h"
 #include "hunter_card.h"
 #include "lobby_queries.h"
+#include "pal_net.h"
 #include "lock_on_mark.h"
 #include "mem_util.h"
 #include "my_house.h"
@@ -165,7 +166,7 @@ void TownPc_AddJoined(void)
     s32 off;
     NetUser *idSource;
 
-    if (Game_IsOnline() != 0) {
+    if (Game_OthersHere() != 0) {
         for (i = 0, member = gNetUsers, off = 0, idSource = gNetUsers; i < LOBBY_MEMBER_COUNT; i++, member++, off += sizeof(NetUser), idSource++) {
             if ((s8)gLobby->lookPending[i] == 0 && member->id[0] != 0) {
                 LobbyState *base = (LobbyState *)((u8 *)gLobby + off);
@@ -233,7 +234,11 @@ void TownPc_SyncMembers(void)
     if (Area_HasTownPcs(gScene.area) == 1) {
         for (i = 0, pl = gPlayers; i < LOBBY_MEMBER_COUNT; i++, pl++) {
             if (pl->active != 0 && (s8)gLobby->pcLoaded[i] == 0 && Lobby_IsLookPending(pl->index) == 0) {
-                if (Area_IsOnlineHouse(pl->area) == 1) {
+                if (Area_IsOnlineHouse(pl->area) == 1
+#if PLATFORM_PC
+                    && Pal_FriendsHere() == 0   /* a friend in the village is never waited for in a house: at once would be over another's load that is under way, in the same buffer */
+#endif
+                ) {
                     TownPc_LoadModelNow(pl);
                 } else {
                     TownPc_StartLoad(pl);

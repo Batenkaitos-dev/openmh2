@@ -35,7 +35,8 @@ enum AttackKind {
     ATTACK_ROAR_STRONG = 0x15, /* PL_REACT_ROAR_STRONG; only skill SKILL_ROAR_GUARD_ALL blocks it */
     ATTACK_INHALE = 0x16,    /* pulls the player in (PL_REACT_INHALED) */
     ATTACK_TOSS_HIGH = 0x17, /* as ATTACK_TOSS (seen: the same reactions) */
-    ATTACK_CURE_STATUS6 = 0x18 /* clears the player's status6Timer */
+    ATTACK_CURE_STATUS6 = 0x18, /* clears the player's status6Timer */
+    ATTACK_QUAKE_DEEP = 0x1A /* a pack monster's: PL_REACT_QUAKE_DEEP; SKILL_QUAKE_GUARD blocks it, and in the air it does nothing */
 };
 
 /* ObjAttach.kind: the families of attack objects (each family's Create sets
@@ -269,9 +270,9 @@ enum ObjAttachState {
 #define ELEMF_FIRE        0x0010
 #define ELEMF_WATER       0x0020
 #define ELEMF_THUNDER     0x0040
-#define ELEMF_ICE         0x0080
+#define ELEMF_DRAGON      0x0080
 #define ELEMF_MASH        0x0100  /* adds the power to mashBuildupHit */
-#define ELEMF_DRAGON      0x0200
+#define ELEMF_ICE         0x0200
 #define ELEMF_STATUS6     0x0400  /* sets the target's status6Hit (30 s) */
 #define ELEMF_STATUS8     0x0800  /* sets the target's status8Hit */
 #define ELEMF_STATUS7     0x1000  /* sets the target's status7Hit (30 s) */
@@ -337,10 +338,10 @@ typedef struct ObjAttach {
     s8 hitYawOfs;               /* 0x066: degrees added to the object's yaw for the target's hitAngle, unless attrs 0x10 (ObjAttach_SetHitHeading) */
     u8 unk067[0x068 - 0x067];
     u8 hitForce;                /* 0x068: copied to the target's hitForce (ObjAttach_DamagePlayer, ObjAttach_DamageEm) */
-    u8 hitMarks;                /* 0x069: mark bits ORed into the target's partFlags: 1 a critical hit (with flag 0x40), 2, 8; on a player 4 fire, 0x10 water, 0x40 thunder, 0x20 ice, 0x80 dragon pick the resistance (ObjAttach_DamagePlayer) */
+    u8 hitMarks;                /* 0x069: mark bits ORed into the target's partFlags: 1 a critical hit (with flag 0x40), 2, 8; on a player 4 fire, 0x10 water, 0x40 thunder, 0x20 dragon, 0x80 ice pick the resistance (ObjAttach_DamagePlayer) */
     u8 hitListNo;               /* 0x06A: the index into the kind tables hitList is taken from (hitList = BlangongaAttack_HitShapes[it] and the like, Setup functions) */
     u8 hitSe;                   /* 0x06B: the hit sound kind: 255 none; on a player 1 sound 32, others 33 (ObjAttach_DamagePlayer); on a monster by kind (ObjAttach_DamageEm) */
-    u16 elementFlags;           /* 0x06C: the element bits (ELEMF_*): ELEMF_FIRE, ELEMF_WATER, ELEMF_THUNDER, ELEMF_ICE and ELEMF_DRAGON take elementPower (ObjAttach_DamageEm); the status bits ELEMF_EM_STATUS2, ELEMF_POISON, ELEMF_EM_STATUS4, ELEMF_EM_STATUS1 and ELEMF_MASH add elementPower to the target's hit amounts, ELEMF_STATUS6, ELEMF_STATUS7 and ELEMF_STATUS8 set status 6, 7 and 8 (Em_ApplyHitStatus); ObjAttach_HitEffects picks the hit effect from them; BowArrow_ApplyCoating sets them */
+    u16 elementFlags;           /* 0x06C: the element bits (ELEMF_*): ELEMF_FIRE, ELEMF_WATER, ELEMF_THUNDER, ELEMF_DRAGON and ELEMF_ICE take elementPower (ObjAttach_DamageEm); the status bits ELEMF_EM_STATUS2, ELEMF_POISON, ELEMF_EM_STATUS4, ELEMF_EM_STATUS1 and ELEMF_MASH add elementPower to the target's hit amounts, ELEMF_STATUS6, ELEMF_STATUS7 and ELEMF_STATUS8 set status 6, 7 and 8 (Em_ApplyHitStatus); ObjAttach_HitEffects picks the hit effect from them; BowArrow_ApplyCoating sets them */
     u8 elementPower;            /* 0x06E: the element value for elementFlags (ObjAttach_DamageEm: fire = it, ...) */
     u8 hitFx;                   /* 0x06F: low 6 bits: the hit effect kind (HitSplash_CreateByHitFx, HitSpark_Spawn in ObjAttach_HitEffects); HITFX_CRITICAL a critical hit, HITFX_WEAK a weak hit (the debug prints of ObjAttach_DamageEm) */
     u8 hitStop;                 /* 0x070: the hit stop: the hitter hitStopAdd (times 3 in some cases) and hitSlowTimer, the target hitStopAdd (ObjAttach_DamageEm, ObjAttach_DamagePlayer) */

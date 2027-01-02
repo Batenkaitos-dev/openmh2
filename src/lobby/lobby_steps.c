@@ -46,6 +46,7 @@
 #include "server_name.h"
 #include "town_members.h"
 #include "libc.h"
+#include "pal_net.h"
 
 s32 LobbyNet_GetErrText(s8 *);
 extern QuestRecord gQuestRecord;
@@ -1684,18 +1685,29 @@ void LobbyStep_Level2UsersDone(NetMsg msg, NetMsg *msgPtr)
  * gNetUsers[localPlayer] and is sent whole (LobbyReq_HunterCard, 6190).
  * The replies are ignored (Lobby_IgnoreReply). Clears gLobbyTextDirty.
  * Returns 0. text holds 224 bytes, but sizeof(UserText) are compared and copied
- * from it, as in the game's code.
+ * from it, as in the game's code; on the PC it is whole and cleared, as in
+ * Lobby_UpdatePlayerText.
  */
 s32 HunterCard_SendChanged(void)
 {
+#if PLATFORM_PC
+    u8 text[sizeof(UserText)];
+#else
     u8 text[224];
+#endif
     u8 colorMode;
     u8 newColor;
 
     if (Game_IsOnline() == 0) {
         return 0;
     }
+#if PLATFORM_PC
+    memset(text, 0, sizeof(text));
+#endif
     HunterCard_Build(text);
+#if PLATFORM_PC
+    Pal_NetMyCard(text); /* net play: here alone the game sends a card it has not put right */
+#endif
     if (memcmp(text, gPlayerText.raw, sizeof(UserText)) == 0) {
         return 0;
     }
@@ -1778,11 +1790,18 @@ void HunterCard_SendOnlineMark(void)
  */
 void HunterCard_SendPart(u16 offset, u16 count)
 {
+#if PLATFORM_PC
+    char text[sizeof(UserText)];
+#else
     char text[224];
+#endif
     u8 *newText;
     u32 pos;
 
     if (Game_IsOnline() != 0) {
+#if PLATFORM_PC
+        memset(text, 0, sizeof(text)); /* the copies go out whole at the next login */
+#endif
         HunterCard_Build((u8 *)text);
         HunterCard_Sanitize((u8 *)text);
         pos = offset;

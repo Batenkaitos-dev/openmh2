@@ -42,6 +42,10 @@
 #include "engine_util.h"
 #include "image.h"
 #include "pal.h"
+#include "pal_net.h"
+
+
+
 
 /* Key repeat state of a pad (Pad_KeyRepeat). */
 typedef struct KeyRepeat {
@@ -936,6 +940,11 @@ void Text_SetColor(s16 color)
             Font_SetPal(0);
             Font_SetColor(gTextCodeColors[color]);
         }
+
+
+
+
+
     } else {
         Font_SetColorIndex(color);
     }
@@ -1037,6 +1046,11 @@ void Text_DrawColored(char *text)
                     len = Str_Length(rest);
                     if (len != 0) {
                         Font_SetPos(x, y);
+#if PLATFORM_PC
+                        if (Pal_NetPlay()) {
+                            Font_Printf("%s", PC_TEXT_RUN(rest)); /* another player's words may be in it: never the format */
+                        } else
+#endif
                         Font_Printf(PC_TEXT_RUN(rest));
                         x += (s16)(len * (size / 2.0f));
                     }
@@ -1051,6 +1065,11 @@ void Text_DrawColored(char *text)
     } while (tilde != NULL);
     if (Str_Length(buf) != 0) {
         Font_SetPos(x, y);
+#if PLATFORM_PC
+        if (Pal_NetPlay()) {
+            Font_Printf("%s", PC_TEXT_RUN(buf));
+        } else
+#endif
         Font_Printf(PC_TEXT_RUN(buf));
     }
 }

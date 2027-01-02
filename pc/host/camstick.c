@@ -239,7 +239,14 @@ void camstick_apply_at(Mh2IpcPad *pad, uint64_t vb)
     c.speed = cs_clamp(c.speed, 10, 100);
     c.smooth = g_cfg.camera_smooth != 0;
     c.tilt_speed = SM_TILT_SPEED;
+
+
+
     camstick_map(&c, pad, vb);
+
+
+
+
 }
 
 void camstick_apply(Mh2IpcPad *pad)

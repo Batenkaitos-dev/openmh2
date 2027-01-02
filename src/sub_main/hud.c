@@ -39,6 +39,7 @@
  * the status page's comment editor), which are menus too. So the file stays whole.
  */
 #include "common.h"
+#include "pal_net.h"
 #include "window.h"
 #include "chat_log.h"
 #include "em.h"
@@ -59,6 +60,7 @@
 #include "render_state.h"
 #include "sound.h"
 #include "area.h"
+#include "content_chill.h"
 
 
 
@@ -72,6 +74,7 @@
 #include "sprite_queue.h"
 #include "box_menu.h"
 #include "content_map.h"
+#include "content_area.h"
 #include "camera.h"
 #include "game_menu.h"
 #include "kbd.h"
@@ -501,6 +504,9 @@ void FieldMenu_Open(void)
         }
     } else {
         gHudState->fieldMenuCount = FIELD_MENU_ENTRIES_ONLINE;
+#if PLATFORM_PC
+        Pal_FriendsMenu();   /* a hunt with friends goes on under the menu, and says so the first time */
+#endif
     }
     Shake_Start(SHAKE_FIELD_MENU, SHAKE_AXIS_X, 180.0f);
     gHudState->fadeActive = 0;
@@ -5231,8 +5237,8 @@ void Map_DrawArea(f32 x, s16 y, f32 scale)
     Sprite_Draw((struct Sprite *)&sprite);
     if (Quest_IsVersus() != 1) {
         if (gHudState->mapHalf == (u8)Map_GetHalf(gScene.map, CAMP_AREA())) {
-            posX = scaleX * gMapDrawScales[MAP_LIKE(gScene.map)][0];
-            posY = scaleZ * gMapDrawScales[MAP_LIKE(gScene.map)][1];
+            posX = scaleX * MAP_UI(gScene.map, MAP_UI_CAMP_X, gMapDrawScales[MAP_LIKE(gScene.map)][0]);
+            posY = scaleZ * MAP_UI(gScene.map, MAP_UI_CAMP_Z, gMapDrawScales[MAP_LIKE(gScene.map)][1]);
             Map_DrawMarker(x + posX, y + posY);
         }
     }
@@ -5267,7 +5273,7 @@ extern MapPoint gMapPoints80[];
  * 129 come from gMapPoints80). */
 static void Map_GetPoint(f32 *x, f32 *y, f32 *z, s32 id)
 {
-    MapPoint *point = &gMapPoints[id];
+    MapPoint *point = &AREA_AT(AT_MAPPOINT, gMapPoints, id);
 
     if (gScene.map == MAP_TOWER_C && (id == 128 || id == 129)) {
         point = &gMapPoints80[id - 128];
@@ -5433,9 +5439,9 @@ void Map_DrawZoomed(f32 x, s16 y)
     Sprite_Draw((struct Sprite *)&sprite);
     if (Quest_IsVersus() != 1) {
         if (gHudState->mapHalf == (u8)Map_GetHalf(gScene.map, CAMP_AREA())) {
-            relU = 240.0f * (gHudState->mapScaleX * gMapDrawScales[MAP_LIKE(gScene.map)][0]) - viewU;
+            relU = 240.0f * (gHudState->mapScaleX * MAP_UI(gScene.map, MAP_UI_CAMP_X, gMapDrawScales[MAP_LIKE(gScene.map)][0])) - viewU;
             if (relU >= 0.0f && relU <= 44.8f) {
-                relV = 240.0f * (gHudState->mapScaleZ * gMapDrawScales[MAP_LIKE(gScene.map)][1]) - viewV;
+                relV = 240.0f * (gHudState->mapScaleZ * MAP_UI(gScene.map, MAP_UI_CAMP_Z, gMapDrawScales[MAP_LIKE(gScene.map)][1])) - viewV;
                 if (relV >= 0.0f && relV <= 44.8f) {
                     iconX = x + 0.75f * (5.0f * relU);
                     iconY = y + 0.75f * (5.0f * relV);
@@ -5494,7 +5500,7 @@ void Hud_DrawMap(void)
     }
     y = gChatInputMode == 0 ? 60 : 182;
     if (gHudState->mapZoomed == 0) {
-        Map_DrawArea(400.0f + gMapAreaOffsetX[MAP_LIKE(gScene.map)], y + gMapAreaOffsetY[MAP_LIKE(gScene.map)], 0.7f);
+        Map_DrawArea(400.0f + MAP_UI(gScene.map, MAP_UI_OFS_X, gMapAreaOffsetX[MAP_LIKE(gScene.map)]), y + MAP_UI(gScene.map, MAP_UI_OFS_Y, gMapAreaOffsetY[MAP_LIKE(gScene.map)]), 0.7f);
         Hud_DrawGlowEffect();
     } else {
         Map_DrawZoomed(456.0f, y);
@@ -6518,6 +6524,14 @@ void Hud_DrawPlayerStatus(Player *pl, s16 y, f32 x)
 
 extern IconUV gStatusIconUVs[];
 
+
+
+
+
+#define STATUS_ICONS 15
+#define STATUS_MASK mask
+
+
 /* Draws the status icon of party slot `slot` at x, y: it cycles through
  * the set bits of `mask` (15 statuses, the icons of gStatusIconUVs), 20
  * frames each, and resets the slot's timer when no bit is set. */
@@ -6528,29 +6542,42 @@ void Hud_DrawStatusIcon(u16 mask, s32 slot, u32 x, u16 y)
     s16 *timerPtr;
     s32 cur;
 
+
+
+
+
+
+
+
+
+
+
+
+
     if (mask & 0x7FFF) {
+
         u8 k = slot;
 
         /* The cast (to the field's own type) is for the match: the add takes the index first. */
         timerPtr = &((s16 *)gHudState->statusTimer)[k];
         cur = *timerPtr;
         if (cur < 0) {
-            for (cur = 0; cur < 15U; cur++) {
-                if (!(mask & (1 << cur)) == 0) {
+            for (cur = 0; cur < (u32)STATUS_ICONS; cur++) {
+                if (!(STATUS_MASK & (1 << cur)) == 0) {
                     gHudState->statusIcon[k] = cur;
                     gHudState->statusTimer[k] = 20;
                     break;
                 }
             }
-        } else if ((mask & (1 << gHudState->statusIcon[k])) && cur > 0) {
+        } else if ((STATUS_MASK & (1 << gHudState->statusIcon[k])) && cur > 0) {
             *timerPtr = cur - 1;
         } else {
-            for (cur = 15; cur != 0; cur--) {
+            for (cur = STATUS_ICONS; cur != 0; cur--) {
                 (gHudState->statusIcon[k])++;
-                if (gHudState->statusIcon[k] >= 15) {
+                if (gHudState->statusIcon[k] >= STATUS_ICONS) {
                     gHudState->statusIcon[k] = 0;
                 }
-                if (mask & (1 << gHudState->statusIcon[k])) {
+                if (STATUS_MASK & (1 << gHudState->statusIcon[k])) {
                     gHudState->statusTimer[k] = 20;
                     break;
                 }
@@ -6561,6 +6588,22 @@ void Hud_DrawStatusIcon(u16 mask, s32 slot, u32 x, u16 y)
         rect.w = 25;
         rect.h = 20;
         rect.color = 0xFFFFFFFF;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
         iconUV = &gStatusIconUVs[gHudState->statusIcon[k]];
         rect.uv0 = iconUV->uv0;
         rect.uv1 = iconUV->uv1;
@@ -6847,6 +6890,11 @@ void Hud_DrawHealthStamina(void)
         hpColor = Hud_HealthBarColor(pl);
         break;
     }
+
+
+
+
+
     gauge.x = 119.0f;
     gauge.y = 21;
     gauge.len = 288.0f;
@@ -7028,6 +7076,11 @@ u32 Hud_StaminaColor(s16 kind, Player *pl)
             }
             speed = gHudGaugeFlashSpeeds[col][lvl];
         }
+
+
+
+
+
     }
     if (speed != 0) {
         gHudState->staminaBlink += speed;
@@ -7158,10 +7211,18 @@ void Hud_DrawWeaponBox(void)
     sprite.color = 0xFFFFFFFF;
     sprite.u0 = 192;
     sprite.u1 = 255;
+
+
+
     sprite.v0 = gSharpnessBarV[sharpness];
+
     sprite.v1 = sprite.v0 + 14;
     Sprite_Draw((struct Sprite *)&sprite);
+
+
+
     mask = gSharpnessGlowMasks.glowMasks[sharpness];
+
     if (mask != 0) {
         Gfx_SetTexFilter(GFX_TEX_BILINEAR);
         Gfx_SetBlend(GFX_BLEND_SRC_ALPHA, GFX_BLEND_ONE);
@@ -7176,6 +7237,48 @@ void Hud_DrawWeaponBox(void)
         Gfx_SetBlend(GFX_BLEND_SRC_ALPHA, GFX_BLEND_INV_SRC_ALPHA);
     }
     switch (pl->weaponType) {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

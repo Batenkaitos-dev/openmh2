@@ -217,6 +217,24 @@ s32 Io_Option(s32 argc, char **argv, s32 i)
     return 2;
 }
 
+const char *Io_CardOption(int port)
+{
+    return g_optCard[port & 1];
+}
+
+/* The cards the command line names, read before the rest of io's options: the content core looks beside them when it starts, and io starts after it. */
+void Io_CardOptions(s32 argc, char **argv)
+{
+    s32 i;
+    for (i = 1; i + 1 < argc; i++) {
+        if (StrEq(argv[i], "--memcard1")) {
+            g_optCard[0] = argv[++i];
+        } else if (StrEq(argv[i], "--memcard2")) {
+            g_optCard[1] = argv[++i];
+        }
+    }
+}
+
 int Io_Start(void)
 {
     const char *disc = g_optDisc;

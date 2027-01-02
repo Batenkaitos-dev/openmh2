@@ -9,6 +9,7 @@
 #include "common.h"
 #include "sprite.h"
 #include "scene.h"
+#include "content_skill.h"
 #include "player.h"
 #include "pad.h"
 #include "prim.h"
@@ -29,6 +30,9 @@
 #include "font.h"
 #include "menu_util.h"
 #include "libc.h"
+
+
+
 /* The whole file is compiled at optimization level 4: its functions match only so. */
 #pragma optimization_level 4
 
@@ -91,12 +95,20 @@ void Player_RemoveUnwearable(Player *pl)
     }
 }
 
+
+
+
+
 /* A blade's element or status: *out gets its kind (elements 0..4, the
  * statuses from 5; -1 none) and the value is returned (-1 none). */
 static s32 BladeData_ElementKind(BladeData *data, s16 *out)
 {
     if (data->elementType != 0) {
+
+
+
         *out = data->elementType - 1;
+
         return data->elementValue;
     }
     if (data->statusType != 0) {
@@ -111,7 +123,11 @@ static s32 BladeData_ElementKind(BladeData *data, s16 *out)
 static s32 GunData_ElementKind(GunData *data, s16 *out)
 {
     if (data->elementType != 0) {
+
+
+
         *out = data->elementType - 1;
+
         return data->elementValue;
     }
     *out = -1;
@@ -182,6 +198,14 @@ void EquipMenu_DrawElement(EquipItem *weapon, s16 x, s16 y, EquipItem *cmp)
 
         sprintf(buf, gEquipNameFmt[msg], valueColor, value);
         Font_SetPos(x, y);
+
+
+
+
+
+
+
+
         Text_Printf(gElementLineFmt, kindColor, gElementNames[kind], buf);
         y += 20;
     }
@@ -257,7 +281,7 @@ void EquipMenu_DrawSkills(EquipItem *equip, s16 x, s32 y, EquipItem *cmp, u8 fla
         if ((u32)(skillPt->id - 41) <= 1 || skillPt->id == 43) {
             Text_Draw(gSkillNames[skillPt->id]);
         } else {
-            Text_Printf(gSkillPointsFmt, gSkillNames[skillPt->id], cols[i], skillPt->pts);
+            Text_Printf(gSkillPointsFmt, SKILL_TREE_NAME(skillPt->id), cols[i], skillPt->pts);
         }
     }
 }
@@ -270,7 +294,7 @@ void Equip_ListSkillPoints(EquipItem *equip, SkillPt *out)
     s32 skill;
 
     if (equip != NULL) {
-        for (skill = 1; skill < 82; skill++) {
+        for (skill = 1; skill < SKILL_TREES; skill++) {
             s8 pts = Equip_GetSkillPoints(equip, skill);
             if (pts != 0) {
                 out->id = skill;
@@ -405,6 +429,11 @@ void EquipMenu_DrawSharpness(Player *pl, EquipItem *weapon, s16 x, s16 y)
     s16 *rectRight;
     s16 top;
 
+
+
+
+
+
     data = &Equip_GetData(weapon)->blade;
     base = data->sharpMax;
     level = Player_ApplySharpnessSkill(Player_PreviewWith(pl, weapon), base);
@@ -459,7 +488,17 @@ void EquipMenu_DrawSharpness(Player *pl, EquipItem *weapon, s16 x, s16 y)
     rect.x1 = left;
     rectRight = &rect.x1;
     col = gSharpnessColors;
+
+
+
+
+
+
+
+
+
     for (i = 0; i < 6; i++, bar++) {
+
         rect.x0 = *rectRight;
         rect.x1 = left + 0.35f * *bar;
         rect.color = col[i];
@@ -467,6 +506,13 @@ void EquipMenu_DrawSharpness(Player *pl, EquipItem *weapon, s16 x, s16 y)
     }
     if (level < 5) {
         rect.x0 = left + 0.35f * (150.0f + level * 50);
+
+
+
+
+
+
+
         rect.x1 = 140.0f + left;
         rect.color = 0xFF000000;
         Prim_FillRect(&rect);

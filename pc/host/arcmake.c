@@ -860,10 +860,22 @@ done:
     return r->code;
 }
 
-/* Where the disc file NAME is in the player's copy GIVEN (a disc image, a folder with the disc's files, or a folder that holds the image): the host file and the byte
- * in it where the disc file starts. Read through the ISO 9660 reader above; nothing is copied. */
+/* Where the disc file NAME is in the player's copy GIVEN (the game's archive, a disc image, a folder with the disc's files, or a folder that holds the image): the host file
+ * and the byte in it where the disc file starts. An image is read through the ISO 9660 reader above; nothing is copied. */
 int arc_source_locate(const char *given, const char *name, char *file, size_t cap, uint64_t *offset, uint64_t *size, char *err, size_t ecap)
 {
+    char entry[90];
+    uint32_t sector, bytes;
+    snprintf(entry, sizeof(entry), "/%s", name);
+    if (is_file(given, NULL) && arc_find(given, entry, &sector, &bytes, offset) == 0) {
+        *size = bytes;
+        snprintf(file, cap, "%s", given);
+        return 0;
+    }
+    if (is_dir(given) && find_extracted(given, name, file, cap, size)) {   /* the file itself in the folder, whatever else stands there */
+        *offset = 0;
+        return 0;
+    }
     Source s;
     ArcResult r;
     memset(&s, 0, sizeof(s));

@@ -954,7 +954,11 @@ void LobbyLevel2_OnLevel2ValuesReply(NetMsg msg, NetMsg *msgPtr)
         if (msg.kind == NET_MSG_DONE) {
             NetList2_GetUsers(id, &gLobbyLevel2Entries[id - 1].users, &gLobbyLevel2Entries[id - 1].questUsers);
         } else {
+#if PLATFORM_PC
+            gLobbyLevel2Entries[id - 1].users = 0; /* the same place, and a checker sees the entry's true number */
+#else
             (gLobbyLevel2Entries - 1)[id].users = 0;
+#endif
         }
     }
 }
@@ -965,7 +969,12 @@ void LobbyLevel2_OnLevel2ValuesReply(NetMsg msg, NetMsg *msgPtr)
 void LobbyLevel2_OnLevel2MembersReply(NetMsg msg, NetMsg *msgPtr)
 {
     if (msg.kind == NET_MSG_DONE) {
+#if PLATFORM_PC
+        u16 unused; /* the PS2's place for it is behind msg: the register's own room there, somebody else's here */
+        NetList2_GetMembers(gLobbyLevel2Sel, &gLobby->roomMembers, &unused);
+#else
         NetList2_GetMembers(gLobbyLevel2Sel, &gLobby->roomMembers, (u16 *)&msg + 3);
+#endif
     } else {
         gLobby->roomMembers = 0;
     }

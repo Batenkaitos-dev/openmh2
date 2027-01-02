@@ -9294,8 +9294,6 @@ N PlayerFx_ColorKeys_54 8D9CB0 20 src/game/player_effects.c
 N PlayerFx_PartCounts 8DA160 30 src/game/player_effects.c
 N PlayerFx_Durations_5 8D9518 8 src/game/player_effects.c
 N PlayerFx_ColorKeys_3 8D8DF0 20 src/game/player_effects.c
-N PlayerFx_DragonDelays 8D9C28 8 src/game/player_effects.c
-N PlayerFx_DragonPartTypes 8D9C20 8 src/game/player_effects.c
 N PlayerFx_Curves_6 8D8E80 30 src/game/player_effects.c
 N GunFx_SmokeOffsetsLow 8D86E0 8 src/game/player_effects.c
 N PlayerFx_ColorKeys_26 8D9540 30 src/game/player_effects.c
@@ -9434,10 +9432,12 @@ N GunFx_Vars23_1 8D85D0 30 src/game/player_effects.c
 N PlayerFx_Curves_26 8D9520 20 src/game/player_effects.c
 N PlayerFx_ColorKeys_20 8D92E0 18 src/game/player_effects.c
 N GunFx_Pos23_0 8D8668 C src/game/player_effects.c
+N PlayerFx_IcePartTypes 8D9C20 8 src/game/player_effects.c
 N PlayerFx_ColorKeys_55 8D9CD0 28 src/game/player_effects.c
 N PlayerFx_Curves_39 8D9B90 30 src/game/player_effects.c
 N PlayerFx_Durations_12 8D9C30 8 src/game/player_effects.c
 N PlayerFx_BowChargePartTypes 8D92F8 8 src/game/player_effects.c
+N PlayerFx_IceDelays 8D9C28 8 src/game/player_effects.c
 N gGunFx_ChargePartFrames 8D8750 8 src/game/player_effects.c
 N GunFx_ColorKeyTbl_0 8D83F0 20 src/game/player_effects.c
 N PlayerFx_Lifetimes 8DA190 30 src/game/player_effects.c

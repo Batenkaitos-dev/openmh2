@@ -260,4 +260,16 @@ void EmDrome_ChangeState(Em *em, u16 group, u16 state, u8 mode);
 void EmDrome_StartCurves(Em *em, u8 kind);
 u8 EmDrome_UpdateCurves(Em *em);
 
+
+
+
+
+
+
+
+
+
+
+
+
 #endif

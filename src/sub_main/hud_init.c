@@ -100,8 +100,8 @@ void *Hud_Init(void)
     Chat_PickSendTarget();
     gChatWinHold = 0;
     Chat_ShowWindows();
-    gHudState->mapScaleX = 1.0f / gMapScales[MAP_LIKE(gScene.map)][0];
-    gHudState->mapScaleZ = 1.0f / gMapScales[MAP_LIKE(gScene.map)][1];
+    gHudState->mapScaleX = 1.0f / MAP_UI(gScene.map, MAP_UI_SCALE_X, gMapScales[MAP_LIKE(gScene.map)][0]);
+    gHudState->mapScaleZ = 1.0f / MAP_UI(gScene.map, MAP_UI_SCALE_Z, gMapScales[MAP_LIKE(gScene.map)][1]);
     gHudState->pingTimer[3] = -1;
     gHudState->pingTimer[2] = -1;
     gHudState->pingTimer[1] = -1;

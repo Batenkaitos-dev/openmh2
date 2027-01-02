@@ -145,6 +145,9 @@ void Kitchen_Broadcast(KitchenMenu *menu, u8 kind)
         }
         break;
     case KITCHEN_MSG_CHOSEN:
+#if PLATFORM_PC
+        memset(&meal, 0, sizeof(meal)); /* its last three bytes are sent too, and nothing fills them */
+#endif
         meal.season = menu->season;
         meal.firstPick = menu->firstPick;
         meal.secondPick = menu->secondPick;

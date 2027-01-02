@@ -67,8 +67,14 @@
 #include "equip_parts.h"
 #include "font.h"
 #include "game_util.h"
+#include "pal_net.h"
 #include "lobby_queries.h"
 #include "menu_util.h"
+#include "content_skill.h"
+
+
+
+
 #include "town_frame.h"
 #include "town_player_states.h"
 #include "sprite_queue.h"
@@ -12416,7 +12422,7 @@ s32 Chat_IsAvailable(void)
     Player *pl = &gPlayers[gScene.localPlayer];
 
     if (gScene.inLobby != 0) {
-        if (Game_IsOnline() == 0) {
+        if (Game_OthersHere() == 0) {
             return 0;
         }
         if (TownPc_IsSeatedState(pl->stateGroup, pl->state) == 1 || CamFocus_IsOn() == 1) {
@@ -12547,6 +12553,16 @@ void Chat_SendInput(u16 unused)
                         gChatWinTimer = 300;
                         break;
                     case CHAT_SEND_LOCAL:
+#if PLATFORM_PC
+                        if (Pal_FriendsHere() != 0) {   /* in the village: as the party's lines in a quest */
+                            Chat_LogAdd(pl->index, text, NULL, 0);
+                            Pal_FriendsChat((char *)text);
+                            gChatWinOpen = 1;
+                            gChatWinTimer = 300;
+                            gChatSendWait = 0;
+                            break;
+                        }
+#endif
                         gChatSendRecord.name[0] = 0;
                         strcpy(gChatSendRecord.text, (char *)text);
                         Chat_ClearLog();
@@ -12576,7 +12592,7 @@ void Chat_PlayAct(s32 text)
 
     tags = Chat_StripActTags((s8 *) text);
     act = tags & 0xF;
-    if ((tags != 0) && (act != 0) && (act < 13U) && ((Game_IsOnline() == 1) || (gScene.inLobby == 0))) {
+    if ((tags != 0) && (act != 0) && (act < 13U) && ((Game_OthersHere() == 1) || (gScene.inLobby == 0))) {
         Player_RequestGesture(act & 0xFF);
         Hud_SetCancel();
     }
@@ -13886,6 +13902,9 @@ extern u8 gStatusEquipIconU[];
 extern char *gEquipArmorFmt;
 extern char **gArmorNameTables[];
 
+
+
+
 /* The equipment page of the status screen: the weapon's and the armour pieces' icons in their colours,
  * the weapon's value (Equip_GetName) and a text per armour piece. */
 void StatusPage_DrawEquipment(EquipItem *weapon, EquipItem *equip)
@@ -13911,7 +13930,7 @@ void StatusPage_DrawEquipment(EquipItem *weapon, EquipItem *equip)
     y = 85;
     spr.y = y;
     Equip_GetIconUV(weapon, (struct Pt *)&spr.u0, (struct Pt *)&spr.u1);
-    spr.color = Equip_Color(Equip_GetRarity(weapon->type, weapon->id), 255, 0);
+    spr.color = Equip_Color(Equip_ItemRarity(weapon), 255, 0);
 
 
 
@@ -13950,7 +13969,10 @@ void Player_DrawSkills(Player *p, s32 x, s16 y, s16 *colors);
 /* Player_DrawSkills with all skills in colour 0. */
 void Player_DrawSkillsPlain(Player *pl, s32 x, s16 y)
 {
-    s16 colors[5];
+    s16 colors[SKILL_LINES_MOST];
+
+
+
 
     colors[4] = 0;
     colors[3] = 0;
@@ -13959,6 +13981,57 @@ void Player_DrawSkillsPlain(Player *pl, s32 x, s16 y)
     colors[0] = 0;
     Player_DrawSkills(pl, x, y, colors);
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* Draws a player's five skill effects, one per line from (x, y + 20), in colors[slot] (text
  * colour 9 for a skill that doesn't apply to the equipment, Player_SkillApplies), with an
@@ -13970,6 +14043,12 @@ void Player_DrawSkills(Player *pl, s32 x, s16 y, s16 *colors)
     s16 lineY;
     s32 textX;
     s32 markX;
+
+
+
+
+
+
 
     Font_SetSpacing(18, 18);
     if ((pl->skills[0] | pl->skills[1] | pl->skills[2] | pl->skills[3] | pl->skills[4]) == 0) {
@@ -14020,7 +14099,7 @@ s32 Player_SkillApplies(Player *pl, u8 slot)
     EquipData *data;
     s32 mask;
 
-    group = pl->skillGroups[slot];
+    group = SKILL_LINE_GROUP(pl, slot);
     if (pl->weaponFlags & 2) {
         if (group == 52) {
             if (Player_HasSkill(pl, SKILL_FREE_SHOTS) == 1) {
@@ -14153,6 +14232,20 @@ void SkillList_DrawPage(s16 x, s16 y, u8 page, u8 mark)
         if (!(rec->used & 2)) {
             shown++;
             textColor = (rec->used & 1) ? 3 : 0;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
             sprintf(buf, gSkillNameFmt[0], gSkillNames[rec->skill]);
             for (j = 0; j < 6; j++) {
                 if (rec->pts[j] == 0) {
@@ -14208,12 +14301,16 @@ void SkillList_Build(Player *pl, Player *other)
 {
     SkillRecord *rec;
     s32 left;
+
+
+
     s8 tree;
+
 
     if (other != NULL) {
         rec = gSkillCompareRecords;
         left = 54;
-        for (tree = 1; tree < 82; tree++) {
+        for (tree = 1; tree < SKILL_TREES; tree++) {
             if (tree == 41 || tree == 42 || tree == 43) {
                 continue;
             }
@@ -14235,7 +14332,7 @@ void SkillList_Build(Player *pl, Player *other)
     for (rec = gSkillRecords, left = 54; left > 0; left--, rec++) {
         rec->used = 0;
     }
-    for (tree = 1; tree < 82; tree++) {
+    for (tree = 1; tree < SKILL_TREES; tree++) {
         SkillList_Insert(pl, tree, other);
     }
 }
@@ -14305,7 +14402,11 @@ s32 SkillList_MakeRecord(Player *pl, SkillRecord *rec, Player *other)
         return 0;
     }
     rec->used = 128;
+
+
+
     rec->total = rec->pts[0] + rec->pts[1] + rec->pts[2] + rec->pts[3] + rec->pts[4] + rec->pts[5];
+
     rec->key = 0;
     if (Player_GetSkill(pl, rec->skill) != 0) {
         rec->used |= 1;
@@ -14320,7 +14421,11 @@ s32 SkillList_MakeRecord(Player *pl, SkillRecord *rec, Player *other)
     } else {
         rec->key += -rec->total << 7;
     }
+
+
+
     rec->key += rec->skill;
+
     if (other != NULL) {
         for (cmp = gSkillCompareRecords, n = 54; n != 0; n--, cmp++) {
             if (cmp->used == 0) {
@@ -14762,7 +14867,7 @@ void Equip_DrawIcon(EquipItem *item, s16 x, s16 y, u8 flags)
     spr.h = 32;
     Equip_GetIconUV(item, (struct Pt *)&spr.u0, (struct Pt *)&spr.u1);
     if (!(flags & 8)) {
-        spr.color = Equip_Color(Equip_GetRarity(item->type, item->id), 255, 0);
+        spr.color = Equip_Color(Equip_ItemRarity(item), 255, 0);
     } else {
         spr.color = 0xFF808080;
     }
@@ -14902,7 +15007,7 @@ void EquipWindow_DrawDetails(Player *pl, EquipItem *item, s16 x, s16 y, u8 flags
         other = NULL;
     }
     if (item != NULL) {
-        rank = Equip_GetRarity(item->type, item->id);
+        rank = Equip_ItemRarity(item);
         cls = Equip_GetClass(item);
     } else {
         rank = 0;
@@ -14941,6 +15046,14 @@ void EquipWindow_DrawDetails(Player *pl, EquipItem *item, s16 x, s16 y, u8 flags
                     } else if (data->blade.sharpMax < otherData->blade.sharpMax) {
                         cAff = 2;
                     }
+
+
+
+
+
+
+
+
                 } else {
                     oatk = (u16)(Gun_GetAttack(other) * gWeaponClassMultipliers[Equip_GetClass(other)] / 100);
                 }
@@ -14953,6 +15066,13 @@ void EquipWindow_DrawDetails(Player *pl, EquipItem *item, s16 x, s16 y, u8 flags
             Text_SetColor(cAtk);
             Font_SetPos(x + 72, y + 40);
             Text_PrintfColored(gStatusFmtInt4, atk);
+
+
+
+
+
+
+
             EquipMenu_DrawSharpness(pl, item, x + 157, y + 62);
             EquipMenu_DrawElement(item, x, y + 80, other);
             switch (cls) {
@@ -15075,11 +15195,11 @@ void EquipWindow_DrawDetails(Player *pl, EquipItem *item, s16 x, s16 y, u8 flags
             s32 odef;
 
             data = &Equip_GetData(item)->armor;
-            def = (u8)Armor_GetDefense(item);
+            def = (ArmorDefense)Armor_GetDefense(item);
             cAtk = cOpt = cAff = cLvl = cSil = cRng = col;
             if (other != NULL && item->type == other->type) {
                 otherData = &Equip_GetData(other)->armor;
-                odef = (u8)Armor_GetDefense(other);
+                odef = (ArmorDefense)Armor_GetDefense(other);
                 if (odef < def) {
                     cAtk = 4;
                 } else if (def < odef) {

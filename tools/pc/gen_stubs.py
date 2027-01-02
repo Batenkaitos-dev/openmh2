@@ -323,6 +323,7 @@ def main():
                 variad.add(name)
         elif MANGLE + name not in defined:
             funcs.add(name)
+    called = funcs | variad   # what the objects ask for; pal.h's list below names more
     # include/pal.h is the one list of the hardware hooks: a Pal_ prototype per line
     pal = Path(a.headers) / "pal.h"
     if pal.exists():
@@ -343,6 +344,11 @@ def main():
             print(f"gen_stubs: error: {f} would be an aborting stub, but the game defines it ({where}); "
                   f"a plain inline emits no definition: declare it extern after its definition under PLATFORM_PC",
                   file=sys.stderr)
+        sys.exit(1)
+    # Nor for one of the port's own: a stub is a library function that is not written yet. A call of ours whose definition an #if leaves out would link, and stop the game where it is made.
+    ours = sorted(f for f in called - defined if MANGLE + f not in defined and re.match(r"(?:Pal_|Kern_|Host|Content|Wpn)", f))
+    if ours:
+        print(f"gen_stubs: error: {len(ours)} of the port's own functions are called and defined nowhere in this build: {' '.join(ours)}", file=sys.stderr)
         sys.exit(1)
     calls, by_addr = address_calls(funcs, defined, root, root / "pc/core/pal_overlay.c", pre)
     funcs -= by_addr

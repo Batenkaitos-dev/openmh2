@@ -3650,7 +3650,7 @@ void EmBlangonga_Roar(Em *em, EmWork *work, s32 variant)
             if (((s8) em->partBreakCount <= 0) && (EmMotion_PassedFrameScaled(em, 120.0f, 0U) != 0)) {
                 Vec_Set((f32 *) &work->moveAngBX, em->posX, em->posY, em->posZ);
                 work->moveAngCX = 0x453B8000;
-                ((EmBlangongaWork *)work)->sense.area = (s16) *(u8 *)&em->area;
+                ((EmBlangongaWork *)work)->sense.area = (s16) AREA_LOW(em->area);
                 ((EmBlangongaWork *)work)->sense.kind = 3;
                 EmSenseObjs_Add((EmObj *)&work->moveAngBX);
                 ((EmBlangongaWork *)work)->senseListed = 1;
@@ -6662,6 +6662,16 @@ void EmBlangonga_HeldStatusEnd(Em *em)
 
 
 
+
+
+
+
+
+
+
+
+
+
 /*
  * BLANG_REACT_HOLD2: held by the second hold (Em_SetHold2 every frame, root
  * motion off) until the kind timer runs out, then
@@ -6829,6 +6839,10 @@ void EmBlangonga_RunReactState(Em *em, EmWork *work)
     case BLANG_REACT_STUN_DOWNED_END:
         EmBlangonga_TrappedStruggle(em);
         break;
+
+
+
+
 
 
 
@@ -8261,6 +8275,14 @@ void EmBlangonga_Update(Em *em)
         Em_ResetKindTimer(em);
         EmBlangonga_ChangeState(em, EM_GROUP_REACT, BLANG_REACT_HOLD2, EM_SYNC_OWNER);
         break;
+
+
+
+
+
+
+
+
 
 
 

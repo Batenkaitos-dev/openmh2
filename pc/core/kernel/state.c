@@ -33,6 +33,9 @@
 #include "pal_freecam.h"
 #include "pal_modcam.h"
 #include "content_area.h"
+
+
+
 #include "io/io.h"
 
 #define PAGE 4096u
@@ -611,6 +614,11 @@ static const char *CheckHeader(const StHeader *h, u32 fileSize)
             if (!StrNCmp(cur.settings[i].tag, "fpu", 8)) {
                 return "made with the other float model (the console's arithmetic, or the older one)";
             }
+
+
+
+
+
             if (!StrNCmp(cur.settings[i].tag, "hub", 8)) {
                 return "made without the offline hub";
             }
@@ -665,6 +673,13 @@ static const char *CheckHeader(const StHeader *h, u32 fileSize)
         if (Pal_LowRegions(lowLo, lowHi) != PAL_LOW_REGIONS || lowLo[0] != h->lowLo[0] || lowLo[1] != h->lowLo[1]) {
             return "made with the low pool elsewhere";
         }
+
+
+
+
+
+
+
     }
     return 0;
 }
@@ -800,6 +815,14 @@ static void LoadMain(void *arg)
     for (i = 0; i < PAL_LOW_REGIONS; i++) {      /* the pages of either process */
         lowHi[i] = lowHi[i] > h->lowHi[i] ? lowHi[i] : h->lowHi[i];
     }
+#if MH2_CONTENT_HEAP
+    if (ContentHeap_Reach(lowHi[4]) != 0) {
+        sFail = "out of memory";
+        Host_Free(mem);
+        HostBuf_Free(&sFileIn);
+        return;
+    }
+#endif
     nSpans = BuildSpans(spans, lowLo, lowHi);
     for (i = 0; i < (u32)sNumOwners; i++) {     /* the owners that can refuse, while nothing has changed */
         const StSection *os = FindSection(h, sOwners[i]->tag);

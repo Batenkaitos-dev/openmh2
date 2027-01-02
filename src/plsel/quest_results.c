@@ -17,6 +17,7 @@
  * the file's data in two.
  */
 #include "common.h"
+#include "pal_net.h"
 #include "platform.h"
 #include "sprite.h"
 #include "screen_fade.h"
@@ -33,6 +34,9 @@ extern u16 gFrameTick; /* sub_main: the frame counter */
 #include "save.h"
 #include "quest.h"
 #include "pal.h"
+
+
+
 #include "area.h"
 #include "qsync.h"
 #include "sound.h"
@@ -813,6 +817,13 @@ void Plsel_ResultsUpdate(void)
                 Pouch_Add(pl, pl->pouch[i].item, -pl->pouch[i].count);
             }
         }
+
+
+
+
+
+
+
         Plsel_CheckTargetBonus(w);
         Plsel_TakeSaleItems();
         gNetMenuDrawHooks[0].draw = (DrawSlotFn)PlselRes_DrawMenus;
@@ -836,6 +847,9 @@ void Plsel_ResultsUpdate(void)
                     Save_MarkQuestCleared(gQuest.stage);
                 }
             } else {
+#if PLATFORM_PC
+                if (Pal_FriendsCounts() == 1)   /* a friend's quest that is not at this card's place in the story leaves no mark on it */
+#endif
                 Save_MarkQuestCleared(gQuest.stage);
             }
             if (Quest_IsTraining() == 1) {
@@ -2803,6 +2817,11 @@ static f64 Stripped_Sub(f64 lhs, f64 rhs)
 #define G_LINE(line) (line)
 
 
+
+
+
+
+
 void Plsel_BuildResultText(s32 kind)
 {
     char **fmts;
@@ -2846,6 +2865,18 @@ void Plsel_BuildResultText(s32 kind)
         Sjis_Widen(bufA, bufB);
         sprintf(w->lines[w->lineCount++], bufB);
         w->lineCount += 4;
+
+
+
+
+
+
+
+
+
+
+
+
         sprintf(bufA, fmts[4], w->moneyTotal);
         Sjis_Widen(bufA, bufB);
         sprintf(w->lines[w->lineCount++], bufB);
@@ -3316,6 +3347,11 @@ void Plsel_SumQuestRewards(void)
                 }
             } else {
                 w->fee = *(s32 *)(questInfo + 8);
+#if PLATFORM_PC
+                if (Pal_FriendsHunt() == 1 && gScene.questPaid == 0) {
+                    w->fee = 0;   /* a friend paid it, and gets it back */
+                }
+#endif
                 w->feeRate = 1.0f;
                 w->wtdFee = gPlselBonus.rewardMoney - w->fee;
                 if (w->wtdFee < 0) {

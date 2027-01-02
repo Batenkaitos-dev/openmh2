@@ -133,11 +133,18 @@ enum EmScriptOp {
     EMOP_SWITCH_BASE_AREA = 0x7A,                   /* EmScript_SwitchBaseArea */
     EMOP_ADVANCE_STATE_RAND_ALT = 0x7B,             /* EmScript_AdvanceStateRand */
     EMOP_IF_IN_ARENA = 0x7C,                        /* EmScript_IfInArena */
+
+
+
     EMOP_RANDOM_BRANCH = 0x80,                      /* EmScript_RandomBranch */
     EMOP_CALL_SCRIPT = 0x81,                        /* EmScript_CallScript */
     EMOP_JUMP_ENTRY = 0x82,                         /* EmScript_JumpEntry */
     EMOP_SWITCH_TARGET_DIST = 0x83,                 /* EmScript_SwitchTargetDist */
     EMOP_ADVANCE_STATE_RAND = 0x84,                 /* EmScript_AdvanceStateRand */
+
+
+
+
     EMOP_PLACE_AT_POINT = 0x90,                     /* EmScript_PlaceAtPoint */
     EMOP_FACE_POINT = 0x91,                         /* EmScript_FacePoint */
     EMOP_NOP = 0x92,                                /* EmScript_Nop */
@@ -164,6 +171,9 @@ enum EmScriptOp {
 #define EMBLK_DEFAULT 2         /* a Switch's default block */
 #define EMBLK_END_SWITCH 3      /* a Switch's end */
 #define EMBLK_END_BRANCH 0xFF   /* EMOP_RANDOM_BRANCH's end */
+
+
+
 #define EMBLK_END_REPEAT 1      /* EMOP_REPEAT's end: counts a pass down and jumps back */
 
 /*

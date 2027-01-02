@@ -29,6 +29,9 @@
 #include "lobby_net.h"
 #include "nethttp.h"
 #include "lobby_connect.h"
+#if PLATFORM_PC
+#include "pal_net.h"
+#endif
 
 extern void (*gLobbyCmdHandler[])(void);
 extern void (*gNetHandlers[])(NetMsg m, NetMsg *pm);
@@ -278,6 +281,11 @@ void Lobby_HandleMessage(void)
     gLobbyNet.echo |= gLobbyRecvHdr.echo[1];
     gLobbyNet.size = gLobbyRecvHdr.size[0] << 8;
     gLobbyNet.size |= gLobbyRecvHdr.size[1];
+#if PLATFORM_PC
+    if (Pal_NetDropLobbyMsg()) {
+        return;
+    }
+#endif
     if (Lobby_DispatchCommand(cmd, gLobbyRecvHdr.magic >> 4 & 0xF, gLobbyRecvHdr.flag) == 0) {
         return;
     }
@@ -424,6 +432,9 @@ void LobbyNotify_ServerLeave(void)
 /* Reads a byte of a message; returns the next field. */
 u8 *LobbyMsg_GetU8(void *dst, u8 *src)
 {
+#if PLATFORM_PC
+    (void)Pal_NetFits(src, 1);
+#endif
     *(u8 *)dst = *src;
     return src + 1;
 }
@@ -431,6 +442,9 @@ u8 *LobbyMsg_GetU8(void *dst, u8 *src)
 /* Reads a big-endian u16 of a message; returns the next field. */
 u8 *LobbyMsg_GetU16(void *dst, u8 *src)
 {
+#if PLATFORM_PC
+    (void)Pal_NetFits(src, 2);
+#endif
     ((u8 *)dst)[1] = src[0];
     ((u8 *)dst)[0] = src[1];
     return src + 2;
@@ -439,6 +453,9 @@ u8 *LobbyMsg_GetU16(void *dst, u8 *src)
 /* Reads a big-endian u32 of a message; returns the next field. */
 u8 *LobbyMsg_GetU32(void *dst, u8 *src)
 {
+#if PLATFORM_PC
+    (void)Pal_NetFits(src, 4);
+#endif
     ((u8 *)dst)[3] = src[0];
     ((u8 *)dst)[2] = src[1];
     ((u8 *)dst)[1] = src[2];
@@ -450,11 +467,14 @@ u8 *LobbyMsg_GetU32(void *dst, u8 *src)
  * Reads a string (a big-endian u16 length, then the characters) and ends it
  * with a 0; returns the next field.
  */
-u8 *LobbyMsg_GetString(void *dst, u8 *src)
+u8 *(LobbyMsg_GetString)(void *dst, u8 *src)
 {
     u16 n;
 
     n = (u16)(src[0] << 8) | src[1];
+#if PLATFORM_PC
+    n = Pal_NetFits(src + 2, n);
+#endif
     memcpy(dst, src + 2, n);
     ((u8 *)dst)[n] = 0;
     return src + (n + 2);
@@ -463,6 +483,9 @@ u8 *LobbyMsg_GetString(void *dst, u8 *src)
 /* Reads n bytes; returns the next field. */
 u8 *LobbyMsg_GetBytes(void *dst, u8 *src, u16 n)
 {
+#if PLATFORM_PC
+    n = Pal_NetFits(src, n);
+#endif
     memcpy(dst, src, n);
     return src + n;
 }
@@ -474,6 +497,9 @@ u8 *LobbyMsg_GetBlob(void *dst, u16 max, u8 *src)
     s32 copy;
 
     n = (u16)(src[0] << 8) | src[1];
+#if PLATFORM_PC
+    n = Pal_NetFits(src + 2, n);
+#endif
     copy = n;
     if (max < n) {
         copy = max;
@@ -489,6 +515,9 @@ void LobbyMsg_ReadErrText(void)
 {
     memset(gLobbyNet.errText, 0, sizeof(gLobbyNet.errText));
     LobbyMsg_GetBlob(gLobbyNet.errText, sizeof(gLobbyNet.errText), gLobbyRecvData);
+#if PLATFORM_PC
+    gLobbyNet.errText[sizeof(gLobbyNet.errText) - 1] = 0; /* a text that fills it all had no end */
+#endif
 }
 
 /* Reads the first field of the message received, a byte. */
@@ -693,6 +722,9 @@ void LobbyPkt_PutBytes2(LobbyPkt *pkt, void *src, u16 n)
  */
 s32 LobbyPkt_Send(LobbyPkt *pkt)
 {
+#if PLATFORM_PC
+    Pal_NetAsked(pkt);
+#endif
     return NetTcp_Send(gLobbyNet.sock, &pkt->magic, pkt->len + LOBBY_HEADER_SIZE);
 }
 

@@ -40,6 +40,9 @@ s32 Font_GetPal(void);
 u32 Font_GetColor(void);
 void Font_SetHalfWidth(s32 unused);
 s32 Font_GetPage(void);
+#if PLATFORM_PC
+s32 Font_IsPageDrawn(s32 idx);    /* a development build's */
+#endif
 s16 Font_GetX(void);
 s16 Font_GetY(void);
 s16 Font_GetAdvance(void);

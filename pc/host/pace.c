@@ -188,6 +188,8 @@ static void step_once(void)
     publish();
 }
 
+#define TOGETHER 0
+
 /* A key event of the window (the main loop, after the freecam's): 1 when it was the pause's or the step. */
 int pace_key(const SDL_Event *e)
 {
@@ -196,6 +198,10 @@ int pace_key(const SDL_Event *e)
     SDL_Scancode sc = e->key.scancode;
     if (sc == SDL_SCANCODE_UNKNOWN)
         return 0;
+    if (TOGETHER && (sc == pc.key[PK_PAUSE] || sc == pc.key[PK_STEP] || sc == pc.key[PK_FAST])) {
+        present_note("Not while you hunt with friends.");
+        return 1;
+    }
     if (sc == pc.key[PK_PAUSE]) {
         if (!e->key.repeat)
             set_pause(!pc.paused);
@@ -224,7 +230,7 @@ void pace_update(void)
         publish();
     }
     /* fast-forward: the key is down; not in a pause (either), not while the keyboard types */
-    int allowed = !pc.paused && !freecam_paused() && !kbd_typing();
+    int allowed = !pc.paused && !freecam_paused() && !kbd_typing() && !TOGETHER;
     if (!sNPz) {   /* (a script holds it for itself) */
         int down = 0;
         if (pc.key[PK_FAST] != SDL_SCANCODE_UNKNOWN && allowed) {

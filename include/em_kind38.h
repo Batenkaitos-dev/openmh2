@@ -32,7 +32,7 @@ enum EmKind38Se {
     K38_SE_CHARGE_LOOP = 1, /* every 11 frames while it charges or flies at the target to explode (seKind 2) */
     K38_SE_BURST_OUT = 2,   /* on K38_FLY_BURST_OUT's first frame, as it is flung out */
     K38_SE_VANISH = 3,      /* when K38_DEFEAT_DIE's 60-frame hold ends and the fade starts */
-    K38_SE_ICE_KILL = 4,    /* on the frame an ice hit kills it (EmKind38_Update) */
+    K38_SE_DRAGON_KILL = 4,    /* on the frame a dragon hit kills it (EmKind38_Update) */
     K38_SE_FLINCH = 5       /* on the frame a hit makes it flinch (EmKind38_Update) */
 };
 
@@ -79,7 +79,7 @@ enum EmKind38ReactState {
 
 /* Group 5, EM_GROUP_DEFEAT (EmKind38_RunDefeatState). */
 enum EmKind38DefeatState {
-    K38_DEFEAT_DIE = 0x00,              /* killed, hit by ice, or out of time */
+    K38_DEFEAT_DIE = 0x00,              /* killed, hit by dragon, or out of time */
     K38_DEFEAT_VANISH = 0x01,           /* after the self-destruct: no hold, no fade */
     K38_DEFEAT_REAPPEAR = 0x02
 };
@@ -142,7 +142,7 @@ void EmKind38_ApplyHover(Em *em, EmWork *work);
 s32 EmKind38_MoveByVelocity(Em *em);
 void EmKind38_ClampVelocity(Em *em, f32 *max);
 void EmKind38_KeepHeight(Em *em, u8 k);
-s32 EmKind38_HitByIce(Em *em);
+s32 EmKind38_HitByDragon(Em *em);
 void EmKind38_SpawnAtEmBone(Em *em);
 u8 EmKind38_IsCharging(Em *em);
 void EmKind38_PlaySe(Em *em, s32 soundId);

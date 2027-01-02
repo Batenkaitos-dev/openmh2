@@ -629,6 +629,12 @@ void Galex_RollEmLevel(QuestEm *qem)
         qem->level = gQuest.emLevel;
         return;
     }
+
+
+
+
+
+
     entry = gEmLevelTables[EM_KIND_ROW(gEmLevelTableIdx, qem->kind)[Daytime_Get()]];
     sum = 0;
     {

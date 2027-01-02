@@ -24,8 +24,10 @@ extern u16 gFrameTick; /* sub_main: the frame counter */
 
 
 
+
 #include "em.h"
 #include "content_empak.h"
+#include "em_rules.h"
 #include "stageobj.h"
 #include "player.h"
 #include "area.h"
@@ -400,7 +402,12 @@ void GmEm_MotionSounds(Em *em, EmWork *work)
  * monster is visible, then calls its family's Start or Init function. */
 void GmEm_SetupKind(Em *em)
 {
+
+
+
+
     em->handlers = (EmVt *)gGmEmCallbackTbl[em->type];
+
     em->handlers->init(em);
     if (em->visible != 0) {
         em->drawSlotId = DrawSlot_Alloc();
@@ -594,6 +601,13 @@ void GmEm_SetupKind(Em *em)
         break;
     case 0:
         break;
+
+
+
+
+
+
+
     }
 }
 
@@ -710,7 +724,7 @@ void GmEm_ResetState(Em *em)
     em->noticeTimer[2] = 0;
     em->noticeTimer[3] = 0;
     need1Row = EM_KIND_ROW(gEmRateTbl, em->type);
-    need3Row = gEmRateStatus.rate[em->type];
+    need3Row = EM_KIND_SHARED(gEmNeed3Rates, em->type, gEmNeed3Rates[EM_KIND_RATHIAN]);
     need2Row = EM_KIND_ROW(gEmDecay7ECRates, em->type);
     em->need2Max = need2Row[0];
     em->need1Max = need1Row[0];
@@ -847,7 +861,11 @@ void GmEm_Setup(Em *em)
 
 
 
+
     Em_InitParts(em);
+
+
+
     if (em->large != 0) {
         for (i = 0; i < gScene.playerCount; i++) {
             if (em->area == gPlayers[i].area && gScene.inQuest[i] == 1) {
@@ -881,6 +899,16 @@ void GmEm_Setup(Em *em)
 /* Runs the update function of the monster's family, by kind. */
 void GmEm_UpdateKind(Em *em)
 {
+
+
+
+
+
+
+
+
+
+
     switch (em->type) {
     case 0:
     case EM_KIND_RATHIAN:
@@ -1020,6 +1048,13 @@ void GmEm_UpdateKind(Em *em)
     case EM_KIND_YAMA_TSUKAMI_B:
         EmYamaTsukami_Update(em);
         break;
+
+
+
+
+
+
+
     }
 }
 
@@ -1049,6 +1084,9 @@ void GmEm_Update(Em *em)
     }
     Player_TickTimers((Player *) em);
     Player_UpdateHitStop(em);
+
+
+
     if (em->inSceneArea == 0) {
         if (gScene.area == em->area) {
             em->inSceneArea = 1;
@@ -1157,6 +1195,9 @@ void GmEm_Update(Em *em)
             em->guardTimer = 0;
         }
     }
+
+
+
     if (em->rage != 0) {
         rageRow = EM_KIND_ROW(gEmRageTbl, em->type);
         if (rageRow != NULL) {
@@ -1168,6 +1209,22 @@ void GmEm_Update(Em *em)
     }
     dayMap = Map_DayId(gScene.map);
     switch (em->type) {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     case EM_KIND_RATHIAN:
     case EM_KIND_GOLD_RATHIAN:
     case EM_KIND_PINK_RATHIAN:
@@ -1369,7 +1426,13 @@ s32 GmEm_Task(Em *em)
     switch (em->taskPhase) {
     case 0:
         GmEm_Setup(em);
+
+
+
         GmEm_RunMotionFx(em);
+
+
+
         Player_UpdateAreaPos(em);
         return 0;
     case 1:
@@ -1388,7 +1451,14 @@ s32 GmEm_Task(Em *em)
         GmEm_Free(em);
         return 1;
     }
+
+
+
+
     GmEm_RunMotionFx(em);
+
+
+
     if (em->visible != 0 && em->area == gScene.area) {
         em->drawSlot->pos[0] = em->posX;
         em->drawSlot->pos[1] = em->posY;
@@ -3294,6 +3364,11 @@ void GmEm_PrepareMeshSet(Em *em, s32 set, ModelMatSet *sets)
         for (i = 0; i < sets[set].count; i++) {
             material = &modelMats[sets[set].mat[i]];
             material->alpha = em->alpha;
+
+
+
+
+
             GmEm_UploadMaterial((s32)em, material, i);
         }
         break;

@@ -18,6 +18,7 @@
  */
 #include "pal.h"
 #include "common.h"
+#include "pal_net.h"
 #include "net_save.h"
 #include "syssettings.h"
 #include "net_mode.h"
@@ -61,6 +62,9 @@ static void NetScene_SetMode(TaskSlot *task, s8 mode);
 static void NetScene_SetStep(TaskSlot *task, s8 step);
 static void NetScene_TickBegin(void);
 static void NetScene_TickEnd(void);
+#if PLATFORM_PC
+void NetScene_Restart(TaskSlot *task);
+#endif
 extern s8 gLoginState;
 extern s8 gNetConnStep;
 extern s8 gLbsConnectStep;
@@ -430,6 +434,15 @@ s32 NetScene_StateOnline(TaskSlot *task)
             break;
         case -1:
             Loading_Reset();
+#if PLATFORM_PC
+            if (Pal_FriendsHunt() == 1) {   /* back to the own village, as after a quest */
+                Pal_FriendsNoHunt();
+                gScene.scene = SCENE_EXIT;
+                gScene.step = 1;
+                NetScene_Restart(task);
+                break;
+            }
+#endif
             NetScene_SetStep(task, NET_STEP_CONN_FAILED);
             gLoginState = LOGIN_START;
             gNetConnStep = 0;
@@ -571,6 +584,9 @@ s32 NetScene_StateOffline(TaskSlot *task)
             return 0;
         }
     }
+#if PLATFORM_PC
+    Pal_FriendsTick();
+#endif
     switch (LobbyScreen_Run()) {
     case 0:
         PC_FREECAM_FIELD(1);
@@ -578,6 +594,16 @@ s32 NetScene_StateOffline(TaskSlot *task)
         PC_FREECAM_FIELD(0);
         break;
     case 1:
+#if PLATFORM_PC
+        if (Pal_FriendsSetOut() == 1) {   /* friends hunt together: to the quest's line, as the town's party goes (NetScene_StateOnline) */
+            Game_ResetSubsystems();
+            NetScene_SetStep(task, NET_STEP_QUEST_CONNECT);
+            FadeA_Reset();
+            gSysSettings.offline = 1;
+            gSysSettings.unk40 = 0;
+            break;
+        }
+#endif
         task->mode++;
         gNetMsgState.step = 20;
         gSysSettings.offline = 1;

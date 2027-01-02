@@ -327,4 +327,11 @@ u8 EmGaruga_UpdateCurves(Em *em);
 
 
 
+
+
+
+
+
+
+
 #endif

@@ -95,6 +95,25 @@ static Sim sim_card(double ms, double seconds, int hiccup_at, int dead_at)
     return r;
 }
 
+/* The plan's refreshes against the presenter's when a frame every refresh becomes a frame every second one, from either refresh: the largest distance in ns. */
+static double beat_apart(int follow)
+{
+    const double rd = 1e9 / 165.0;
+    double worst = 0;
+    for (int odd = 0; odd < 2; odd++) {
+        double next = 1e9, ref = 0;
+        for (int i = 0; i < 40 + odd; i++)   /* every refresh: a present waits for each */
+            hfr_beat(next, 1, rd, follow, &next, &ref);
+        ref = follow ? ref : 1e9;            /* (the last one that waited can be any refresh: here an even one) */
+        for (int i = 0; i < 400; i++) {      /* every second refresh: none waits, each returns half a millisecond after its call */
+            hfr_beat(next - 1.9e6, 0, 2 * rd, follow, &next, &ref);
+            const double d = fabs(remainder(next - ref, 2 * rd));
+            worst = d > worst ? d : worst;
+        }
+    }
+    return worst;
+}
+
 /* A renderer that takes MS milliseconds of the card for one drawing of a step's stream (on_vsync and hf_left_out in gs.c, with hfr_behind and hfr_behind_step): a step with in-between
  * frames is drawn once for each and twice for the real one, a step without them once; the library waits for the oldest of its 16 copies before it begins another, and the game waits when
  * ten steps lie in the ring. From the rate 144 (a display of 165 Hz) down, as the rule says, for a minute: how long after the game's VSync a real frame was finished at worst, for how long in
@@ -214,6 +233,20 @@ static int polls_down(HfrDue *d, int *rate, int polls)
 
 int main(int argc, char **argv)
 {
+    if (argc > 1 && argv[1][0] == 'b') {   /* "beat": the control, the rule that does not follow: must fail */
+        CHECK(beat_apart(0) < 1e5);
+        printf(failures ? "hfr_test beat control: %d FAILED\n" : "hfr_test beat control: all passed\n", failures);
+        return failures ? 1 : 0;
+    }
+    CHECK(beat_apart(1) < 1e5);
+    {   /* no refresh seen yet stays so; a late present begins the beat anew, and the plan with it */
+        double next = 5e6, ref = 0;
+        hfr_beat(4e6, 0, 6e6, 1, &next, &ref);
+        CHECK(ref == 0 && next == 11e6);
+        ref = 5e6;
+        hfr_beat(40e6, 0, 6e6, 1, &next, &ref);
+        CHECK(next == 46e6 && ref == next);
+    }
     uint16_t a[HFR_MAX];
     double tau[HFR_MAX];
 

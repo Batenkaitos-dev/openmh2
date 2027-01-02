@@ -16,6 +16,7 @@
  *   HunterCard_Sanitize brings a received card's fields into their ranges.
  * The .rodata is the table of HunterCard_Sanitize's switch.
  */
+#include "pal_net.h"
 #include "common.h"
 #include "lobby_menu.h"
 #include "lobby_text.h"
@@ -111,6 +112,11 @@ s32 PcCard_Update(u16 pad)
         if (Kbd_IsOpen() != 0) {
             return 0;
         }
+#if PLATFORM_PC
+        if (Pal_FriendsHere() != 0) {
+            pad &= ~PAD_SQUARE;   /* a friend in the village has no user id of the lobby server's: nothing of him goes onto the friend list */
+        }
+#endif
         if ((pad & PAD_SQUARE) && gLobbyMenu->step == 0) {
             /* the hunter's card (its member text's first bytes) sets the friend limit */
             if (((HunterCard *)gLobby->members[gLobbyMenu->cursor].text)->friendLimit != 0) {
@@ -182,6 +188,11 @@ void PcCard_Draw(MenuTask *task)
         }
         MemberCard_Draw(gLobbyMenu->cursor, gLobbyMenu->step | cardFlags);
         curScreen = gLobbyMenu->screen;
+#if PLATFORM_PC
+        if (Pal_FriendsHere() != 0) {
+            return;
+        }
+#endif
         if ((curScreen != 2) && (gLobbyMenu->step == 0)) {
             MemberCard_DrawFriendReg(388, curScreen);
         }
@@ -386,6 +397,9 @@ s32 HunterCard_Sanitize(void *data)
     HunterCard *card;
     HunterCard copy;
 
+
+
+
     changed = 0;
     memcpy(&copy, data, sizeof(HunterCard));
     card = &copy;
@@ -397,6 +411,15 @@ s32 HunterCard_Sanitize(void *data)
         card->onlineMark = 0;
         changed = 1;
     }
+
+
+
+
+
+
+
+
+
     if (card->weaponClass >= WEAPON_BOW + 1) { /* past the last weapon type */
         card->weaponClass = 0;
         changed = 1;
@@ -417,6 +440,10 @@ s32 HunterCard_Sanitize(void *data)
         card->voice = 0;
         changed = 1;
     }
+
+
+
+
     if (card->weapon.type != EQUIP_BLADE && card->weapon.type != EQUIP_GUN) { /* not a weapon: a sword and shield */
         memset(&card->weapon, 0, sizeof(EquipItem));
         card->weapon.type = EQUIP_BLADE;
@@ -452,6 +479,11 @@ s32 HunterCard_Sanitize(void *data)
         case EQUIP_BODY:
         case EQUIP_ARMS:
         case EQUIP_WAIST: /* a piece: up to its slot's limit, else none */
+
+
+
+
+
             if (card->armour[i].id > gArmourIdMax[i]) {
                 memset(&card->armour[i], 0, sizeof(EquipItem));
                 changed = 1;

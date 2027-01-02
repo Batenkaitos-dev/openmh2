@@ -34,6 +34,9 @@
 #include "common.h"
 #include "em.h"
 #include "player.h"
+
+
+
 #include "objhead.h"
 #include "lobby_vobj.h"
 #include "render_state.h"
@@ -184,8 +187,8 @@ extern u16 PlayerFx_ImpactDelays[];
 extern s16 PlayerFx_ImpactDurations[];
 extern u8 PlayerFx_HornPlayPartTypes[];
 extern s16 PlayerFx_HornPlayDelays[];
-extern u8 PlayerFx_DragonPartTypes[];
-extern s16 PlayerFx_DragonDelays[];
+extern u8 PlayerFx_IcePartTypes[];
+extern s16 PlayerFx_IceDelays[];
 extern s16 PlayerFx_BombFlameDelays[];
 extern u8 PlayerFx_BombRingSmokePartTypes[];
 extern s16 D_008D9E58[];
@@ -2248,6 +2251,11 @@ void PlayerFx_Setup(StageObj *obj)
             obj->var1 = 1;
             obj->scale *= 1.8f;
             break;
+
+
+
+
+
         default:
             PlayerFx_Free(obj);
             return;
@@ -2484,8 +2492,8 @@ void PlayerFx_Setup(StageObj *obj)
             break;
         case 12:
             Vec_Copy(p->pos, obj->pos);
-            p->type = PlayerFx_DragonPartTypes[i];
-            p->frame = -PlayerFx_DragonDelays[i];
+            p->type = PlayerFx_IcePartTypes[i];
+            p->frame = -PlayerFx_IceDelays[i];
             if (obj->var1 == 0) {
                 p->frame -= 5;
             }
@@ -4664,10 +4672,10 @@ ColorKey PlayerFx_ColorKeys_51[4] = {
 ColorKey PlayerFx_ColorKeys_52[4] = {
 #include "game/008D9C00.inc"
 };
-u8 PlayerFx_DragonPartTypes[8] = {
+u8 PlayerFx_IcePartTypes[8] = {
 #include "game/008D9C20.inc"
 };
-s16 PlayerFx_DragonDelays[4] = {
+s16 PlayerFx_IceDelays[4] = {
 #include "game/008D9C28.inc"
 };
 s16 PlayerFx_Durations_12[4] = {

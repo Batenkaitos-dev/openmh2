@@ -168,6 +168,11 @@ HOST int HostFile_Replace(const char *from, const char *to)
 
 
 
+
+
+
+
+
 HOST unsigned int Host_PageSize(void)
 {
     return (unsigned int)sysconf(_SC_PAGESIZE);
@@ -185,6 +190,25 @@ HOST void *Host_LowMap(unsigned int addr, unsigned int size)
     }
     return p;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 typedef struct ThreadStart {
     HostThreadFn fn;

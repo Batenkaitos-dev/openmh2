@@ -35,6 +35,9 @@ enum ForgeStep {
     FORGE_STEP_CHOOSE = 0,      /* the make-or-upgrade list */
     FORGE_STEP_UPGRADE = 1,     /* the upgrade pages: the box, then the piece's upgrades */
     FORGE_STEP_MAKE = 2         /* the making pages: the tab, then its recipes */
+
+
+
 };
 
 /* WeaponForgeWork.subStep and ArmorForgeWork.state on the making pages. */
@@ -51,6 +54,9 @@ enum ForgeUpgradeState {
     FORGE_UPGRADE_BOX = 1,      /* the box's grid */
     FORGE_UPGRADE_LIST = 2,     /* the chosen piece's upgrades (a bowgun's mods) */
     FORGE_UPGRADE_ASK = 3       /* the price question */
+
+
+
 };
 
 /* The making pages' detail view (WeaponForgeWork.view, ArmorForgeWork.view):
@@ -161,6 +167,28 @@ extern ForgeRecipe gWeaponRecipes[];
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* The materials of a weapon upgrade. */
 typedef struct WeaponMats {
     /* 0x0 */ ItemStack need[WEAPON_UP_MATS];
@@ -196,7 +224,14 @@ typedef struct WeaponForgeWork {
     /* 0x088 */ u32 upgradeCost[FORGE_UPGRADE_LINES]; /* half the upgrade's price */
     /* 0x098 */ u8 unk98[4];
     /* 0x09C */ WeaponMats mats[FORGE_UPGRADE_LINES]; /* each upgrade's materials */
+
+
+
+
+
+
     /* 0x0CC */ u8 unkCC[0xC];
+
     /* 0x0D8 */ s32 makeList[FORGE_LIST_ROWS]; /* forging: a page of gWeaponRecipes indexes */
     /* 0x0F4 */ s16 choice;             /* FORGE_CHOICE_MAKE or FORGE_CHOICE_UPGRADE */
     /* 0x0F6 */ s16 unkF6;
@@ -245,7 +280,15 @@ typedef struct ArmorForgeWork {
     /* 0x122 */ s16 detailPage;
     /* 0x124 */ s16 detailPages;
     /* 0x126 */ s16 choice;             /* FORGE_CHOICE_MAKE or FORGE_CHOICE_UPGRADE */
+
+
+
+
+
+
+
     /* 0x128 */ u8 unk128[7];
+
     /* 0x12F */ s8 step;                /* the forge's step; the closing question's own while it runs */
     /* 0x130 */ s8 state;               /* the screen's state */
     /* 0x131 */ s8 wear;                /* 1: the new piece is worn after */
@@ -431,6 +474,12 @@ void Deco_DrawEquipPrompt(u8 *task);
 
 s32 Recipe_IsInList(s32 type, s32 id);
 s32 WeaponForge_IsUnlocked(s32 type, s32 id);
+
+
+
+
+
+
 s32 ArmorUpgrade_IsLocked(EquipItem *piece);
 s32 ArmorUpgrade_GetMaterials(EquipItem *piece, ItemStack *out, s8 *cond);
 s32 ArmorUpgrade_GetMakeMaterials(EquipItem *piece, ItemStack *out, s8 *cond);

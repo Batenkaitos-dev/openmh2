@@ -15,6 +15,7 @@
  */
 
 #include "common.h"
+#include "pal_net.h"
 #include "syssettings.h"
 #include "player.h"
 #include "pad.h"
@@ -38,6 +39,12 @@
 #include "libkernl.h"
 #include "stageobj.h"
 #include "pal.h"
+
+
+
+
+#define PC_OBJECTS_LATE(step)
+
 #if PLATFORM_PC
 #include "camera.h"
 
@@ -309,15 +316,20 @@ void Frame_Draw(void)
     ObjAttach_DrawAll();
     Task_RunList(gDrawOt32);
     Task_RunList(gDrawOt8);
+    PC_OBJECTS_LATE(1)
     Task_RunList(gDrawOtSorted);
+    PC_OBJECTS_LATE(2)
     LayerCallbacks_Run(1);
     LightSet_Apply(1);
     Obj_DrawAll();
     StageObj_DrawAll();
     Task_RunList(gDrawListStage);
+    PC_OBJECTS_LATE(3)
     Sky_Draw();
     Task_RunList(gDrawListSky);
+    PC_OBJECTS_LATE(4)
     Area_DrawGlowProps();
+    PC_OBJECTS_LATE(5)
     PC_SCENE_END()
     if (gSysSettings.clearCapture == 129) { /* asked for */
         ScreenCapture_Take();
@@ -354,9 +366,15 @@ void Frame_Draw(void)
     PC_FREECAM_STAGE(PAL_STAGE_TEXT3) Text_DrawPage(3);
     PC_FREECAM_STAGE(PAL_STAGE_TEXT3) Text_DrawIcons(3);
     PC_FREECAM_STAGE(PAL_STAGE_TEXT5) Task_RunList(gDrawListText5);
+#if PLATFORM_PC
+    Pal_FriendsDraw();   /* the pages of a hunt with friends, and their sentence */
+#endif
     Gfx_SetTexFilter(GFX_TEX_BILINEAR);
     PC_FREECAM_STAGE(PAL_STAGE_TEXT5) Text_DrawPage(5);
     PC_FREECAM_STAGE(PAL_STAGE_TEXT5) Text_DrawIcons(5);
+#if PLATFORM_PC
+    Pal_FriendsDrawn();
+#endif
     Text_Disable();
     Gfx_ResetRenderStates(1);
     gFrameDrawing = 0;

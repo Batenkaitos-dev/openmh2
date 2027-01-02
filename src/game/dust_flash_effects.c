@@ -23,7 +23,10 @@
 #include "common.h"
 #include "sprite.h"
 #include "em.h"
+#include "content_ranged.h"
 #include "content_empak.h"
+#include "content_chill.h"
+#include "content_chill.h"
 #include "em_apceros.h"
 #include "em_blangonga.h"
 #include "em_bulldrome.h"
@@ -1633,6 +1636,9 @@ void DustCloud_Setup(StageObj *obj)
                 case EM_KIND_WHITE_MONOBLOS:
                 case EM_KIND_CEPHALOS:
                 case EM_KIND_YIAN_GARUGA:
+
+
+
                     if (makeAttack) {
                         switch (obj->type) {
                         case 1:
@@ -1719,6 +1725,9 @@ void DustCloud_Setup(StageObj *obj)
                 case EM_KIND_WHITE_MONOBLOS:
                 case EM_KIND_CEPHALOS:
                 case EM_KIND_YIAN_GARUGA:
+
+
+
                     if (makeAttack) {
                         if (!(Em_TypeUsesK14(em->type) & 0xFF)) {
                             RathalosAttack_CreateOnObj(obj, 32);
@@ -2389,6 +2398,11 @@ void DustCloud_Draw(DrawSlot *node)
                         blue = 84;
                         alphaScale = 1.0f;
                     }
+
+
+
+
+
                     Effect_DrawModel(mesh, mtx, ((u8) (255.0f * alphaScale * puff->alpha) << 24) | (red << 16) | (green << 8) | blue, 0, mats);
                 }
             }
@@ -2656,9 +2670,34 @@ void DustCloud_Draw(DrawSlot *node)
             scale[1] = puff->size * puff->sc[1];
             scale[2] = puff->size * puff->sc[2];
             rot[2] = (6.2831855f * puff->rot) / 65536.0f;
+
+
+
+
+
+
+
+
             Mtx_FromScaleRotTrans(scale, rot, node->pos, 3, mtx);
             Mtx_Concat3x3(mtx, gCamMatrix);
             switch (obj->var1) {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
             case 1:
             case 42:
             case 37:
@@ -2806,6 +2845,11 @@ void DustCloud_Draw(DrawSlot *node)
                 }
                 break;
             }
+
+
+
+
+
             Gs_SetState(RS_UV_MTX, (s32) uvMtx);
             Color_EvalKeys((s32 *) curve, puff->time, &color);
             Effect_DrawModel(mesh, mtx, color, mode, mats);
@@ -3037,6 +3081,9 @@ s16 DustCloud_PlaceAtEm(f32 *pos, Em *em, s16 objType, s16 place)
                 case EM_KIND_WHITE_MONOBLOS:
                 case EM_KIND_CEPHALOS:
                 case EM_KIND_YIAN_GARUGA:
+
+
+
                     switch (objType) {
                     case 1:
                         if (!(Em_TypeUsesK14(em->type) & 0xFF)) {
@@ -3277,6 +3324,9 @@ s16 DustCloud_PlaceAtEm(f32 *pos, Em *em, s16 objType, s16 place)
                 case EM_KIND_WHITE_MONOBLOS:
                 case EM_KIND_CEPHALOS:
                 case EM_KIND_YIAN_GARUGA:
+
+
+
                     Em_BonePos(em, 41, pos);
                     pos[1] = AreaGrid2_GetFloorY(pos);
                     if (makeAttack) {
@@ -3936,6 +3986,11 @@ void StunStars_Setup(StageObj *obj)
     case 0:
         w->group = 2;
         w->state = 19;
+
+
+
+
+
         break;
     case 1:
         w->limit = obj->timer;

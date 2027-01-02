@@ -26,6 +26,9 @@
 
 extern u8 gModelUsed[];
 extern PlRec gPlayerRecs[4][32];
+
+
+
 /* unit's own declaration: the texture slot is declared s16, as the callers pass it; with the definition's s32 the call in Player_LoadWeaponModel compiles differently */
 Model *Model_SetupWithPack(s16 idx, s32 modelFile, s16 texSlot, s32 packId, s32 setupFlags, s32 skelKind);
 /* unit's own declaration: the texture slot is declared s16, as Player_AllocWeaponModel passes it; with the definition's s32 the call compiles differently */
@@ -146,6 +149,11 @@ void Player_FreeWeaponModelIfChanged(Player *pl)
  * ARMOR_FLAG_MALE or ARMOR_FLAG_FEMALE is clear); a weapon's kind. */
 u16 Equip_GetModelId(u16 type, u16 id, u16 female)
 {
+
+
+
+
+
     switch (type) {
     case EQUIP_LEGS:
         if (female == 0) {
@@ -241,7 +249,11 @@ void Player_BuildPartIds(Player *pl, u8 *partIds, EquipItem *equip, u8 *lookVari
         s32 n;
 
         n = i;
+
+
+
         if (n != EQUIP_SLOT_FACE && item->id > *idMax) {
+
             item->id = 0;
         }
         switch (n) {
@@ -348,7 +360,11 @@ void Player_BuildPartIds(Player *pl, u8 *partIds, EquipItem *equip, u8 *lookVari
             part = &partIds[n];
             /* gPartIdMax read as one flat array: as gPartIdMax[gender][n], the
              * address is computed in another order than the game's */
+
+
+
             if (*part >= ((u16 *)gPartIdMax)[pl->gender * 7 + n]) {
+
                 *part = 0;
             }
         }
@@ -393,6 +409,12 @@ s32 Armor_LacksSexModel(s32 id, u8 female)
 s32 Player_PartIdDiffers(Player *pl, s32 slot, s32 id)
 {
     u8 loaded = slot;
+
+
+
+
+
+
 
     switch (loaded) {
     case EQUIP_HEAD:
@@ -519,6 +541,11 @@ void EquipPreview_Load(u16 type, u16 id, u8 female)
             id = gSave.hairStyle;
         }
     default:
+
+
+
+
+
         Load_PartModelPack(id, type, female);
         idx = Model_Alloc(1);
         if (idx < 0) {
@@ -530,6 +557,11 @@ void EquipPreview_Load(u16 type, u16 id, u8 female)
         Model_Reserve(idx, 1);
         pack = (s32 *)gPlayerLookFiles[type + female * 7];
         pack += id * 2;
+
+
+
+
+
         Model_SetupLoadedPack(idx, (*(s32 *)&gSysSettings.dataBuf), 358, pack, 2304,
                       (u16)(female * 4), 1);
         if (type == EQUIP_HEAD) {
@@ -603,6 +635,18 @@ void Player_LoadPartModels(Player *pl)
             } else if (kind == 6) {
                 pl->headAltModel = 1;
             }
+
+
+
+
+
+
+
+
+
+
+
+
             Load_PartModelPack(id, kind, pl->gender);
             model = Model_Alloc(1);
             if (model < 0) {
@@ -620,6 +664,11 @@ void Player_LoadPartModels(Player *pl)
             Model_Reserve(model, 1);
             pack = (s32 *)gPlayerLookFiles[kind + pl->gender * 7];
             pack += id * 2;
+
+
+
+
+
             if (i == 0) {
                 Model_SetupLoadedPack(model, (*(s32 *)&gSysSettings.dataBuf), pl->index * 12 + 43 + i * 2, pack, 2304,
                     (u16)(pl->lookVariant + pl->gender * 4), 2);

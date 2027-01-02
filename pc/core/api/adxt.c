@@ -58,6 +58,9 @@
 #include "snd/snd.h"
 #include "data_c.h"
 
+
+
+
 /* The SDK's calls the game doesn't declare (the kernel's, api/libkernl_sif.c). */
 void *sceSifAllocIopHeap(s32 size);
 u32 SifSetDma(void *transfers, s32 n);
@@ -344,6 +347,9 @@ typedef struct AdxtPlay {
     u32 playReq, playSent;      /* the output's command 2 */
     u32 rateSent;               /* command 4 */
     s32 panSent[2];             /* command 9 */
+
+
+
 } AdxtPlay;
 
 static AdxtPlay sPlay[ADXT_MAX];
@@ -863,6 +869,54 @@ static void Decode(AdxtPlay *p, u32 roomFreed)
     DecodeRun(p, roomFreed);
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* After the VBlank's send: the file's end, once all of it was sent before
  * this VBlank (freed): the last frame's samples and zeros to the VBlank's
  * decode size, and the state 4 (DECEND); after it, silence. */
@@ -968,6 +1022,11 @@ static void PlayStep(AdxtRec *r, AdxtPlay *p)
     }
     StreamTake(r, p);
     p->sentOld = freed;
+
+
+
+
+
     if (first) {
         if (p->inTop == 0) {
             StreamAsk(r, p);
@@ -983,7 +1042,17 @@ static void PlayStep(AdxtRec *r, AdxtPlay *p)
         r->stopReq = 0;
         p->stopClr = 0;
     }
+
+
+
+
+
     if (!first) {
+
+
+
+
+
         if (!p->ended) {
             Decode(p, roomFreed);
         }
@@ -994,6 +1063,11 @@ static void PlayStep(AdxtRec *r, AdxtPlay *p)
         }
         End(r, p, freed);
     }
+
+
+
+
+
     StreamAsk(r, p);
 }
 
@@ -1237,6 +1311,29 @@ void ADXT_StartAfs(ADXT adxt, s32 ptid, s32 flid)
         char name[0x100];
         s32 ofs, sct;
         StopWork(r);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
         if (Adxf_AfsFile(ptid, flid, name, &ofs, &sct) != 0) {
             Err("E1012: ADXT_StartAfs: no such file");
         } else {

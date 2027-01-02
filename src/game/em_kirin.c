@@ -313,6 +313,14 @@ void EmKirin_Update(Em *em)
 
 
 
+
+
+
+
+
+
+
+
     case EM_DMG_KILLED:
     case EM_DMG_DEAD:
         em->rotY = em->hitAngle + 0x7FFF + 1;
@@ -1570,6 +1578,18 @@ void EmKirin_KnockBack(Em *em, EmWork *work, s16 variant)
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * Status 4 (EmKirin_ChangeState begins it): hit react EM_HIT_REACT_STATUS,
  * KIRIN_MOT_STATUS4, noReact 1, Em_RestartScript, the status 4 effect at
@@ -1644,6 +1664,9 @@ void EmKirin_RunReactState(Em *em, EmWork *work)
     case KIRIN_REACT_KNOCKBACK:
         EmKirin_KnockBack(em, work, 0);
         break;
+
+
+
 
 
 

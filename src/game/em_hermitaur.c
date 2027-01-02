@@ -26,6 +26,9 @@
 #include "common.h"
 #include "quest.h"
 #include "em.h"
+
+
+
 #include "shadow.h"
 #include "em_hermitaur.h"
 #include "player.h"
@@ -1910,6 +1913,14 @@ void EmHermitaur_Update(Em *em)
 
 
 
+
+
+
+
+
+
+
+
     }
     switch (gQuest.stage) {
     case QUEST_ID_DAIMYO_HERMITAUR_SCENE_1:
@@ -2355,6 +2366,11 @@ void EmHermitaur_RunIdleState(Em *em, EmWork *work)
 {
     em->prevStateGroup = em->stateGroup;
     em->prevState = em->state;
+
+
+
+
+
     switch (em->state) {
     case HERM_IDLE_STAND:
         EmHermitaur_Idle(em);
@@ -4376,6 +4392,18 @@ void EmHermitaur_WindFlinch(Em *em)
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * Em_SetHold2 each frame; HERM_MOT_FLINCH without root motion up to frame
  * 40, then HERM_MOT_HELD (blend 12) until timer runs out, then
@@ -4595,6 +4623,10 @@ void EmHermitaur_RunReactState(Em *em, EmWork *work)
     case HERM_REACT_WIND_FLINCH:
         EmHermitaur_WindFlinch(em);
         break;
+
+
+
+
 
 
 
@@ -5372,6 +5404,11 @@ void EmHermitaur_ChangeState(Em *em, u16 group, u16 state, u8 mode)
     case EM_GROUP_IDLE:
         switch (state) {
         case HERM_IDLE:
+
+
+
+
+
             if (em->combat == 1) {
                 state = HERM_IDLE_ALERT;
             }

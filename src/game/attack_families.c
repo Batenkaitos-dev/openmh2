@@ -22,6 +22,7 @@
 #include "area.h"
 #include "content_area.h"
 #include "content_map.h"
+#include "content_ranged.h"
 #include "render_state.h"
 #include "bgm.h"
 #include "camera.h"
@@ -1499,7 +1500,7 @@ void PitfallTrap_Draw(DrawSlot *slot)
             scaleX = 1.0f - frames / 5.0f;
             break;
         }
-        idx = AREA_OR(AT_FXMODELS, gAreaFxModels, o->area, Pal_ContentNoFx())[0];
+        idx = AREA_OR(AT_FXMODELS, gAreaFxModels, o->area, Pal_ContentAreaFx(o->area))[0];
         Gs_SetState(RS_COLOR2, -1);
         if (o->stateVar0 < 3) {
             tex = commonModel->mats;
@@ -2240,6 +2241,9 @@ void DromeAttack_Setup(ObjAttach *o)
     o->draw = NULL;
     Player_TestSetFlags(o, ATKF_OWNER_CONTACT);
     ObjAttach_StartOwnedAttack(o, (s32) em, o->type, &DromeAttack_RowsPtr);
+
+
+
     o->hitList = DromeAttack_HitShapes[o->hitListNo];
     o->hurtList = 0;
     o->area = em->area;
@@ -3314,7 +3318,7 @@ void StageShot_CreateForPlayer(Player *pl, u8 kind)
  * (for AreaWeapon_Run and CastleGate_Run). Type 2 makes four objects and
  * type 8 two; stateVar1, their index, picks each one's hit shapes.
  */
-void StageShot_CreateAt(f32 *pos, u8 kind, u8 area, s32 ang)
+void StageShot_CreateAt(f32 *pos, u8 kind, AREA_BYTE area, s32 ang)
 {
     s16 count;
     s16 i;
@@ -3827,6 +3831,11 @@ void StageShot_Draw(DrawSlot *slot)
     case STAGESHOT_MOUNTED_GUN:
     {
         Model *bank = gAreaSubModels[0];
+
+
+
+
+
 
         if (bank == NULL) {
             return;
@@ -4929,7 +4938,7 @@ void BowArrow_SkillFlags(BowArrowBuf *buf, Player *pl)
 
 /*
  * Gives the player's weapon element as ELEMF_* bits in *flags and its value
- * in *level (0: none): fire, water, thunder, ice or dragon
+ * in *level (0: none): fire, water, thunder, dragon or ice
  * (Player_GetWeaponStat).
  */
 void Player_WeaponElementFlags(void *pl, u16 *flags, s8 *level)
@@ -4953,14 +4962,14 @@ void Player_WeaponElementFlags(void *pl, u16 *flags, s8 *level)
         *flags |= ELEMF_THUNDER;
         *level = stat;
     }
-    stat = Player_GetWeaponStat(pl, WSTAT_ICE);
-    if (stat > 0) {
-        *flags |= ELEMF_ICE;
-        *level = stat;
-    }
     stat = Player_GetWeaponStat(pl, WSTAT_DRAGON);
     if (stat > 0) {
         *flags |= ELEMF_DRAGON;
+        *level = stat;
+    }
+    stat = Player_GetWeaponStat(pl, WSTAT_ICE);
+    if (stat > 0) {
+        *flags |= ELEMF_ICE;
         *level = stat;
     }
 }

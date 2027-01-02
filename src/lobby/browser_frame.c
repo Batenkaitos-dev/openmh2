@@ -19,6 +19,7 @@
  */
 #include "common.h"
 #include "pal.h"
+#include "pal_net.h"
 #include "browser.h"
 #include "html.h"
 #include "lobby_globals.h"
@@ -285,6 +286,11 @@ void Browser_CheckNetwork(void)
  * it runs). */
 s32 Browser_Update(void)
 {
+#if PLATFORM_PC
+    if (Pal_NetPlay()) {   /* there are no pages: the account comes from mh2 */
+        return Pal_NetPlayPortal();
+    }
+#endif
     Browser_ReadPad();
     BrowserReq_UpdateAll();
     Browser_CheckNetwork();

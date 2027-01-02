@@ -174,6 +174,10 @@ int hfr_refresh_due(double now_ns, double t_check_ns, double refresh_ns, uint32_
  * and is 60 below it. */
 #define HFR_MIN_CPUS 8
 int hfr_rate_rule(int fps, int cpus);
+/* The presenter's beat after a present that returned at t1 (ns). waited: it waited for a refresh, so t1 is one. R: the time a frame stands. next: the refresh this present was meant for, made into the next one's.
+ * ref: the refresh the in-between frames are planned on (0: none seen yet). With a frame every second refresh no present waits, so ref would stay where it was, and the plan could stand on the refreshes between the
+ * presenter's: follow keeps it on the presenter's own. */
+void hfr_beat(double t1, int waited, double R, int follow, double *next, double *ref);
 
 /* The in-between pictures' ring (the core's second pass): made for a rate of 60 and above, never at 30. */
 int hfr_pass_ring(int rate);

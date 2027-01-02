@@ -996,7 +996,7 @@ void EmKind38_RunEvent2State(Em *em)
 
 /*
  * The per-frame update: Em_UpdateDamage's result as a reaction or a death
- * (an ice hit kills it), the spawned one's stay time, the script, the
+ * (a dragon hit kills it), the spawned one's stay time, the script, the
  * state, then the hover's bob.
  */
 void EmKind38_Update(Em *em)
@@ -1025,16 +1025,16 @@ void EmKind38_Update(Em *em)
     case 2:
         if (em->stateGroup != EM_GROUP_DEFEAT) {
             EmKind38_ChangeState(em, EM_GROUP_DEFEAT, K38_DEFEAT_DIE, EM_SYNC_OWNER);
-            if (EmKind38_HitByIce(em) == 1) {
-                EmKind38_PlaySe(em, K38_SE_ICE_KILL);
+            if (EmKind38_HitByDragon(em) == 1) {
+                EmKind38_PlaySe(em, K38_SE_DRAGON_KILL);
             }
         }
         em->scriptPending = 0;
         break;
     case 5:
-        if (EmKind38_HitByIce(em) == 1) {
+        if (EmKind38_HitByDragon(em) == 1) {
             EmKind38_ChangeState(em, EM_GROUP_DEFEAT, K38_DEFEAT_DIE, EM_SYNC_OWNER);
-            EmKind38_PlaySe(em, K38_SE_ICE_KILL);
+            EmKind38_PlaySe(em, K38_SE_DRAGON_KILL);
         } else if (em->stateGroup != EM_GROUP_REACT || em->state != K38_REACT_STATUS_FLINCH) {
             EmKind38_ChangeState(em, EM_GROUP_REACT, K38_REACT_STATUS_FLINCH, EM_SYNC_OWNER);
             EmKind38_PlaySe(em, K38_SE_FLINCH);
@@ -1043,9 +1043,9 @@ void EmKind38_Update(Em *em)
         break;
     case 12:
     case 14:
-        if (EmKind38_HitByIce(em) == 1) {
+        if (EmKind38_HitByDragon(em) == 1) {
             EmKind38_ChangeState(em, EM_GROUP_DEFEAT, K38_DEFEAT_DIE, EM_SYNC_OWNER);
-            EmKind38_PlaySe(em, K38_SE_ICE_KILL);
+            EmKind38_PlaySe(em, K38_SE_DRAGON_KILL);
         } else {
             if (em->stance == EM_STANCE_AIR) {
                 EmKind38_ChangeState(em, EM_GROUP_REACT, K38_REACT_FLINCH_AIR, EM_SYNC_OWNER);
@@ -1377,10 +1377,10 @@ void EmKind38_KeepHeight(Em *em, u8 k)
 }
 
 /*
- * Returns 1 when an ice hit has marked part 0 (partFlags 0x20) and the
+ * Returns 1 when a dragon hit has marked part 0 (partFlags 0x20) and the
  * monster isn't being defeated.
  */
-s32 EmKind38_HitByIce(Em *em)
+s32 EmKind38_HitByDragon(Em *em)
 {
     if ((em->stateGroup != EM_GROUP_DEFEAT) && (em->partFlags[0] & 0x20)) {
         return 1;

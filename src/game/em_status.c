@@ -9,10 +9,13 @@
  * and gEmStartsBattle, the kinds' battle flags Em_InitKindParams reads.
  */
 #include "em.h"
+#include "em_points.h"
+#include "em_rules.h"
 #include "content_map.h"
 #include "content_empak.h"
 #include "em_bulldrome.h"
 #include "area.h"
+#include "pal_net.h"
 
 
 /* The objects of other files and modules this file's tables point to
@@ -336,10 +339,10 @@ EmIdEntry *Em_FindAreaEntry(Em *em, EmIdEntry *entry, s16 id)
             return entry;
         }
         if (entry->id >= 10000) {
-            if (entry->id - 10000 == id) {
+            if (EM_SET_AREA(em, entry->id - 10000) == id) {
                 return entry;
             }
-        } else if (Area_DayId(entry->id) == Area_DayId(id)) {
+        } else if (Area_DayId(EM_SET_AREA(em, entry->id)) == Area_DayId(id)) {
             return entry;
         }
     }
@@ -354,6 +357,11 @@ EmIdEntry *Em_FindAreaEntry(Em *em, EmIdEntry *entry, s16 id)
 f32 *Em_AreaEntryValue(Em *em, EmIdEntry *entry)
 {
     s16 i;
+
+
+
+
+
 
     for (i = 0; i < 197; i++, entry++) {
         if (entry->id == -1) {
@@ -467,15 +475,15 @@ void Em_CheckKindRequest(Em *em)
     s16 *ids;
 
     if (em->requested == 1 && em->requestId == EM_KIND_ROW(gEmKindInfo, em->type).lowHpRequest) {
-        ids = EM_KIND_ROW(gEmRequestIds, em->type);
+        ids = EM_LIST_ROW(gEmRequestIds, em);
         if (ids != NULL) {
             if (em->combat == 1) {
                 while (*ids != -1) {
                     if (*ids >= 10000) {
-                        if (*ids - 10000 == em->area) {
+                        if (EM_ROW_AREA(em, *ids - 10000) == em->area) {
                             found = 1;
                         }
-                    } else if (Area_DayId(*ids) == Area_DayId(em->area)) {
+                    } else if (Area_DayId(EM_ROW_AREA(em, *ids)) == Area_DayId(em->area)) {
                         found = 1;
                     }
                     if (found) {
@@ -597,6 +605,11 @@ s16 *Em_NextAreas(Em *em)
 
 
 
+
+
+
+
+
     if (sets == NULL) {
         return 0;
     }
@@ -609,6 +622,13 @@ s16 *Em_NextAreas(Em *em)
         set++;
     }
     for (i = 0; i < 197; i++, entry++) {
+#if PLATFORM_PC
+        /* net play: another's word put the monster into an area where its kind never is. The row that ends the list has no areas of its own, and many lists
+         * end with 65535, which the test below does not know: it went on through what lies behind them */
+        if ((entry->area == 255 || entry->area == 0xFFFF) && Pal_NetMend(NET_MEND_NEXT_AREA)) {
+            return 0;
+        }
+#endif
         if (entry->area == 255 || Area_DayId(entry->area) == Area_DayId(em->area)) {
             return entry->next;
         }
@@ -632,6 +652,11 @@ s16 *Em_NextAreasFrom(Em *em, u16 area)
 
 
 
+
+
+
+
+
     if (sets == NULL) {
         return 0;
     }
@@ -644,6 +669,13 @@ s16 *Em_NextAreasFrom(Em *em, u16 area)
         set++;
     }
     for (i = 0; i < 197; i++, entry++) {
+#if PLATFORM_PC
+        /* net play: another's word put the monster into an area where its kind never is. The row that ends the list has no areas of its own, and many lists
+         * end with 65535, which the test below does not know: it went on through what lies behind them */
+        if ((entry->area == 255 || entry->area == 0xFFFF) && Pal_NetMend(NET_MEND_NEXT_AREA)) {
+            return 0;
+        }
+#endif
         if (entry->area == 255 || Area_DayId(entry->area) == Area_DayId(area)) {
             return entry->next;
         }

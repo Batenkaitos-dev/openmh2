@@ -28,6 +28,9 @@ void Load_AreaPack(s32 area);
 void Load_CommonModelPack(s32 index);
 void Load_WeaponModelPack(s32 weapon);
 void Load_PartModelPack(s32 id, s32 type, s32 female);
+
+
+
 void Load_EquipModelPack(s32 id, s32 female);
 extern s32 *gPartModelFilesMale[8];
 extern s32 *gPartModelFilesFemale[8];

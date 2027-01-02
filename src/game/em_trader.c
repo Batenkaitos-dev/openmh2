@@ -545,7 +545,7 @@ s32 EmTrader_RunTalk(Em *em)
                     player->tradeGetItem = 160;
                     result = TRADE_OFFER;
                 }
-                if (result == TRADE_NONE && Pouch_Count(player, 696) >= 5 && Game_IsOnline() == 1) {
+                if (result == TRADE_NONE && Pouch_Count(player, 696) >= 5 && Game_TownOnline() == 1) {
                     player->tradeGiveItem = 696;
                     player->tradeGiveCount = -1;
                     player->tradeGetItem = 92;

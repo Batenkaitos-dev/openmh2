@@ -11,6 +11,9 @@
  */
 #include "common.h"
 #include "content_map.h"
+
+
+
 #include "syssettings.h"
 #include "em.h"
 #include "shadow.h"
@@ -296,6 +299,9 @@ void GmLoad_LoadEmData(s32 kind, s32 idx)
 
 
 
+
+
+
     id = gGmKindFileLists[kind];
     id += idx;
 
@@ -324,5 +330,10 @@ void GmLoad_LoadEmData(s32 kind, s32 idx)
 /* The loaded data of slot i (NULL if not loaded). */
 void *GmLoad_GetEmData(s32 i)
 {
+
+
+
+
+
     return gGmLoadSlots[i];
 }

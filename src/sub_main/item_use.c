@@ -24,6 +24,7 @@
 #include "rand.h"
 #include "attack_objects.h"
 #include "msg_event.h"
+#include "content_chill.h"
 
 extern u16 gFoodPrizesA[];
 extern u16 gFoodPrizesB[];
@@ -87,7 +88,7 @@ void Item_Use(Player *pl)
         Effect06_SpawnAtBone(pl, 0, ITEM_GLOW_ATTACK, 10, 4.0f);
         goto pose_end;
     case ITEM_ID_DEFENSE_BURST:
-        if (Player_IsLocal(pl) == 1) {
+        if (Player_IsLocal(pl) == 1 && PL_DEFENSE_UP(pl)) {
             pl->defenseBuff = 50;
             pl->defenseBuffTimer = Player_ScaleItemDuration(pl, 630);
             pl->noFlinchItemTimer = pl->defenseBuffTimer;
@@ -114,7 +115,9 @@ void Item_Use(Player *pl)
     case ITEM_ID_DEFENSE_DRUG:
     case ITEM_ID_DEFENSE_DRUG_STRONG:
         if (Player_IsLocal(pl) == 1) {
-            if (pl->useItem == ITEM_ID_DEFENSE_DRUG) {
+            if (!PL_DEFENSE_UP(pl)) {
+                /* he has his own defence back, and that is all */
+            } else if (pl->useItem == ITEM_ID_DEFENSE_DRUG) {
                 if (pl->defenseDrug < 6) {
                     pl->defenseDrug = 6;
                 }
@@ -149,6 +152,11 @@ void Item_Use(Player *pl)
     case ITEM_ID_DEFENSE_SHARED:
         if (!Player_IsLocal(pl) && pl->area == local->area && Player_OnSameSide(pl, local) == 1 && Player_GetSkill(pl, SKILL_GROUP_ITEM_SHARE) != 0) {
             Effect06_SpawnAtBone(local, 0, ITEM_GLOW_DEFENSE, 10, 4.0f);
+
+
+
+
+
             local->defenseBuffTimer = Player_ScaleItemDuration(pl, 5400);
             if (Player_HasSkill(pl, SKILL_ITEM_SHARE_HALF) == 1) {
                 local->defenseBuff = 20;
@@ -159,13 +167,22 @@ void Item_Use(Player *pl)
         }
     defense:
         Item_StaminaBonus(pl);
-        if (Player_IsLocal(pl) == 1) {
+        if (Player_IsLocal(pl) == 1 && PL_DEFENSE_UP(pl)) {
             pl->defenseBuff = 40;
             pl->defenseBuffTimer = Player_ScaleItemDuration(pl, 5400);
         }
         Effect06_SpawnAtBone(pl, 0, ITEM_GLOW_DEFENSE, 10, 4.0f);
         goto pose_end;
     case ITEM_ID_HOT_DRINK:
+
+
+
+
+
+
+
+
+
         pl->hotDrinkTimer = Player_ScaleItemDuration(pl, 18000);
         Effect06_SpawnAtBone(pl, 0, ITEM_GLOW_HOT, 10, 4.0f);
         if (Player_IsLocal(pl) == 1) {
@@ -196,6 +213,12 @@ void Item_Use(Player *pl)
         goto pose_end;
     case ITEM_ID_STAMINA_LOCK:
     stamina:
+
+
+
+
+
+
         Item_StaminaBonus(pl);
         Player_AddMaxStamina(pl, 75);
         pl->staminaLockTimer = Player_ScaleItemDuration(pl, 5400);
@@ -204,6 +227,14 @@ void Item_Use(Player *pl)
         }
         goto effect0;
     case ITEM_ID_STAMINA_LOCK_LONG:
+
+
+
+
+
+
+
+
         Player_AddMaxStamina(pl, 150);
         pl->staminaLockTimer = Player_ScaleItemDuration(pl, 10800);
         if (Player_IsLocal(pl) == 1) {
@@ -366,6 +397,12 @@ void Item_Use(Player *pl)
         Player_AddMaxStamina(pl, 150);
         goto drink;
     case ITEM_ID_FOOD_HOT:
+
+
+
+
+
+
         pl->hotDrinkTimer = Player_ScaleItemDuration(pl, 9000);
         glow = ITEM_GLOW_HOT;
         if (Player_IsLocal(pl) == 1) {
@@ -373,6 +410,13 @@ void Item_Use(Player *pl)
         }
         goto drink;
     case ITEM_ID_FOOD_HOT_STAMINA:
+
+
+
+
+
+
+
         pl->hotDrinkTimer = Player_ScaleItemDuration(pl, 9000);
         Player_AddMaxStamina(pl, 150);
         glow = ITEM_GLOW_HOT;
@@ -697,8 +741,13 @@ void Item_UseTeamPowder(Player *pl)
         break;
     case ITEM_ID_TEAM_DEFENSE:
         if (Player_OnSameSide(local, pl) == 1) {
-            local->defenseBuff = 40;
-            local->defenseBuffTimer = 5400;
+
+
+
+            {
+                local->defenseBuff = 40;
+                local->defenseBuffTimer = 5400;
+            }
             Effect06_SpawnAtBone(local, 0, ITEM_GLOW_DEFENSE, 10, 4.0f);
         }
         if (!Player_IsLocal(pl)) {
@@ -845,6 +894,10 @@ void Player_ClearBuffs(Player *pl)
     pl->mashLeft = 0;
     pl->status7Timer = 0;
     pl->status6Timer = 0;
+
+
+
+
     pl->mashBuildup = 0;
     pl->status2Buildup = 0;
     pl->status4Buildup = 0;

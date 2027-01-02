@@ -31,6 +31,7 @@
 #include "mem_util.h"
 #include "rand.h"
 #include "sound.h"
+#include "content_chill.h"
 
 s16 Player_IsState(void *obj, u8 state, u8 sub);
 /* unit's own declaration: an s32 frame as Player_StartIdleMotion's calls pass it; with the definition's s16 the calls compile differently */
@@ -309,6 +310,11 @@ void Player_StartIdleMotion(Player *pl, s32 blend, s32 startFrame)
     } else if (pl->staminaMax < 76 /* tired */) {
         lowerMotion = 403;
         upperMotion = 503;
+
+
+
+
+
     } else {
         switch (Area_Temperature(pl->area)) {
         case AREA_TEMP_NORMAL:
@@ -374,6 +380,11 @@ void Player_SetIdle(Player *pl, s32 blend, s32 startFrame, s32 quiet)
     } else if (pl->staminaMax < 76 /* tired */) {
         pl->motionId[0] = 403;
         pl->motionId[1] = 503;
+
+
+
+
+
     } else {
         switch (Area_Temperature(pl->area)) {
         case AREA_TEMP_NORMAL:

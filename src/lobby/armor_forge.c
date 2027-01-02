@@ -56,6 +56,82 @@ extern s8 gMenuInputLock;
 /* end of prototypes */
 
 struct Player;
+/* What the upgrade page asks of the box piece `from` before it becomes `to`: the game, that the hunter can wear the result with the weapon in hand; the client,
+ * for a piece of the pack, his sex alone. And whether he has once obtained an item, as the list of `piece` asks it. */
+
+
+
+
+
+
+
+
+
+
+#define ArmorForge_MayRaise(from, to) Equip_CanWear(&gSave, (to))
+#define ArmorForge_IsObtained(piece, item) Save_IsItemObtained(&gSave, (item))
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * Sets up the armour forge when the workshop opens it: the model preview
  * starts hidden and the workshop's short-list flag
@@ -92,6 +168,11 @@ s32 ArmorForge_Input(u8 *task, u16 pad)
 
     switch (forge->step) {
     case FORGE_STEP_CHOOSE:
+
+
+
+
+
         if (pad & PAD_CIRCLE) {
             forge->previewOff = 1;
             forge->row = 0;
@@ -111,9 +192,25 @@ s32 ArmorForge_Input(u8 *task, u16 pad)
             LobbySe_Play(LOBBY_SE_CANCEL);
             return MENU_CANCEL;
         } else {
+
+
+
             forge->choice = Menu_WrapUpDownSe(forge->choice, 2, LOBBY_SE_CURSOR);
+
         }
         break;
+
+
+
+
+
+
+
+
+
+
+
+
     case FORGE_STEP_UPGRADE:
         switch (ArmorForge_UpgradeInput(forge, pad)) {
         case MENU_DONE:
@@ -137,6 +234,14 @@ s32 ArmorForge_Input(u8 *task, u16 pad)
                 return MENU_CANCEL;
             }
             forge->step = FORGE_STEP_CHOOSE;
+
+
+
+
+
+
+
+
             Chat_SetColor(-1);
             break;
         }
@@ -317,12 +422,21 @@ void ArmorForge_AddUpgrade(ArmorForgeWork *forge, s32 slot)
                 }
             }
         }
+
+
+
+
+
         if (blocked == 0) {
             forge->upgrades[forge->count] = gSave.box[slot];
             forge->upgrades[forge->count].used = 1;
             forge->upgrades[forge->count].level++;
             forge->cost[forge->count] = Armor_GetUpgradeCost(&forge->upgrades[forge->count]);
             memcpy(&forge->mats[forge->count], need, sizeof(forge->mats[0].need));
+
+
+
+
             forge->count++;
         }
     }
@@ -336,7 +450,7 @@ void ArmorForge_AddUpgrade(ArmorForgeWork *forge, s32 slot)
         for (j = 0; j < ARMOR_UP_MATS; j++) {
             if (need[j].item != 0) {
                 if (cond[j] == 1 || cond[j] == 2) {
-                    if (Save_IsItemObtained(&gSave, need[j].item) == 0) {
+                    if (ArmorForge_IsObtained(&candidate, need[j].item) == 0) {
                         blocked = 1;
                     }
                 }
@@ -350,6 +464,11 @@ void ArmorForge_AddUpgrade(ArmorForgeWork *forge, s32 slot)
                 }
             }
         }
+
+
+
+
+
         if (blocked == 0) {
             forge->upgrades[forge->count].used = 1;
             forge->upgrades[forge->count].type = gSave.box[slot].type;
@@ -360,6 +479,10 @@ void ArmorForge_AddUpgrade(ArmorForgeWork *forge, s32 slot)
                 Equip_SetFlag(&forge->upgrades[forge->count], 2);
                 Equip_SetFlag(&forge->upgrades[forge->count], 1);
             }
+
+
+
+
             forge->count++;
         }
     }
@@ -417,6 +540,12 @@ s32 ArmorForge_UpgradeInput(ArmorForgeWork *forge, u16 pad)
             forge->view = FORGE_UPGRADE_VIEW_COMPARE;
             ArmorForge_UpgradeDetail(forge);
             EquipPreview_Hide(1);
+
+
+
+
+
+
             break;
         case MENU_CANCEL:
             forge->state = FORGE_UPGRADE_BOX;
@@ -426,6 +555,21 @@ s32 ArmorForge_UpgradeInput(ArmorForgeWork *forge, u16 pad)
             break;
         }
         break;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     case FORGE_UPGRADE_ASK:
         if (pad & PAD_R1) {
             if (forge->detailPages > 1) {
@@ -474,7 +618,7 @@ s32 ArmorForge_CanUpgrade(ArmorForgeWork *forge, s16 index)
 
     memset(&unused, 0, sizeof(unused));
     upgrade = &forge->upgrades[index];
-    if (Equip_CanWear(&gSave, upgrade) == 0) {
+    if (ArmorForge_MayRaise(&forge->boxPiece, upgrade) == 0) {
         return 0;
     }
     cost = Armor_GetUpgradeCost(upgrade);
@@ -518,7 +662,7 @@ s32 ArmorForge_UpgradeListInput(ArmorForgeWork *forge, u16 pad)
             LobbySe_Play(LOBBY_SE_CONFIRM);
             return MENU_DONE;
         }
-        if (Equip_CanWear(&gSave, &forge->upgrades[forge->cursor]) == 0) {
+        if (ArmorForge_MayRaise(&forge->boxPiece, &forge->upgrades[forge->cursor]) == 0) {
             Menu_PushNoticeOnce(LOBBY_NOTICE_CANNOT_WEAR);
         }
         LobbySe_Play(LOBBY_SE_REFUSE);
@@ -935,7 +1079,8 @@ s32 ArmorForge_IsListed(s16 tab, ForgeRecipe *recipe, s32 recipeIdx)
  * Fills the production list with page `page` (7 entries) of the recipes
  * listed for the current armour type and filter (only gForgeRecipeList's
  * recipes with the filter set, else the others), sets count and the page
- * count and keeps the cursor on the page.
+ * count and keeps the cursor on the page. With one of the pack's lists open
+ * the recipes are that list's, and the filter isn't asked.
  */
 void ArmorForge_LoadMakePage(ArmorForgeWork *forge, s32 page)
 {
@@ -954,9 +1099,23 @@ void ArmorForge_LoadMakePage(ArmorForgeWork *forge, s32 page)
     i = 0;
     if (recipe->type != FORGE_RECIPE_END) {
         do {
+
+
+
+
+
+
+
             if (ArmorForge_IsListed(forge->row, recipe, i) == 1) {
-                if ((forge->filter == 0 && Recipe_IsInList(recipe->type, recipe->id) == 0)
+                if (
+
+
+
+                    (forge->filter == 0 && Recipe_IsInList(recipe->type, recipe->id) == 0)
                     || (forge->filter == 1 && Recipe_IsInList(recipe->type, recipe->id) == 1)) {
+
+
+
                     if (listed >= first && listed <= last) {
                         forge->makeList[filled] = i;
                         filled++;
@@ -997,12 +1156,21 @@ void ArmorForge_Upgrade(ArmorForgeWork *forge)
     for (i = 0; i < ARMOR_UP_MATS; i++) {
         Items_Take(forge->mats[forge->cursor].need[i].item, forge->mats[forge->cursor].need[i].count);
     }
+
+
+
+
+
+
     if (gSave.box[slot].id != upgraded.id) {
         upgraded.level = 0;
         memset(upgraded.deco, 0, sizeof(upgraded.deco));
     }
     Box_SetSlot(&gSave, slot, &upgraded);
     Save_AddMoney(-cost);
+
+
+
     LobbySe_Play(LOBBY_SE_MONEY);
     if (forge->wear != 0) {
         Equip_Refresh(&gSave);
@@ -1128,6 +1296,9 @@ void ArmorForge_Make(ArmorForgeWork *forge)
         Items_Take(recipe->mat[i].item, recipe->mat[i].count);
     }
     slot = Box_AddItem(&gSave, *type, *id, 0);
+
+
+
     Save_AddMoney(-price);
     LobbySe_Play(LOBBY_SE_MONEY);
     if (forge->wear != 0) {
@@ -1293,6 +1464,11 @@ void ArmorForge_DrawMakeListFull(ArmorForgeWork *forge, s16 x, s16 y)
                 Font_SetColor(0x80101010);
             }
             Font_SetPos(textX, rowY);
+
+
+
+
+
             Text_PrintfColored("%-20s %6d%s", Equip_GetName(recipe->type, recipe->id), Equip_HalfPrice(recipe->type, recipe->id), gLobbyWords[LOBBY_WORD_ZENNY]);
             rowY += 22;
             i++;
@@ -1357,6 +1533,9 @@ void ArmorForge_DrawMakeList(ArmorForgeWork *forge, s16 x, s16 y)
                 Font_SetColor(0x80101010);
             }
             Font_SetPos(textX, rowY);
+
+
+
             Text_PrintfColored("%-20s", Equip_GetName(recipe->type, recipe->id));
             Font_SetPos((s16)textX + 178, rowY);
             Text_PrintfColored("%6d%s", Equip_HalfPrice(recipe->type, recipe->id), gLobbyWords[LOBBY_WORD_ZENNY]);
@@ -1409,6 +1588,12 @@ void ArmorForge_DrawMake(ArmorForgeWork *forge)
     ForgeRecipe *recipe;
 
     memset(&piece, 0, sizeof(piece));
+
+
+
+
+
+
     if (forge->state != FORGE_MAKE_TAB) {
         Font_SetSpacing(22, 22);
         Menu_DrawLabelBar(10, 18, 160, 0xFFB0B000, gEquipGroupTexts[EQUIP_GROUP_TEXT_ARMOR + forge->row], 2, 1);
@@ -1542,9 +1727,21 @@ void ArmorForge_DrawUpgradeDetail(ArmorForgeWork *forge, s16 x, s16 y)
         }
         Win_DrawText(304, 352, 316, 80, 0xBDB59F6C, 0xA0202020, gForgeTexts[FORGE_TEXT_PICK_UPGRADE_KIND]);
         break;
+
+
+
+
+
+
+
+
     case FORGE_UPGRADE_ASK:
         EquipCompare_Draw(&forge->boxPiece, &forge->result, 310, y + 4, forge->detailPage | 0x50);
-        if (forge->boxPiece.id != forge->result.id) {
+        if (forge->boxPiece.id != forge->result.id
+
+
+
+        ) {
             text = Text_FillDollar(gForgeTexts[FORGE_TEXT_MATERIALS_FEE_ASK], forge->cost[forge->cursor]);
         } else {
             text = Text_FillDollar(gForgeTexts[FORGE_TEXT_MATERIALS_ASK], forge->cost[forge->cursor]);
@@ -1619,6 +1816,9 @@ void ArmorForge_DrawUpgradeList(ArmorForgeWork *forge, EquipItem *piece, s16 x, 
             id = &upgrade.id;
             if (*id != forge->boxPiece.id) {
                 type = &upgrade.type;
+
+
+
                 Text_PrintfColored(Equip_GetName(*type, *id));
             } else {
                 Text_PrintfColored(gForgeTexts[FORGE_TEXT_GUN_MODS]);
@@ -1665,6 +1865,26 @@ void ArmorForge_DrawUpgradePanel(ArmorForgeWork *forge, s16 x, s16 y)
     ArmorForge_DrawUpgradeList(forge, &gSave.box[slot], x, y);
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * The forge's draw while it runs: by step, the production/upgrade choice,
  * the production screen, or the upgrade screen (its right side and its
@@ -1677,8 +1897,17 @@ void ArmorForge_Draw(u8 *task)
     switch (forge->step) {
     case FORGE_STEP_CHOOSE:
         Font_SetSpacing(20, 20);
+
+
+
         Menu_DrawLabelList(460, gArmorForgeTexts, 2, forge->choice, 0xFFB0B000);
+
         break;
+
+
+
+
+
     case FORGE_STEP_MAKE:
         ArmorForge_DrawMake(forge);
         break;

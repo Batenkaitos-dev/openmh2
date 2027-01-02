@@ -609,6 +609,7 @@ void Font_DrawPage(s32 idx)
     }
 }
 
+
 /* Draws the text runs of all 7 pages. */
 void Font_DrawAllPages(void)
 {

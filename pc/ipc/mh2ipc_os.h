@@ -18,7 +18,7 @@ typedef struct Mh2IpcMap {
     void *base;
     unsigned int bytes;
     char name[MH2IPC_NAME_MAX];   /* what MH2_IPC holds */
-    void *os[8];                  /* the system's handles */
+    void *os[8];
 } Mh2IpcMap;
 
 /* The host: a new zeroed block of `bytes`, whose name a child process can

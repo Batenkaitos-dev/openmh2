@@ -116,7 +116,7 @@ static int log_path(const char *path, char *out, size_t cap)
 
 /* The log has one writer: a thread of mh2's reads a pipe that is mh2's standard output and error
  * (its own lines, and the renderer's) and the core's (process.c hands the core the pipe), and writes
- * what comes into the log file and to the standard error mh2 had before. Lines from the two
+ * what comes into the log file; another one writes it to the standard error mh2 had before. Lines from the two
  * processes never overwrite or split each other, even in a file on a network share. */
 static struct {
     FILE *file;
@@ -135,18 +135,168 @@ static struct {
 } lg;   /* orig_out and orig_err set before use */
 static int lg_names;   /* mh2's own lines name no folder from here on (play_log_words) */
 
-/* The bytes of one read: to the old standard error and to the log file. */
-static void log_put(const char *buf, size_t n)
+/* The old standard error can stand still for as long as it likes: a console in which text is marked, a program that started mh2 and does not read what it says. The log's reader waited for it, so
+ * play_log_close waited for the reader, and mh2 stayed after the game had ended (and would have stopped in the middle of it once the log's pipe was full). So a thread of its own writes
+ * there, out of a ring; what finds the ring full is left out, and counted. */
+#define OLD_RING (1u << 18)
+#define OLD_PATIENCE_MS 1000   /* the close waits so long after the last bytes that were taken, */
+#define OLD_MOST_MS 4000       /* and so long at the most while some are */
+static struct {
+    SDL_Mutex *mu;
+    SDL_Condition *more, *less;   /* there is something to write, or no more is to come; something was written */
+    SDL_Thread *thread;
+    unsigned int at, n;           /* the ring's first byte that waits, and how many do */
+    unsigned long long left_out, writes;
+    int over;                     /* no more is to come */
+    int done;                     /* the thread has written all of it, or cannot write any more */
+    char ring[OLD_RING];
+} old;
+
+/* 0, or -1 when it takes nothing any more. Not through the C library on Windows: its lock on the file descriptor would be held for as long as the write is. */
+static int old_write(const char *buf, size_t n)
 {
 #ifdef _WIN32
-    if (lg.orig_err >= 0)
-        _write(lg.orig_err, buf, (unsigned int)n);
+    const HANDLE h = (HANDLE)_get_osfhandle(lg.orig_err);
+    char line[2 * 4096];
+    while (n) {
+        DWORD k = 0, put = 0;
+        for (; n && k < sizeof(line) - 1; buf++, n--) {
+            if (*buf == '\n')
+                line[k++] = '\r';
+            line[k++] = *buf;
+        }
+        if (!WriteFile(h, line, k, &put, NULL))
+            return -1;
+    }
 #else
-    if (lg.orig_err >= 0 && write(lg.orig_err, buf, n) < 0)
-        lg.orig_err = -1;
+    while (n) {
+        const ssize_t put = write(lg.orig_err, buf, n);
+        if (put < 0 && errno == EAGAIN) {
+            SDL_Delay(5);
+            continue;
+        }
+        if (put < 0 && errno != EINTR)
+            return -1;
+        if (put > 0) {
+            buf += put;
+            n -= (size_t)put;
+        }
+    }
 #endif
+    return 0;
+}
+
+static int SDLCALL old_writer(void *unused)
+{
+    static char some[4096];
+    (void)unused;
+    SDL_LockMutex(old.mu);
+    for (;;) {
+        while (!old.n && !old.over && !old.left_out)
+            SDL_WaitCondition(old.more, old.mu);
+        unsigned int k = old.n < sizeof(some) ? old.n : (unsigned int)sizeof(some);
+        for (unsigned int i = 0; i < k; i++)
+            some[i] = old.ring[(old.at + i) % OLD_RING];
+        old.at = (old.at + k) % OLD_RING;
+        old.n -= k;
+        if (!k && old.left_out) {
+            k = (unsigned int)snprintf(some, sizeof(some), "\nmh2: %llu bytes left out here: nobody read them in time. The log file has them.\n", old.left_out);
+            old.left_out = 0;
+        }
+        if (!k)
+            break;   /* over */
+        SDL_UnlockMutex(old.mu);
+        const int bad = old_write(some, k);
+        SDL_LockMutex(old.mu);
+        old.writes++;
+        SDL_SignalCondition(old.less);
+        if (bad)
+            break;
+    }
+    old.done = 1;
+    SDL_SignalCondition(old.less);
+    SDL_UnlockMutex(old.mu);
+    return 0;
+}
+
+static void old_open(void)
+{
+    if (lg.orig_err < 0)
+        return;
+    old.mu = SDL_CreateMutex();
+    old.more = SDL_CreateCondition();
+    old.less = SDL_CreateCondition();
+    old.thread = old.mu && old.more && old.less ? SDL_CreateThread(old_writer, "mh2-stderr", NULL) : NULL;
+}
+
+static void old_put(const char *buf, size_t n)
+{
+    if (!old.thread)
+        return;
+    SDL_LockMutex(old.mu);
+    if (!old.done) {
+        if (old.left_out || OLD_RING - old.n < n)   /* (after a gap nothing more until the line that names it is out) */
+            old.left_out += n;
+        else {
+            for (size_t i = 0; i < n; i++)
+                old.ring[(old.at + old.n + i) % OLD_RING] = buf[i];
+            old.n += (unsigned int)n;
+        }
+        SDL_SignalCondition(old.more);
+    }
+    SDL_UnlockMutex(old.mu);
+}
+
+/* What waits is written while somebody reads it. Else the thread is left where it stands and ends with mh2; the program's own standard output and error lead nowhere then, so that nothing after
+ * this can stand still for them either. */
+static void old_close(void)
+{
+    if (!old.thread)
+        return;
+    SDL_LockMutex(old.mu);
+    old.over = 1;
+    SDL_SignalCondition(old.more);
+    const Uint64 begun = SDL_GetTicks();
+    Uint64 taken = begun;
+    for (unsigned long long seen = old.writes; !old.done && SDL_GetTicks() - taken < OLD_PATIENCE_MS && taken - begun < OLD_MOST_MS;) {
+        SDL_WaitConditionTimeout(old.less, old.mu, 50);
+        if (old.writes != seen) {
+            seen = old.writes;
+            taken = SDL_GetTicks();
+        }
+    }
+    const int done = old.done;
+    SDL_UnlockMutex(old.mu);
+    if (done) {
+        SDL_WaitThread(old.thread, NULL);
+        SDL_DestroyCondition(old.more);
+        SDL_DestroyCondition(old.less);
+        SDL_DestroyMutex(old.mu);
+    } else {
+        SDL_DetachThread(old.thread);
+#ifdef _WIN32
+        const int nowhere = _open("NUL", _O_WRONLY);
+        if (nowhere >= 0) {
+            _dup2(nowhere, 1);
+            _dup2(nowhere, 2);
+        }
+#else
+        const int nowhere = open("/dev/null", O_WRONLY | O_CLOEXEC);
+        if (nowhere >= 0) {
+            dup2(nowhere, 1);
+            dup2(nowhere, 2);
+        }
+#endif
+    }
+    old.thread = NULL;
+}
+
+/* The bytes of one read: to the log file, and to the old standard error. */
+static void log_put(const char *buf, size_t n)
+{
     fwrite(buf, 1, n, lg.file);
     fflush(lg.file);
+    old_put(buf, n);
 }
 
 static int SDLCALL log_reader(void *unused)
@@ -278,6 +428,7 @@ int play_log_open(const char *path)
     dup2(lg.wr, 2);
 #endif
     setvbuf(stdout, NULL, _IONBF, 0);
+    old_open();
     lg.thread = SDL_CreateThread(log_reader, "mh2-log", NULL);
     snprintf(pl.log, sizeof(pl.log), "%s", p);
     host_log("log: %s", p);
@@ -446,6 +597,7 @@ void play_log_close(void)
         SDL_WaitThread(lg.thread, NULL);   /* until every writer has closed the pipe */
     lg.thread = NULL;
     log_drain();   /* what the reader left in the pipe, if it stopped before the end */
+    old_close();
     fclose(lg.file);
     lg.file = NULL;
 }

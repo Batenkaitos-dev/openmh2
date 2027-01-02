@@ -9,6 +9,13 @@
  */
 #include "host.h"
 
+/* ---- the file beside a memory card (host_front.c, front_file.h) ----
+ * What the hunter PRINT of SLOT on CARD wore of Frontier's when he was last saved with the content on: WORN gets a mark for the weapon and each piece of armour (enum SaveEquipSlot's order); how many. */
+HOST int HostFront_Worn(const char *card, unsigned slot, unsigned long long print, unsigned char worn[6]);
+/* A new hunter stands in SLOT of CARD, made with the content off: each file beside the card that belongs to the one before him, whose print was the same (PRINT), is kept as FILE.old (.old2 ...).
+ * How many. */
+HOST int HostFront_Retire(const char *card, unsigned slot, unsigned long long print);
+
 /* ---- the disc archive (host_disc.c; tools/port/make_archive.py writes it) ----
  * The archive holds the files the game uses, each at its first sector (LBA) on
  * the disc. Read-only. */

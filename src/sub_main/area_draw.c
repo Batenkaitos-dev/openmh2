@@ -6852,6 +6852,122 @@ extern AreaPropChoices gVillagePropChoices[];
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 #define AREA_MODEL_DRAW(id) Model_Draw((id), 0)
 
 
@@ -9153,7 +9269,7 @@ void AreaAtmos_Setup(Obj *obj)
     obj->visible = 1;
     obj->timer = 0;
     obj->var3 = 0;
-    switch (gScene.area) {
+    switch (ATMOS_AREA(gScene.area)) {
     case AREA_DESERT_NIGHT_2:
     case AREA_DESERT_NIGHT_3:
     case AREA_SWAMP_NIGHT_8:
@@ -9415,7 +9531,7 @@ void AreaAtmos_Update(Obj *obj)
             }
         }
         Vec_FromCamera(drawPos, dir, 100.0f);
-        switch (gScene.area) {
+        switch (ATMOS_AREA(gScene.area)) {
         case AREA_DESERT_NIGHT_2:
         case AREA_DESERT_NIGHT_3:
             if (obj->timer >= 400) {
@@ -9916,6 +10032,12 @@ void AreaAtmos_Draw(DrawSlot *slot)
     f32 tm[4][4];
     f32 m2[4][4];
     s8 fov = 0;
+#if PLATFORM_PC   /* the free camera: a sheet hangs before the camera that draws, the sun's (0 and 7) toward the sun and a flash (5) toward its place */
+#define ATMOS_AT at
+    const f32 *at = Pal_FreecamSheet(slot->pos, obj->type == 0 || obj->type == 7 ? gAreaState.skyPos : obj->type == 5 ? obj->pos : NULL);
+#else
+#define ATMOS_AT slot->pos
+#endif
 
     if (set == NULL) {
         return;
@@ -9926,7 +10048,7 @@ void AreaAtmos_Draw(DrawSlot *slot)
     if (gAreaFade == 1 || gAreaFade == 2) {
         return;
     }
-    idx = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentNoFx())[1];
+    idx = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentAreaFx(gScene.area))[1];
     if (idx < 0) {
         return;
     }
@@ -9943,13 +10065,13 @@ void AreaAtmos_Draw(DrawSlot *slot)
     } else {
         Mtx_Copy(mtx[0], gCamMatrix);
     }
-    Mtx_SetTrans(mtx[0], slot->pos[0], slot->pos[1], slot->pos[2]);
+    Mtx_SetTrans(mtx[0], ATMOS_AT[0], ATMOS_AT[1], ATMOS_AT[2]);
     cnt = gAreaAtmosLayerCounts[obj->type];
     switch (obj->type) {
     case 0:
         Mtx_Identity(mtx[0]);
         uScroll = 0.0f;
-        switch (gScene.area) {
+        switch (ATMOS_AREA(gScene.area)) {
         case AREA_DESERT_NIGHT_2:
         case AREA_DESERT_NIGHT_3:
             uScroll = 0.0025f * obj->timer;
@@ -9970,8 +10092,8 @@ void AreaAtmos_Draw(DrawSlot *slot)
             uScroll = 0.01f * obj->timer;
             break;
         default:
-            dx = lx - slot->pos[0];
-            dz = lz - slot->pos[2];
+            dx = lx - ATMOS_AT[0];
+            dz = lz - ATMOS_AT[2];
             cx = -gCamDir[0];
             cz = -gCamDir[2];
             c = dx * cx + dz * cz;
@@ -9990,7 +10112,7 @@ void AreaAtmos_Draw(DrawSlot *slot)
         Mtx_Translation(tm[0], uScroll, 0.0f, 0.0f);
         Gs_SetState(RS_UV_MTX, (s32)tm);
         Mtx_Concat3x3(mtx[0], gCamMatrix);
-        Mtx_SetTrans(mtx[0], slot->pos[0], slot->pos[1], slot->pos[2]);
+        Mtx_SetTrans(mtx[0], ATMOS_AT[0], ATMOS_AT[1], ATMOS_AT[2]);
         {
             u8 grey = 255.0f * obj->fvar;
             Gs_SetState(RS_COLOR2, (grey << 16) | 0xFF000000 | (grey << 8) | grey);
@@ -10088,8 +10210,8 @@ void AreaAtmos_Draw(DrawSlot *slot)
         case 2:
         case 3:
             Mtx_Identity(mtx[0]);
-            dx = lx - slot->pos[0];
-            dz = lz - slot->pos[2];
+            dx = lx - ATMOS_AT[0];
+            dz = lz - ATMOS_AT[2];
             cx = -gCamDir[0];
             cz = -gCamDir[2];
             c = dx * cx + dz * cz;
@@ -10104,7 +10226,7 @@ void AreaAtmos_Draw(DrawSlot *slot)
             }
             Mtx_RotateZ(mtx[0], 0.2f * a);
             Mtx_Concat3x3(mtx[0], gCamMatrix);
-            Mtx_SetTrans(mtx[0], slot->pos[0], slot->pos[1], slot->pos[2]);
+            Mtx_SetTrans(mtx[0], ATMOS_AT[0], ATMOS_AT[1], ATMOS_AT[2]);
             {
                 u8 grey = 255.0f * obj->fvar;
                 Gs_SetState(RS_COLOR2, (grey << 16) | 0xFF000000 | (grey << 8) | grey);
@@ -10205,6 +10327,7 @@ done:
     Gs_SetState(RS_ZTEST, RS_CMP_LEQUAL);
     CamFov_Restore((u8 *)&fov);
 }
+#undef ATMOS_AT
 
 /* The point at s times the vector v from the camera's position. */
 void Vec_FromCamera(f32 *out, f32 *dir, f32 dist)
@@ -10354,7 +10477,7 @@ void AtmosScroll_Update(AtmosScroll *scroll, s16 count, s16 *speed, u16 mode)
  * the swamp at night; 1.0 elsewhere. */
 f32 AreaAtmos_LayerAlpha(u8 layer, s16 state)
 {
-    switch (gScene.area) {
+    switch (ATMOS_AREA(gScene.area)) {
     case AREA_JUNGLE_NIGHT_0:
     case AREA_JUNGLE_NIGHT_1:
     case AREA_JUNGLE_NIGHT_2:
@@ -10479,7 +10602,7 @@ f32 AreaAtmos_LayerAlpha(u8 layer, s16 state)
  * elsewhere. */
 f32 AreaAtmos_LayerSpeed(u8 layer, s16 state)
 {
-    switch (gScene.area) {
+    switch (ATMOS_AREA(gScene.area)) {
     case AREA_SNOWY_MOUNTAINS_5:
     case AREA_SNOWY_MOUNTAINS_6:
     case AREA_SNOWY_MOUNTAINS_8:

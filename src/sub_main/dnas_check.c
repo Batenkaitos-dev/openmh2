@@ -9,6 +9,7 @@
 
 #include "common.h"
 #include "pal.h"
+#include "pal_net.h"
 #include "yn.h"                /* NetDevice, gNetDevs */
 #include "net_tcp.h"
 #include "dnas_check.h"
@@ -167,6 +168,12 @@ s32 Dnas_GetError(void)
  */
 s32 Dnas_AuthStep(s8 *state, s16 *cancel, s16 *percent)
 {
+#if PLATFORM_PC
+    if (Pal_NetPlay()) {   /* there is nothing to check: done */
+        *percent = 100;
+        return 1;
+    }
+#endif
     return Dnas_Step(state, cancel, percent, DNAS_KIND_AUTH);
 }
 

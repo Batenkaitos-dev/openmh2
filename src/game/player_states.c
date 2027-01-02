@@ -37,6 +37,10 @@
 #include "place_rules.h"
 #include "camera.h"
 #include "capsule.h"
+#include "content_chill.h"
+#include "content_mounds.h"
+
+
 
 
 
@@ -54,6 +58,7 @@
 #include "game_util.h"
 #include "gm_em.h"
 #include "hit_effects.h"
+#include "pal.h"
 #include "part_effects.h"
 #include "rand.h"
 #include "vibration.h"
@@ -249,6 +254,11 @@ void Player_UpdateEnvironment(Player *pl)
         return;
     }
     pl->inPoisonArea = 0;
+
+
+
+
+
     if (pl->poison > 0) {
         if (--pl->poisonTimer <= 0) {
             pl->poison--;
@@ -363,6 +373,11 @@ void Player_UpdateEnvironment(Player *pl)
         return;
     }
     hazard = pl->floorHazard;
+
+
+
+
+
     if (hazard == 0 && Player_InEmAura(pl) == 1) {
         hazard = 2;
     }
@@ -396,6 +411,14 @@ void Player_UpdateEnvironment(Player *pl)
             }
         }
         break;
+
+
+
+
+
+
+
+
     }
 }
 
@@ -859,9 +882,23 @@ void Player_StartSpotAction(Player *pl, s32 mode)
     f32 rotMtx[16];
 
     switch (Player_FindActionSpot((Player *)pl, (f32 *)pos, &angle, (u8 *)&kind)) {
+
+
+
+
+
+
+
+
+
+
+
+
     case 0:
     case 2:
+
     case 6:
+
     case 8:
     default:
         if ((u8) Player_NearTrader(pl)) {
@@ -1372,6 +1409,7 @@ s32 Player_CrouchInput(Player *pl)
 
 
 
+
 /* The weapons input checks (the states cancel into another action), for the local player or a human one
  * when input is allowed. */
 void Player_WeaponAttackInput(Player *pl, s32 arg)
@@ -1419,6 +1457,28 @@ void Player_WeaponAttackInput(Player *pl, s32 arg)
     }
 }
 
+#if PLATFORM_PC
+/*
+ * The sword and shield's item button with the Frontier controls: PAD_SQUARE
+ * pressed while PAD_R1 is held uses the selected item out of the guard, as the
+ * drawn idle does with PAD_SQUARE (Player_IdleActions). Nothing with Dos's own
+ * controls (Pal_ItemFromGuard), whose guard takes no item. As in Frontier the
+ * item starts in the step of the press and nothing is kept for later, and a
+ * press counts only when the step before asked for the button too: the guard's
+ * steps and the drawn idle and walk ask, an attack or a reaction does not
+ * (Pal_ItemAsked).
+ */
+static void Player_GuardItem(Player *pl)
+{
+    if (Pal_ItemFromGuard() && pl->weaponType == WEAPON_SWORD_SHIELD && pl->step == 1 && Pal_ItemAsked() && (pl->input.held & PAD_R1) &&
+        (pl->input.pressed & PAD_SQUARE) && pl->itemUseDelay == 0 && pl->itemSelect == 0 && Player_IsLocal(pl) != 0 && Quest_PhaseIsOver(1) != 1) {
+        Player_TryGather(pl, 2);
+        Player_UseItem(pl, 0);
+        pl->pouchHudFlags |= 1;
+    }
+}
+#endif
+
 /*
  * The input while the guard is held, for the local player (any player
  * offline) before the quest's end. Lance: the stick walks (PL_ACT_GUARD_WALK,
@@ -1452,7 +1512,7 @@ void Player_GuardInput(Player *pl)
             }
             break;
         case 4:
-            if ((pl->input.pressed & PAD_CROSS) && (pl->stamina >= 75)) {
+            if ((pl->input.pressed & PAD_CROSS) && (pl->stamina >= PL_ROLL_COST(pl))) {
                 Player_SetState(pl, PL_GROUP_ACTION, PL_ACT_ROLL, PL_SET_SNAP_POS);
             }
             if (pl->input.stickDirPressed & PAD_RSTICK_UP) {
@@ -1461,7 +1521,7 @@ void Player_GuardInput(Player *pl)
             break;
         case 0:
         case 7:
-            if ((pl->input.pressed & PAD_CROSS) && (pl->stamina >= 75)) {
+            if ((pl->input.pressed & PAD_CROSS) && (pl->stamina >= PL_ROLL_COST(pl))) {
                 Player_SetState(pl, PL_GROUP_ACTION, PL_ACT_ROLL, PL_SET_SNAP_POS);
             }
             break;
@@ -2167,6 +2227,11 @@ void Player_IdleActions(Player *pl, s32 arg)
             case 1:
             case 2:
             case 3:
+
+
+
+
+
                 if (pl->state != 36 && pl->state != 3 && pl->state != 116 && pl->mustCrouch == 0) {
                     Player_SetState(pl, PL_GROUP_ACTION, PL_ACT_WALK_DRAWN, 0);
                 }
@@ -2185,6 +2250,9 @@ void Player_IdleActions(Player *pl, s32 arg)
             }
             switch (pl->weaponType) {
             case WEAPON_SWORD_SHIELD:
+#if PLATFORM_PC
+                Pal_ItemAsked();   /* this step asks for the item button (Player_GuardItem) */
+#endif
                 if ((pl->input.pressed & PAD_CIRCLE) || ((pl->input.pressed & PAD_R2) && pl->input.stickTilt >= PL_STICK_HELD)) {
                     if (Player_TestFlag(pl, 4608) == 0) {
                         Player_SetState(pl, PL_GROUP_ACTION, PL_ACT_SHEATHE, 0);
@@ -2228,6 +2296,11 @@ void Player_IdleActions(Player *pl, s32 arg)
             }
         } else {
             stickLevel = Player_StickMoveLevel(pl, 0);
+
+
+
+
+
             switch (stickLevel) {
             case 0:
                 break;
@@ -2279,7 +2352,7 @@ void Player_IdleActions(Player *pl, s32 arg)
             }
             if (pl->input.pressed & PAD_CROSS) {
                 if (pl->input.stickTilt >= 85) {
-                    if (pl->stamina >= 75) {
+                    if (pl->stamina >= PL_ROLL_COST(pl)) {
                         Player_SetState(pl, PL_GROUP_ACTION, PL_ACT_ROLL, PL_SET_SNAP_POS);
                     }
                 } else {
@@ -3018,6 +3091,9 @@ void Player_StateLeapOrFall(Player *pl, s32 variant)
             }
             break;
         case 1:
+
+
+
             Player_SetMotionPair(pl, PL_MOT_LEAP_AIRBORNE, 8, 32);
             pl->rideState = 0;
             pl->vel[0] = 0.0f;
@@ -3066,6 +3142,13 @@ void Player_StateLeapOrFall(Player *pl, s32 variant)
                 Player_Die(pl);
                 break;
             }
+
+
+
+
+
+
+
             if (pl->timer >= 30) {
                 Player_RequestState(pl, PL_GROUP_ACTION, PL_ACT_LAND_HARD, 0);
                 break;
@@ -3809,7 +3892,7 @@ void Player_StateDash(Player *pl, s32 variant)
             Player_RequestState(pl, PL_GROUP_ACTION, PL_ACT_DASH_TIRED, 0);
             break;
         }
-        if ((pl->input.pressed & PAD_CROSS) && pl->stamina >= 75 && Quest_PhaseIsOver(1) == 0) {
+        if ((pl->input.pressed & PAD_CROSS) && pl->stamina >= PL_ROLL_COST(pl) && Quest_PhaseIsOver(1) == 0) {
             pl->targetYaw = pl->rot[1];
             Player_SetState(pl, PL_GROUP_ACTION, PL_ACT_ROLL, PL_SET_SNAP_POS);
             break;
@@ -3909,7 +3992,7 @@ void Player_StateFleeDash(Player *pl, s32 variant)
         } else {
             Player_UseStamina(pl, -1);
         }
-        if ((pl->input.pressed & PAD_CROSS) && variant != 1 && pl->stamina >= 75) {
+        if ((pl->input.pressed & PAD_CROSS) && variant != 1 && pl->stamina >= PL_ROLL_COST(pl)) {
             pl->targetYaw = pl->rot[1];
             Player_SetState(pl, PL_GROUP_ACTION, PL_ACT_DIVE, PL_SET_SNAP_POS);
             break;
@@ -4458,6 +4541,10 @@ void Player_StateBedLieDown(Player *pl, s32 unused)
         pl->status7Timer = 0;
         pl->status6Timer = 0;
         pl->status5Buildup = 0;
+
+
+
+
         break;
     case 1:
         if (pl->motion[0].playing == 0) {
@@ -4585,6 +4672,12 @@ void Player_StateMountedGunAim(Player *pl, s32 variant)
                 Player_ReturnToIdle(pl, 0, 6, 0);
                 break;
             }
+
+
+
+
+
+
             Player_UpdateLean(pl, 414);
             if (pl->stateVar0 == 0 && (pl->input.pressed & (PAD_CIRCLE | PAD_R3)) && Pouch_Count(pl, 667) != 0) {
                 Player_RequestState(pl, PL_GROUP_ACTION, PL_ACT_MOUNTED_GUN_FIRE, PL_SET_SNAP_POS | PL_SET_SNAP_YAW | PL_SET_SYNC_ALT);
@@ -4621,6 +4714,12 @@ void Player_StateMountedGunFire(Player *pl, s32 variant)
         }
         break;
     case 1:
+
+
+
+
+
+
         pl->timer -= 1;
         if (pl->timer == 0) {
             if (Pouch_Count(pl, 667) > 0) {
@@ -4734,7 +4833,7 @@ void Player_StateCrouchWalk(Player *pl, s32 unused)
             pl->timer = timer - 1;
         }
         if (Player_IsLocal(pl) == 1) {
-            if ((pl->input.pressed & PAD_CROSS) && (pl->stamina >= 75) && (pl->mustCrouch == 0)) {
+            if ((pl->input.pressed & PAD_CROSS) && (pl->stamina >= PL_ROLL_COST(pl)) && (pl->mustCrouch == 0)) {
                 Player_SetState(pl, PL_GROUP_ACTION, PL_ACT_ROLL_FROM_CROUCH, PL_SET_SNAP_POS);
                 break;
             }
@@ -4799,7 +4898,7 @@ void Player_StateCrouchWalkFast(Player *pl, s32 unused)
             pl->timer = timer - 1;
         }
         if (Player_IsLocal(pl) == 1) {
-            if ((pl->input.pressed & PAD_CROSS) && (pl->stamina >= 75) && (pl->mustCrouch == 0)) {
+            if ((pl->input.pressed & PAD_CROSS) && (pl->stamina >= PL_ROLL_COST(pl)) && (pl->mustCrouch == 0)) {
                 Player_SetState(pl, PL_GROUP_ACTION, PL_ACT_ROLL_FROM_CROUCH, PL_SET_SNAP_POS);
                 break;
             }
@@ -6712,8 +6811,70 @@ void Player_StateHornItemPlay(Player *pl, s32 variant)
  * share a handler pass a variant (each handler's comment lists them); a state
  * with no case returns to idle.
  */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 void Player_RunActionState(Player *pl)
 {
+
+
+
+
+
+
+
+
     switch (pl->state) {
     case PL_ACT_IDLE:
         Player_StateIdle(pl, 0);
@@ -7090,6 +7251,14 @@ void Player_RunActionState(Player *pl)
     case PL_ACT_GATHER_DROP_CROUCHED:
         Player_StateGatherCrouched(pl, 3);
         break;
+
+
+
+
+
+
+
+
     default:
         Player_ReturnToIdle(pl, 0, 4, 0);
         break;
@@ -7116,6 +7285,14 @@ void Player_StateSharedAttack(Player *pl, s32 unused)
         break;
     }
 }
+
+
+
+
+
+
+
+
 
 
 
@@ -7902,6 +8079,9 @@ void Player_StateGuard(Player *pl, s32 variant)
         }
         break;
     }
+#if PLATFORM_PC
+    Player_GuardItem(pl);
+#endif
 }
 
 /*
@@ -8624,6 +8804,9 @@ void Player_StateGuardDraw(Player *pl, s32 unused)
         if (pl->motion[0].playing == 0) {
             Player_RequestState(pl, PL_GROUP_REACT, PL_REACT_GUARD_HOLD, 0);
         }
+#if PLATFORM_PC
+        Player_GuardItem(pl);
+#endif
         break;
     }
 }
@@ -8761,7 +8944,8 @@ void Player_StateMashFree(Player *pl, s32 unused)
 
 /*
  * Shaken by a tremor, unable to act. variant 0 PL_REACT_QUAKE (40 frames), 1
- * PL_REACT_QUAKE_LONG (80); then idle.
+ * PL_REACT_QUAKE_LONG (80), 2 PL_REACT_QUAKE_DEEP (a pack monster's,
+ * the pack's own time); then idle.
  */
 void Player_StateQuake(Player *pl, s32 variant)
 {
@@ -8776,6 +8960,12 @@ void Player_StateQuake(Player *pl, s32 variant)
             pl->timer = 40;
             break;
         }
+
+
+
+
+
+
         pl->timer = 80;
         break;
     case 1:
@@ -9226,13 +9416,40 @@ void Player_RunReactState(Player *pl)
     case PL_REACT_QUAKE_LONG:
         Player_StateQuake(pl, 1);
         break;
+
+
+
+
+
     case PL_REACT_GUARD_HOLD_ALT:
         Player_StateGuard(pl, 2);
         break;
     case PL_REACT_INHALED:
         Player_StateInhaled(pl, 0);
         break;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     default:
+
+
+
+
+
         Player_ReturnToIdle(pl, 0, 4, 0);
         break;
     }
@@ -9852,7 +10069,7 @@ void Player_UpdateCarryInput(Player *pl, s32 caller)
             }
             if (pl->input.pressed & PAD_CROSS) {
                 if (pl->input.stickTilt >= 85) {
-                    if (pl->stamina >= 75) {
+                    if (pl->stamina >= PL_ROLL_COST(pl)) {
                         Player_RequestState(pl, PL_GROUP_ACTION, PL_ACT_ROLL, PL_SET_SNAP_POS);
                     }
                 } else {
@@ -10790,6 +11007,9 @@ void Game_UpdatePlayers(void)
     s32 i;
 
     Player_UpdateInput();
+
+
+
     for (i = 0; i < 10; i++) {
         Player_Update(&gPlayers[i]);
     }
@@ -10975,11 +11195,19 @@ void Player_Update(Player *pl)
     if (pl->statusIcons & 0x800) {
         PlayerFx_TickStatus7(pl);
     }
+
+
+
     pl->actRequest = 0;
     pl->offerRequest = 0;
     Player_UpdateHitStop(pl);
     if (Player_IsState(pl, PL_GROUP_ACTION, PL_ACT_WALL_HOLD) == 0 || (Player_IsState(pl, PL_GROUP_ACTION, PL_ACT_WALL_HOLD) != 0 && pl->stateVar0 == 0)) {
         Player_UpdateMotionStep(pl);
+
+
+
+
+
     }
     Player_UpdateHitTimers(pl);
     pl->handlers->motionFxStep(pl);
@@ -10998,6 +11226,9 @@ void Player_Update(Player *pl)
     if ((u8) Obj_InCurrentArea(pl)) {
         Obj_UpdateFloorEffects((struct ObjHead *) pl);
     }
+
+
+
     if (pl->action != PL_POSTURE_AIRBORNE && pl->rideState == 0 && Player_IsState(pl, PL_GROUP_ACTION, PL_ACT_LEDGE_PULL_UP) == 0 && pl->stateGroup != PL_GROUP_EVENT && (u8) Obj_InCurrentArea(pl)) {
         groundY = pl->floorY;
         y = pl->pos[1];

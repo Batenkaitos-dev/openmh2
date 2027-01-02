@@ -453,7 +453,7 @@ void AmbientLife_SetupSpawner(Obj *spawner)
     for (i = 0; i < 11; i++) {
         children->count[i + 1] = 0;
     }
-    switch (gScene.area) {
+    switch (AREA_CASE(gScene.area)) {
     case AREA_FOREST_HILLS_6:
     case AREA_GREAT_ARENA_1:
     case AREA_DESERT_2:
@@ -480,6 +480,11 @@ void AmbientLife_SetupSpawner(Obj *spawner)
             }
         }
         break;
+
+
+
+
+
     }
 }
 
@@ -499,7 +504,7 @@ void AmbientLife_RunSpawner(Obj *spawner)
     Obj *child;
 
     spawner->timer++;
-    switch (gScene.area) {
+    switch (AREA_CASE(gScene.area)) {
     case AREA_SNOWY_MOUNTAINS_9:
         if (children->count[0] < 32 && children->count[5] < 2) {
             AmbientLife_SpawnChild(spawner, 5, 0);
@@ -545,6 +550,11 @@ void AmbientLife_RunSpawner(Obj *spawner)
             AmbientLife_SpawnChild(spawner, 5, 0);
         }
         break;
+
+
+
+
+
     }
     for (i = 0; i < 32; i++) {
         child = children->obj[i];
@@ -565,13 +575,18 @@ void AmbientLife_SetupFallingLeaf(Obj *obj)
     AmbientLifeMover *mover = obj->buf;
 
     obj->var0 = Rand_Next(1) & 3;
-    switch (gScene.area) {
+    switch (AREA_CASE(gScene.area)) {
     case AREA_FOREST_HILLS_7:
     case AREA_FOREST_HILLS_NIGHT_7:
         obj->pos[0] = 9773.0f + (f32) (Rand_Next(1) & 0x7FF);
         obj->pos[1] = 3000.0f;
         obj->pos[2] = 9173.0f + (f32) (Rand_Next(1) & 0x3FF);
         break;
+
+
+
+
+
     }
     obj->timer = 0;
     mover->v[0] = 0.0f;
@@ -643,7 +658,7 @@ void AmbientLife_DrawFallingLeaf(DrawSlot *drawSlot)
     subModels = gAreaSubModels[0];
     orient = w->buf;
     if ((subModels != NULL) && (subModels->active != 0)) {
-        idx = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentNoFx())[2];
+        idx = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentAreaFx(gScene.area))[2];
         if (idx >= 0) {
             variant = w->var0;
             set = &subModels->matSets[idx];
@@ -785,7 +800,7 @@ void AmbientLife_DrawWanderer(DrawSlot *drawSlot)
     subModels = gAreaSubModels[0];
     orient = ((Obj *) drawSlot->owner)->buf;
     if ((subModels != NULL) && (subModels->active != 0)) {
-        idx = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentNoFx())[3];
+        idx = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentAreaFx(gScene.area))[3];
         if (idx >= 0) {
             set = &subModels->matSets[idx];
             Gs_SetState(RS_ALPHA_REF, 0);
@@ -808,13 +823,18 @@ void AmbientLife_SetupDarter(Obj *obj)
     obj->var1 = 0;
     obj->var2 = 0;
     obj->timer = 0;
-    switch (gScene.area) {
+    switch (AREA_CASE(gScene.area)) {
     case AREA_FOREST_HILLS_7:
     case AREA_FOREST_HILLS_NIGHT_7:
         obj->pos[0] = 9773.0f + (f32) (Rand_Next(1) & 0x7FF);
         obj->pos[1] = 300.0f;
         obj->pos[2] = 9173.0f + (f32) (Rand_Next(1) & 0x3FF);
         break;
+
+
+
+
+
     }
     mover->rot[1] = Rand_Next(1);
     mover->v[0] = 0.0f;
@@ -836,7 +856,7 @@ void AmbientLife_RunDarter(Obj *obj)
     AmbientLifeMover *mover = obj->buf;
     f32 step[3];
 
-    switch (gScene.area) {
+    switch (AREA_CASE(gScene.area)) {
     case AREA_FOREST_HILLS_7:
     case AREA_FOREST_HILLS_NIGHT_7:
         if (!(obj->pos[0] >= 9773.0f && obj->pos[0] <= 11174.0f && obj->pos[1] <= 2000.0f && obj->pos[2] >= 9173.0f &&
@@ -845,6 +865,14 @@ void AmbientLife_RunDarter(Obj *obj)
             return;
         }
         break;
+
+
+
+
+
+
+
+
     }
     switch (obj->var0) {
     case 0:
@@ -976,7 +1004,7 @@ void AmbientLife_DrawDarter(DrawSlot *drawSlot)
     subModels = gAreaSubModels[0];
     orient = ((Obj *) drawSlot->owner)->buf;
     if ((subModels != NULL) && (subModels->active != 0)) {
-        idx = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentNoFx())[4];
+        idx = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentAreaFx(gScene.area))[4];
         if (idx >= 0) {
             set = &subModels->matSets[idx];
             Gs_SetState(RS_ALPHA_REF, 0);
@@ -1002,7 +1030,7 @@ void AmbientLife_SetupSteadyFlyer(Obj *obj)
     obj->var2 = 0;
     obj->timer = 0;
     area = gScene.area;
-    switch (area) {
+    switch (AREA_CASE(area)) {
     case AREA_FOREST_HILLS_5:
     case AREA_FOREST_HILLS_NIGHT_5:
         obj->pos[0] = 10750.0f + (f32) (Rand_Next(1) & 0xFF);
@@ -1015,6 +1043,11 @@ void AmbientLife_SetupSteadyFlyer(Obj *obj)
         obj->pos[1] = 150.0f;
         obj->pos[2] = 9173.0f + (f32) (Rand_Next(1) & 0xFFFF & 0x3FF);
         break;
+
+
+
+
+
     }
     mover->v[0] = 0.0f;
     mover->v[1] = 0.0f;
@@ -1030,7 +1063,7 @@ void AmbientLife_RunSteadyFlyer(Obj *obj)
     AmbientLifeMover *mover = obj->buf;
     f32 step[3];
 
-    switch (gScene.area) {
+    switch (AREA_CASE(gScene.area)) {
     case AREA_FOREST_HILLS_5:
     case AREA_FOREST_HILLS_NIGHT_5:
         if (obj->pos[0] < 10450.0f || obj->pos[0] > 11850.0f || obj->pos[1] > 1500.0f || obj->pos[2] < 11400.0f ||
@@ -1047,6 +1080,14 @@ void AmbientLife_RunSteadyFlyer(Obj *obj)
             return;
         }
         break;
+
+
+
+
+
+
+
+
     }
     switch (obj->var0) {
     case 0:
@@ -1121,7 +1162,7 @@ void AmbientLife_DrawSteadyFlyer(DrawSlot *drawSlot)
     subModels = gAreaSubModels[0];
     orient = ((Obj *) drawSlot->owner)->buf;
     if ((subModels != NULL) && (subModels->active != 0)) {
-        idx = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentNoFx())[5];
+        idx = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentAreaFx(gScene.area))[5];
         if (idx >= 0) {
             set = &subModels->matSets[idx];
             Mtx_SetTrans(orient, drawSlot->pos[0], drawSlot->pos[1], drawSlot->pos[2]);
@@ -1142,7 +1183,7 @@ void AmbientLife_SetupButterfly(Obj *obj)
 
     obj->var0 = 0;
     obj->var1 = 0;
-    switch (gScene.area) {
+    switch (AREA_CASE(gScene.area)) {
     case AREA_SNOWY_MOUNTAINS_9:
         obj->pos[0] = 6500.0f + (f32) (Rand_Next(1) & 0x7FF);
         obj->pos[1] = 150.0f;
@@ -1155,6 +1196,11 @@ void AmbientLife_SetupButterfly(Obj *obj)
         obj->pos[2] = 9173.0f + (f32) (Rand_Next(1) & 0x3FF);
         break;
     default:
+
+
+
+
+
         obj->pos[0] = (Rand_Next(1) & 0x7FF) + 1500;
         obj->pos[1] = (Rand_Next(1) & 0xF) + 30;
         obj->pos[2] = (Rand_Next(1) & 0xFFF) + 2000;
@@ -1196,7 +1242,7 @@ void AmbientLife_RunButterfly(Obj *obj)
     f32 *stepZ;
     f32 step[3];
 
-    switch (gScene.area) {
+    switch (AREA_CASE(gScene.area)) {
     case AREA_SNOWY_MOUNTAINS_9:
         if (!(obj->pos[0] >= 6500.0f && obj->pos[0] <= 9000.0f && obj->pos[1] <= 2000.0f && obj->pos[1] >= -100.0f &&
               obj->pos[2] >= 12750.0f && obj->pos[2] <= 15000.0f)) {
@@ -1215,6 +1261,16 @@ void AmbientLife_RunButterfly(Obj *obj)
         speedScale = 1.0f;
         break;
     default:
+
+
+
+
+
+
+
+
+
+
         if (!(obj->pos[0] >= 1500.0f && obj->pos[0] <= 4000.0f && obj->pos[1] <= 2000.0f && obj->pos[1] >= -100.0f &&
               obj->pos[2] >= 3000.0f && obj->pos[2] <= 7000.0f)) {
             obj->state++;
@@ -1348,7 +1404,7 @@ void AmbientLife_DrawButterfly(DrawSlot *drawSlot)
     s16 modelIdx;
 
     if (stage != NULL && stage->active != 0) {
-        modelIdx = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentNoFx())[6];
+        modelIdx = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentAreaFx(gScene.area))[6];
         if (modelIdx >= 0) {
             model = &stage->matSets[modelIdx] + drawSlot->part;
             Mtx_Identity(mtx);
@@ -1372,9 +1428,15 @@ void AmbientLife_SetupSpinner(Obj *obj)
 {
     AmbientLifeMover *mover = obj->buf;
 
+
+
+
     obj->pos[0] = AREA_AT3(AT_STARTPOS, gStartPos, gScene.area, 0);
     obj->pos[1] = 100.0f + AREA_AT3(AT_STARTPOS, gStartPos, gScene.area, 1);
     obj->pos[2] = AREA_AT3(AT_STARTPOS, gStartPos, gScene.area, 2);
+
+
+
     obj->timer = 0;
     mover->rot[0] = (Rand_Next(1) & 0xF) - 8;
     mover->rot[1] = (Rand_Next(1) & 0xF) - 8;
@@ -1420,7 +1482,7 @@ void AmbientLife_DrawSpinner(DrawSlot *drawSlot)
     subModels = gAreaSubModels[0];
     orient = w->buf;
     if ((subModels != NULL) && (subModels->active != 0)) {
-        idx = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentNoFx())[7];
+        idx = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentAreaFx(gScene.area))[7];
         if (idx >= 0) {
             set = &subModels->matSets[idx];
             Mtx_Translation(uvMtx, 0.05f * (f32) w->timer, 0.0f, 0.0f);
@@ -1445,7 +1507,7 @@ void AmbientLife_SetupCirclingBird(Obj *obj)
     f32 radius;
     f32 edgeDist;
 
-    switch (gScene.area) {
+    switch (AREA_CASE(gScene.area)) {
     case AREA_SNOWY_MOUNTAINS_NIGHT_9:
         obj->pos[0] = 2000.0f + (Rand_Next(1) & 0x3FFF);
         obj->pos[1] = 2000.0f;
@@ -1559,10 +1621,10 @@ void AmbientLife_DrawCirclingFlyer(DrawSlot *drawSlot)
             return;
         }
         area = gScene.area;
-        k = AREA_OR(AT_FXMODELS, gAreaFxModels, area, Pal_ContentNoFx())[8];
+        k = AREA_OR(AT_FXMODELS, gAreaFxModels, area, Pal_ContentAreaFx(area))[8];
         if (k >= 0) {
             model = &stage->matSets[k];
-            switch (area) {
+            switch (AREA_CASE(area)) {
             default:
                 Mtx_Identity(mtx);
                 break;
@@ -1595,7 +1657,7 @@ void AmbientLife_ResetGlowBug(Obj *obj)
 {
 
     if (obj->var4 != 255) {
-        switch (gScene.area) {
+        switch (AREA_CASE(gScene.area)) {
         case AREA_FOREST_HILLS_9:
         case AREA_FOREST_HILLS_NIGHT_9:
             obj->pos[0] = 11750.0f + (f32) ((Rand_Next(1) & 0x1FF) - 256);
@@ -1607,6 +1669,11 @@ void AmbientLife_ResetGlowBug(Obj *obj)
             obj->pos[1] = D_008B0A14[obj->var4 * 3];
             obj->pos[2] = D_008B0A18[obj->var4 * 3];
             break;
+
+
+
+
+
         }
     }
     obj->timer = 0;
@@ -1689,13 +1756,13 @@ void AmbientLife_DrawGlowBug(DrawSlot *drawSlot)
     s16 k;
 
     if (stage != NULL && stage->active != 0) {
-        k = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentNoFx())[9];
+        k = AREA_OR(AT_FXMODELS, gAreaFxModels, gScene.area, Pal_ContentAreaFx(gScene.area))[9];
         if (k >= 0) {
             model = &stage->matSets[k];
             Gfx_SetBlend(GFX_BLEND_SRC_ALPHA, GFX_BLEND_ONE);
             Gs_SetState(RS_ALPHA_REF, 0);
             Gs_SetState(RS_ZWRITE, 0);
-            if (gScene.area == AREA_TOWER_8) {
+            if (AREA_CASE(gScene.area) == AREA_TOWER_8) {
                 Mtx_Identity(mtx);
             } else {
                 Mtx_Scale(mtx, obj->fvar, obj->fvar, obj->fvar);
@@ -1762,7 +1829,7 @@ void AmbientLife_SetupCrossingFlyer(Obj *obj)
     obj->fvar = 25.0f * (0.5f + 0.001f * (Rand_Next(1) & 0x3FF));
     obj->var2 = 0;
     obj->timer = Rand_Next(1);
-    switch (gScene.area) {
+    switch (AREA_CASE(gScene.area)) {
     case AREA_FOREST_HILLS_3:
     case AREA_FOREST_HILLS_NIGHT_3:
         obj->pos[0] = AmbientLife_CrossingFlyerPoints[obj->var0 * 3];
@@ -1792,7 +1859,7 @@ void AmbientLife_RunCrossingFlyer(Obj *obj)
     obj->timer++;
     obj->var2++;
     obj->var2 &= 3;
-    switch (gScene.area) {
+    switch (AREA_CASE(gScene.area)) {
     case AREA_FOREST_HILLS_3:
     case AREA_FOREST_HILLS_NIGHT_3:
         target[0] = AmbientLife_CrossingFlyerPoints[obj->var1 * 3];

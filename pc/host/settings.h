@@ -35,6 +35,7 @@ enum {
     AP_FCTL,
     AP_SSAA,
     AP_DAMAGE,
+    AP_NUM,       /* a number with no other rule: the file's, unless the command line gave one */
     AP_TEXMB,     /* texture_cache_mb: the file's, when set */
     AP_PRELOAD,   /* texture_preload: on unless the file says off */
     AP_FPS,       /* fps: the file's, unless the command line gave one */

@@ -25,6 +25,7 @@
  */
 #include "common.h"
 #include "lobby_text.h"
+#include "pal_net.h"
 #include "pad.h"
 #include "quest.h"
 #include "lobby_state.h"
@@ -96,7 +97,11 @@ void TownMsg_Recv(void *from, u8 *pkt)
 
     cmd = pkt[0];
     data = pkt + 1;
-    if (Lobby_GetPlace() != 0) {
+    if (Lobby_GetPlace() != 0
+#if PLATFORM_PC
+        || Pal_FriendsHere() != 0
+#endif
+    ) {
         idx = Lobby_FindMember(from);
         if (idx == 255) { /* not a member */
             return;
@@ -958,6 +963,11 @@ s32 Area_HasTownPcs(u16 area)
     s32 id;
 
     id = area & 0xFFFF;
+#if PLATFORM_PC
+    if (Pal_FriendsHere() != 0) {   /* friends in the village: in its streets and its mine; a house is its own hunter's */
+        return id == AREA_HUB_0x89 || (id >= AREA_HUB_0xAA && id <= AREA_HUB_0xAC);
+    }
+#endif
     switch (id) {
     case AREA_TAVERN:
     case AREA_TOWN_ARENA:

@@ -202,6 +202,14 @@ typedef struct Mh2IpcPad {
     mh2ipc_u8 camTurn, camTilt;   /* the modern camera's stick, each a signed byte (0: no push; an older writer left zeros) */
 } Mh2IpcPad;
 
+
+
+
+
+
+
+
+
 /* A USB keyboard: the keys down, as a bitmap of their HID usage IDs
  * (keyboard page 0x07: bit (u & 31) of keys[u >> 5]), and the modifier
  * byte of a boot report (bit 0 left Ctrl, 1 left Shift, 2 left Alt,
@@ -422,6 +430,7 @@ typedef struct Mh2IpcState {
     mh2ipc_u32 reserved4[13];
 } Mh2IpcState;
 
+
 typedef struct Mh2IpcHeader {
     /* 0x000: written once by the host, before it starts the core */
     mh2ipc_u32 magic;
@@ -571,6 +580,7 @@ static inline void mh2ipc_layout_pass(Mh2IpcHeader *h)
     h->pass.size = MH2IPC_PASS_BYTES;
     h->total_bytes = MH2IPC_TOTAL_BYTES + MH2IPC_PASS_BYTES;
 }
+
 
 /* Producer: the place of a record with `payload` bytes, or 0 when the ring
  * hasn't the room now. *advance is what mh2ipc_rec_commit adds to head

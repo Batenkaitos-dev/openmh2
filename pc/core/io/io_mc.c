@@ -18,9 +18,8 @@ typedef struct Card {
 } Card;
 
 static Card g_card[2];
-
-
-
+static char g_path[2][1024];   /* the file each card was loaded from ("" none) */
+static u8 g_loaded[2];         /* IoMc_Load was asked for it: before that the option says which it will be */
 static McDirInfo *g_snap;   /* the GetDir listing in progress */
 static int g_snapN, g_snapPos, g_snapCap;
 
@@ -302,20 +301,19 @@ int IoMc_Load(int port, const char *path)
         mcfs_free(g_card[port].fs);
     g_card[port].fs = 0;
     g_card[port].seen = 0;
+    g_loaded[port] = 1;
     if (!path) {
         return 0;
     }
     g_card[port].fs = mcfs_load(path, 1);
-
-
-
-
-
-
-
-
-
-
+    g_path[port][0] = 0;
+    if (g_card[port].fs) {
+        unsigned k;
+        for (k = 0; path[k] && k < sizeof(g_path[port]) - 1; k++) {
+            g_path[port][k] = path[k];
+        }
+        g_path[port][path[k] ? 0 : k] = 0;   /* a path too long for it is not kept */
+    }
     if (!g_card[port].fs) {
         Io_Log("mc: memory card %u: cannot use %s; the slot stays empty", (u32)port + 1, (u32)path);
         return -1;
@@ -324,12 +322,12 @@ int IoMc_Load(int port, const char *path)
     return 0;
 }
 
-
-
-
-
-
-
+const char *IoMc_Path(int port)
+{
+    if ((u32)port >= 2)
+        return 0;
+    return g_path[port][0] ? g_path[port] : g_loaded[port] ? 0 : Io_CardOption(port);
+}
 
 int IoMc_SaveCopy(int port, const char *path)
 {

@@ -141,8 +141,8 @@ void Em_InitParts(Em *em)
             em->parts[i].index = i;
             em->parts[i].unk2 = 0;
             em->parts[i].unk3 = 0;
-            em->parts[i].hp = *tbl;
-            Em_ScalePartHp(em, i, *tbl);
+            em->parts[i].hp = EM_PART_HP(em, 0, *tbl);
+            Em_ScalePartHp(em, i, EM_PART_HP(em, 0, *tbl));
             em->parts[i].state = 0;
         } else {
             em->parts[i].active = 0;
@@ -150,6 +150,37 @@ void Em_InitParts(Em *em)
     }
     em->partDamageMode = *tbl;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* Resets part i's hp to its table value, scaled as Em_InitParts does, when i is a part in use.
  * The table pointer is stepped (tbl += i) rather than indexed: only so does it compile as the
@@ -163,8 +194,11 @@ void Em_ResetPartHp(Em *em, u32 i)
     }
     tbl = EM_KIND_ROW(gEmPartHpTables, em->type);
     tbl += i;
-    em->parts[i].hp = *tbl;
-    Em_ScalePartHp(em, i, *tbl);
+    em->parts[i].hp = EM_PART_HP(em, em->parts[i].state, *tbl);
+    Em_ScalePartHp(em, i, EM_PART_HP(em, em->parts[i].state, *tbl));
+
+
+
 }
 
 /* Copies the position of bone `bone`'s world matrix to out. */
@@ -531,6 +565,13 @@ void Em_AdjustKindBones(Em *em, EmBone *boneList)
         bones[15].pose[1] = 1.0f + 10.0f * phase;
         bones[15].pose[2] = 1.0f;
         break;
+
+
+
+
+
+
+
     }
 }
 

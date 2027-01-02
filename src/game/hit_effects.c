@@ -23,6 +23,7 @@
  * the kind's curve table.
  */
 #include "common.h"
+#include "content_area.h"
 #include "area.h"
 #include "sprite.h"
 #include "quest.h"
@@ -51,6 +52,10 @@
 #include "sound.h"
 #include "text.h"
 #include "hit_effects.h"
+
+
+
+
 #include "engine_math.h"
 #include "rand.h"
 #include "hit_spark.h"
@@ -1685,7 +1690,7 @@ void ItemProp_CreateBait(Player *pl, s32 k, u8 baitKind)
             bait->obj.done = 0;
             bait->obj.kind = o->var1;
             bait->obj.statusAmount = ItemProp_BaitStatusAmounts[o->var1];
-            bait->obj.area = *(u8 *) &((Player *) o->owner)->area;
+            bait->obj.area = AREA_LOW(((Player *) o->owner)->area);
             ObjList_Add(&bait->obj);
         }
     }
@@ -2756,10 +2761,10 @@ void ElementBurst_Update(StageObj *obj)
  * a draw slot that ElementBurst_Draw draws and its start: fire (0) at
  * ElementBurst_FireDelays, its parts 0 and 2 spinning; poison and status (1,
  * 6) 5 frames apart, each 0.2 smaller; water (2) at ElementBurst_WaterDelays,
- * parts 0 and 1 at three quarters size; thunder, status 4 and ice (3, 7, 8) 5
- * frames late (ice's part 1 1.3 times larger); the rings (4, 5) at
+ * parts 0 and 1 at three quarters size; thunder, status 4 and dragon (3, 7, 8) 5
+ * frames late (dragon's part 1 1.3 times larger); the rings (4, 5) at
  * ElementBurst_RingDelays; type 9 a single part. With var2 1 (a bowgun's
- * muzzle) water, thunder, status 4 and ice start at once.
+ * muzzle) water, thunder, status 4 and dragon start at once.
  */
 void ElementBurst_Setup(StageObj *obj)
 {
@@ -3062,7 +3067,7 @@ void ElementBurst_Free(StageObj *obj)
  * poison and status model 72 coloured by ElementBurst_PoisonColorKeys or
  * ElementBurst_StatusColorKeys by frame; water two models picked by the frame
  * and a ring coloured by ElementBurst_WaterRingColorKeys; thunder, status 4,
- * ice and type 9 a flare and a scrolling streak; the rings four models (type
+ * dragon and type 9 a flare and a scrolling streak; the rings four models (type
  * 5 skips part 0). The type is read into a local once for the switch and its
  * tests, while the poison case reads obj->type again: the compiler then loads
  * it as the game's code does.
@@ -3260,6 +3265,11 @@ s32 ElementBurst_RoarBone(StageObj *obj)
 {
     Em *em = obj->owner;
 
+
+
+
+
+
     switch (em->type) {
     case EM_KIND_RATHALOS:
     case EM_KIND_SILVER_RATHALOS:
@@ -3341,8 +3351,8 @@ s32 ElementBurst_RoarBone(StageObj *obj)
 
 /*
  * Plays the type's sound at the object from the common bank: fire's, water's,
- * thunder's (also status 4's), ice's, and type 4's unless silenced (angle 1);
- * water, thunder, status 4 and ice stay silent for a muzzle (var2 1). Poison,
+ * thunder's (also status 4's), dragon's, and type 4's unless silenced (angle 1);
+ * water, thunder, status 4 and dragon stay silent for a muzzle (var2 1). Poison,
  * status and type 5 have none.
  */
 void ElementBurst_PlaySound(StageObj *obj)
@@ -5651,6 +5661,9 @@ void AttackBurst_DrawPart(DrawSlot *node)
         Color_EvalKeys(curve, piece->delay, &color);
         break;
     }
+
+
+
     if (obj->type != 10) {
         Mtx_Concat3x3(mtx, gCamMatrix);
     }

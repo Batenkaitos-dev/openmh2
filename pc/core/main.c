@@ -34,6 +34,10 @@
 
 
 
+
+
+
+
 static int StrEq(const char *a, const char *b)
 {
     while (*a && *a == *b) {
@@ -63,6 +67,13 @@ static void HOST Main_Fatal(const char *msg)
 {
     Ipc_Fatal(msg);
 }
+
+
+
+
+
+
+
 
 
 int main(int argc, char **argv)
@@ -132,6 +143,13 @@ int main(int argc, char **argv)
     Pal_FpuModelStart();     /* the float model: a saved session's, else the option's */
     Pal_OfflineHubStart();   /* the offline hub's, the same */
     Pal_ModcamStart();       /* the modern camera's */
+    PalCtl_Start();          /* the Frontier controls' item out of the guard, the same */
+
+
+
+
+
+
 
 
 

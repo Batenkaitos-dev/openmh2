@@ -279,6 +279,19 @@ void Bgm_FieldUpdate(void)
         if (gScene.musicTimer <= 0) {
             gScene.musicState = state + 1;
             gScene.musicTimer = BGM_BATTLE_FRAMES;
+
+
+
+
+
+
+
+
+
+
+
+
+
             Stream_PlayFadeIn(BGM_CH_MUSIC, BGM_BATTLE, BGM_FADE_FRAMES, BGM_VOL_MAX);
             gBgmId = BGM_BATTLE;
         }
@@ -318,6 +331,12 @@ void Bgm_FieldUpdate(void)
             case FIGHT_PLAYERS:
                 break;
             case FIGHT_LARGE_MONSTER:
+
+
+
+
+
+
                 break;
             }
         }
@@ -864,6 +883,14 @@ void Bgm_PlayBattle(void)
     s32 j;
     u16 found;
 
+
+
+
+
+
+
+
+
     if (Quest_IsVersus() == 1) {
         id = BGM_VERSUS;
     } else if (Map_DayId(gScene.map) != MAP_FORTRESS) {
@@ -936,10 +963,15 @@ void Bgm_PlayBattle(void)
 }
 
 /* The area's own tune (gAreaTunes), or 0 when it has none. */
-s32 Bgm_AreaTune(u8 area)
+s32 Bgm_AreaTune(AREA_BYTE area)
 {
     BgmKey *entry = gAreaTunes;
     u16 key = gAreaTunes[0].key;
+
+
+
+
+
 
     while (key != BGM_LIST_END) {
         if (key == area) {
@@ -958,6 +990,15 @@ u16 Bgm_GetAreaMusic(u16 area)
     AreaMusicAlt *alt = gAreaMusicAlts;
     u8 vol = AREA_AT(AT_MUSIC, gAreaMusic, area).vol;
     u16 id = AREA_AT(AT_MUSIC, gAreaMusic, area).id;
+
+
+
+
+
+
+
+
+
 
     if (gBgmVariant != 0) {
         while (alt->area != BGM_LIST_END) {

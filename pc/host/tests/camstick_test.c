@@ -371,6 +371,20 @@ int main(void)
         Check(on != SWEEP_OFF, "the row on: the sweep's hash differs (the control)");
         printf("camstick sweep: off %016llx on %016llx\n", (unsigned long long)off, (unsigned long long)on);
     }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     if (bad) {
         printf("camstick: %d failed\n", bad);
         return 1;

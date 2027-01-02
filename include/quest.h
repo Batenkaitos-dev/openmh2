@@ -151,12 +151,12 @@ typedef struct QuestInfo {
 #define QUEST_REQ_WATER_RES_MAX     7
 #define QUEST_REQ_THUNDER_RES_MIN   8
 #define QUEST_REQ_THUNDER_RES_MAX   9
-#define QUEST_REQ_ICE_RES_MIN       10
-#define QUEST_REQ_ICE_RES_MAX       11
+#define QUEST_REQ_DRAGON_RES_MIN    10
+#define QUEST_REQ_DRAGON_RES_MAX    11
 #define QUEST_REQ_NO_ARMOR          12  /* no armour worn */
 #define QUEST_REQ_EMPTY_POUCH       13  /* nothing in the pouch */
-#define QUEST_REQ_DRAGON_RES_MIN    14
-#define QUEST_REQ_DRAGON_RES_MAX    15
+#define QUEST_REQ_ICE_RES_MIN       14
+#define QUEST_REQ_ICE_RES_MAX       15
 #define QUEST_REQ_AMMO_ONLY         16  /* nothing in the pouch but items with ItemData.flags ITEM_FLAG_AMMO or 4 */
 #define QUEST_REQ_NO_BARRED_ITEMS   17  /* none of the items 39, ITEM_ID_LOBBED_NO_VERSUS, ITEM_ID_THROWN_NO_VERSUS and 130 in the pouch */
 
@@ -1227,5 +1227,19 @@ void LobbyConn_Next(void);
 void LobbyConn_Fail(void);
 s32 LobbyNet_DisconnectStep(void);
 s32 LobbyNet_AbortSocket(void);
+
+/* A quest's word of KIND in the lists of 80 kinds (hunted, captured, parts), and whether a monster's size is noted for the card's records. The pack's kinds go past 80, where the lists have
+ * lists of their own in the content core, and their sizes are not noted: the records have places for the game's kinds alone. */
+
+
+
+
+
+
+
+
+#define QUEST_KIND(list, kind) (gQuest.list[kind])
+#define QUEST_KEEPS_SIZE(kind) (Em_HasRandomSize(kind) == 1)
+
 
 #endif /* QUEST_H */

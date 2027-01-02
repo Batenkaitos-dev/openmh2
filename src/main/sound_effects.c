@@ -13,6 +13,7 @@
 #include "common.h"
 #include "syssettings.h"
 #include "player.h"
+#include "content_armour.h"
 #include "em.h"
 #include "objhead.h"
 #include "item.h"
@@ -124,6 +125,18 @@ void Sound_PlayArmorRattle(Player *pl, s32 kind)
     s8 *rattles;
     s8 body = gArmorRattleKinds[pl->gender + EQUIP_BODY * 2][pl->armourKind[EQUIP_BODY]];
 
+
+
+
+
+
+
+
+
+
+
+
+
     if (Obj_InCurrentArea(pl) & 0xFF) {
         switch (kind) {
         case EQUIP_RATTLE_ALL:
@@ -148,6 +161,12 @@ void Sound_PlayArmorRattle(Player *pl, s32 kind)
             }
             break;
         case EQUIP_ARMS:
+
+
+
+
+
+
             rattles = gArmorRattleKinds[pl->gender + kind * 2];
             Sound_PlaySeAtPosChecked(SE_SLOT_COMMON, rattles[pl->armourKind[kind]] * 2 + (Rand_Next(1) & 1), 0, pl->pos, 14, 0);
             break;

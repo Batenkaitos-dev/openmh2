@@ -298,6 +298,10 @@ void Tex_LoadStageFile(s32 map, s32 unusedQuestId, s32 slot, s32 kind)
 
 
 
+
+
+
+
     id = gStageTexFileIds[map];
 
     if (map == MAP_GREAT_ARENA || map == MAP_GREAT_ARENA_NIGHT) {
@@ -576,6 +580,17 @@ void Load_PartModelPack(s32 id, s32 type, s32 female)
     LoadCompressedFile(gLoadBuf, *files);
     Pack_CopyParts01(gLoadBuf, base, base + MODEL_LOAD_SKEL_OFFSET);
 }
+
+
+
+
+
+
+
+
+
+
+
 
 /*
  * Loads monster kind kind's model pack and copies its model file and

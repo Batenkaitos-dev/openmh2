@@ -437,6 +437,18 @@ int main(int argc, char **argv)
     expect("launcher = off, a bad archive, and --no-launcher", 0);
     start(g_ini, no_table_no_launcher);
     expect("launcher = off, no movie table, and --no-launcher", 0);
+
+
+
+
+
+
+
+
+
+
+
+
     printf(g_fail ? "launcher_wanted: %d FAILED\n" : "launcher_wanted: all passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

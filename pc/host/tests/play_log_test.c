@@ -5,9 +5,13 @@
  *                                 the CMake test of this one is WILL_FAIL)
  *   play_log_test FOLDER console  (Windows) the program starts itself with a console of its own, as a double-click does, opens the log and lets the console go: a line of the host's
  *                                 and one of standard output written after it are in the log file
- *   play_log_test FOLDER consolectl  the same without log_fds_again: the host's line is lost, so the program exits 1 (the control: WILL_FAIL)
+ *   play_log_test FOLDER consolecut  the same, and standard error's handle is closed with the console, as FreeConsole did: log_fds_again gives it back
+ *   play_log_test FOLDER consolectl  that without log_fds_again: the host's line is lost, so the program exits 1 (the control: WILL_FAIL)
  *   play_log_test FOLDER busy     (Windows) as console, thirty times, while other threads of the program make handles all the time: no line is lost in any, and each ends
  *   play_log_test FOLDER busyctl  the same without log_numbers_protect: in one of them a line is lost or the program hangs on a thread whose handle is gone, so it exits 1 (the control: WILL_FAIL)
+ *   play_log_test FOLDER held     the old standard error is a pipe that nobody reads: 5,000 lines are all in the log file, and the log closes within some seconds
+ *   play_log_test FOLDER heldctl  the same with the log's reader writing there itself: it never ends, so it is ended after ten seconds and exits 1 (the control: WILL_FAIL)
+ *   play_log_test FOLDER slow     that pipe is read, but slowly: everything that found room arrives, and what did not is counted in a line
  *   play_log_test FOLDER words    play_log_words: a line's paths cut to their last names, and the same lines left alone in a build that does not ask for it
  * A development build's test (the hooks are play_log_test in play.c). */
 #include <stdarg.h>
@@ -125,6 +129,119 @@ static int words(void)
     return bad ? 1 : 0;
 }
 
+/* ---- the old standard error stands still, or is slow ---- */
+enum { HELD_LINES = 5000 };
+static SDL_AtomicInt sHeldDone;
+static int sHeldPipe;
+
+static int SDLCALL held_watch(void *arg)
+{
+    (void)arg;
+    for (int i = 0; i < 1000; i++) {
+        SDL_Delay(10);
+        if (SDL_GetAtomicInt(&sHeldDone))
+            return 0;
+    }
+    _exit(1);   /* (nothing can be said: standard output may be what everything waits for) */
+}
+
+static int SDLCALL slow_reader(void *arg)
+{
+    static char some[2048];
+    FILE *f = hfs_fopen((const char *)arg, "wb");
+    int n;
+    SDL_Delay(300);
+    while (f && (n = (int)read(sHeldPipe, some, sizeof(some))) > 0) {
+        fwrite(some, 1, (size_t)n, f);
+        fflush(f);
+        SDL_Delay(1);
+    }
+    if (f)
+        fclose(f);
+    return 0;
+}
+
+static int held(const char *folder, const char *how)
+{
+    char logp[1100], errp[1100];
+    const int slow = !strcmp(how, "slow");
+    snprintf(logp, sizeof(logp), "%s/play_%s_%d.log", folder, how, (int)GETPID());
+    snprintf(errp, sizeof(errp), "%s/play_%s_%d.err", folder, how, (int)GETPID());
+    int fds[2];
+    const int out = dup(1);   /* this test's own words come out of it at the end */
+#ifdef _WIN32
+    if (_pipe(fds, 4096, _O_BINARY) != 0 || dup2(fds[1], 1) < 0 || dup2(fds[1], 2) < 0)
+#else
+    if (pipe(fds) != 0 || dup2(fds[1], 1) < 0 || dup2(fds[1], 2) < 0)
+#endif
+        return 2;
+    close(fds[1]);
+    sHeldPipe = fds[0];
+    if (play_log_open(logp) != 0)
+        return 2;
+    if (!strcmp(how, "heldctl"))
+        play_log_test(6);
+    SDL_DetachThread(SDL_CreateThread(held_watch, "watch", NULL));
+    if (slow)
+        SDL_DetachThread(SDL_CreateThread(slow_reader, "slow", errp));
+    for (int i = 0; i < HELD_LINES; i++)
+        host_log("line %d of the log, which nobody reads on the other side", i);
+    const Uint64 t0 = SDL_GetTicks();
+    play_log_close();
+    const int ms = (int)(SDL_GetTicks() - t0);
+    SDL_SetAtomicInt(&sHeldDone, 1);
+    static char all[1 << 20];
+    FILE *f = hfs_fopen(logp, "rb");
+    const size_t n = f ? fread(all, 1, sizeof(all) - 1, f) : 0;
+    if (f)
+        fclose(f);
+    all[n] = 0;
+    int lines = 0;
+    char want[80];
+    for (const char *s = all; lines < HELD_LINES; lines++) {
+        snprintf(want, sizeof(want), "line %d of the log,", lines);
+        s = strstr(s, want);
+        if (!s)
+            break;
+    }
+    int ok = lines == HELD_LINES && ms < 5000;
+    char say[300];
+    int k = snprintf(say, sizeof(say), "play_log_test %s: %d of %d lines in the log file, closed in %d ms", how, lines, HELD_LINES, ms);
+    if (slow) {   /* what was read on the other side and what is named as left out: together the whole log, by the byte */
+        static char e[1 << 20];
+        size_t got = 0, left = 0, gaps = 0;
+        for (int i = 0; i < 500 && got + left != n; i++) {   /* (the reader is still at the pipe's last bytes: up to 5 s) */
+            SDL_Delay(10);
+            f = hfs_fopen(errp, "rb");
+            size_t m = f ? fread(e, 1, sizeof(e) - 1, f) : 0;
+            if (f)
+                fclose(f);
+            e[m] = 0;
+            got = left = gaps = 0;
+            const char *s = strchr(e, '\n');   /* (the first line, which names the log, is said before the log is open) */
+            for (s = s ? s + 1 : e; *s; s++) {
+                unsigned long long miss;
+                int len = 0;
+                if (*s == '\r')
+                    continue;
+                if (*s == '\n' && s[1] == 'm' && sscanf(s, "\nmh2: %llu bytes left out here: nobody read them in time. The log file has them.%n", &miss, &len) == 1 && len) {
+                    left += (size_t)miss;
+                    gaps++;
+                    s += len + (s[len] == '\r');   /* (at its line's end) */
+                    continue;
+                }
+                got++;
+            }
+        }
+        ok = ok && got + left == n && got > 65536;
+        k += snprintf(say + k, sizeof(say) - (size_t)k, "; read slowly on the other side: %d bytes, %d named as left out (%d times), %d in the log file", (int)got, (int)left, (int)gaps, (int)n);
+    }
+    say[k++] = '\n';
+    if (write(out, say, (unsigned int)k) < 0)
+        return 2;
+    return ok ? 0 : 1;
+}
+
 #ifdef _WIN32
 /* A thread that makes handles and keeps them, as the launcher's and the driver's do at any time: it takes a number that has just been closed. */
 static SDL_AtomicInt sBusy;
@@ -138,14 +255,16 @@ static int SDLCALL busy_thread(void *arg)
     return 0;
 }
 
-enum { CHILD, CHILD_CTL, CHILD_BUSY, CHILD_BUSYCTL };
-static const char *const kChild[] = {"consolechild", "consolechildctl", "busychild", "busychildctl"};
+enum { CHILD, CHILD_CUT, CHILD_CTL, CHILD_BUSY, CHILD_BUSYCTL };
+static const char *const kChild[] = {"consolechild", "consolechildcut", "consolechildctl", "busychild", "busychildctl"};
 
 /* In a console of its own: the log opened, the console let go, two lines after it. */
 static int console_child(const char *logp, int how)
 {
     if (play_log_open(logp) != 0)
         return 2;
+    if (how == CHILD_CUT)
+        play_log_test(7);
     if (how == CHILD_CTL)
         play_log_test(3);
     if (how == CHILD_BUSYCTL)
@@ -209,17 +328,19 @@ static int busy(const char *me, const char *folder, int how)
 int main(int argc, char **argv)
 {
     if (argc < 3) {
-        fprintf(stderr, "usage: play_log_test FOLDER drain|nodrain|console|consolectl|busy|busyctl|words\n");
+        fprintf(stderr, "usage: play_log_test FOLDER drain|nodrain|held|heldctl|slow|console|consolecut|consolectl|busy|busyctl|words\n");
         return 2;
     }
     if (!strcmp(argv[2], "words"))
         return words();
+    if (!strncmp(argv[2], "held", 4) || !strcmp(argv[2], "slow"))
+        return held(argv[1], argv[2]);
 #ifdef _WIN32
     for (int how = CHILD; how <= CHILD_BUSYCTL; how++)
         if (!strcmp(argv[2], kChild[how]))
             return console_child(argv[1], how);
     if (!strncmp(argv[2], "console", 7))
-        return console(argv[0], argv[1], argv[2][7] ? CHILD_CTL : CHILD);
+        return console(argv[0], argv[1], !argv[2][7] ? CHILD : !strcmp(argv[2], "consolecut") ? CHILD_CUT : CHILD_CTL);
     if (!strncmp(argv[2], "busy", 4))
         return busy(argv[0], argv[1], argv[2][4] ? CHILD_BUSYCTL : CHILD_BUSY);
 #endif

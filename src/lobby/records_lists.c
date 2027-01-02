@@ -36,6 +36,7 @@
 #include "my_house.h"
 #include "records_draw.h"
 #include "libc.h"
+#include "pal_net.h"
 
 extern u8 gMenuWork[];
 extern NetUser gNetUsers[];
@@ -136,6 +137,11 @@ s32 Records_OwnerCanWear(EquipItem *item)
 {
     Player *pl;
 
+#if PLATFORM_PC
+    if (Pal_NetPlay() && MyHouse_InOwnHouse() != 1 && (u32)Records_OwnerPlayerSlot() >= LOBBY_MEMBER_COUNT) {
+        return 0; /* the house's owner is not here (another player asked for them) */
+    }
+#endif
     pl = (MyHouse_InOwnHouse() == 1) ? &gPlayers[gScene.localPlayer] : &gPlayers[Records_OwnerPlayerSlot()];
     if (item->id == 0) {
         return 0;

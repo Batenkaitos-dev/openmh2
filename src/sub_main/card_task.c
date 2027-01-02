@@ -972,6 +972,16 @@ void CardTask_SaveStep(CardTask *task)
             task->result = CARD_ERR_FAILED;
             break;
         }
+
+
+
+
+
+
+
+
+
+
         break;
     case 5:
         switch (Card_Delete(task)) {
@@ -1003,7 +1013,11 @@ void CardTask_SaveStep(CardTask *task)
 
 
 
-
+#if PLATFORM_PC
+            if (task->op == CARD_OP_SAVE && task->fileNo >= CARD_OP_FILE_CHAR(0) && task->fileNo < CARD_OP_FILE_PATCH) {
+                Pal_HunterWritten(task->fileNo - CARD_OP_FILE_CHAR(0), task->port);
+            }
+#endif
         next:
             if (++task->fileNo < CARD_OP_FILES) {
                 task->step = 3;

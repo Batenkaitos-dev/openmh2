@@ -20,6 +20,7 @@
 #include "item.h"
 #include "save.h"
 #include "mine_point.h"
+#include "content_skill.h"
 #include "player.h"
 #include "scene.h"
 #include "em.h"
@@ -35,6 +36,7 @@
 #include "lobby_queries.h"
 #include "stage_data.h"
 #include "vec_math.h"
+#include "content_chill.h"
 
 /* The game's compiler built this file at optimization level 4: its code
  * matches only at that level. */
@@ -212,6 +214,11 @@ void Player_UpdateStatusIcons(Player *pl)
         if (Player_IsState(pl, PL_GROUP_REACT, PL_REACT_STUN) != 0) {
             flags |= PL_STATUS_ICON_STUN;
         }
+
+
+
+
+
         if (Player_InMashStatus(pl) == 1) {
             flags |= PL_STATUS_ICON_MASH;
         }
@@ -257,6 +264,10 @@ void Player_UpdateStatusIcons(Player *pl)
             flags |= PL_STATUS_ICON_VERSUS_FAINT;
         }
         pl->statusIcons = flags;
+
+
+
+
     }
 }
 
@@ -312,6 +323,9 @@ void Player_CalcAttack(Player *pl)
                 atk = 1.5f * atk;
             }
         }
+
+
+
         if (atk < 0) {
             atk = 1;
         }
@@ -402,6 +416,9 @@ void Player_CalcDefense(Player *pl)
             def += 60;
         }
     }
+
+
+
     if (gScene.inLobby == 0 && Player_HasSongEffect(pl, PL_SONG_DEFENSE) == 1) {
         switch (pl->songEffect[PL_SONG_DEFENSE]) {
         case 1:
@@ -421,6 +438,9 @@ void Player_CalcDefense(Player *pl)
     if (pl->defenseFactor < 1.0f) {
         pl->defenseFactor = 1.0f;
     }
+
+
+
 }
 
 /* Player_CalcDefense for another player, from the equipment data its
@@ -455,15 +475,21 @@ void Player_CalcDefenseRemote(Player *pl)
     if (def <= 0) {
         def = 1;
     }
+
+
+
     pl->defense = def;
     pl->defenseFactor = pl->defense / 2.0f;
     if (pl->defenseFactor < 1.0f) {
         pl->defenseFactor = 1.0f;
     }
+
+
+
 }
 
 /* Adds `others` to the five resistances, and `bonus` instead to the one the
- * song effect kind `elem` raises (PL_SONG_RES_FIRE to PL_SONG_RES_ICE). */
+ * song effect kind `elem` raises (PL_SONG_RES_FIRE to PL_SONG_RES_DRAGON). */
 static void Player_AddResists(f32 bonus, Player *pl, s16 elem, f32 others)
 {
     if (elem == 6) {
@@ -539,32 +565,32 @@ static void Player_ApplyResistSkills(Player *pl)
     } else if (Player_HasSkill(pl, SKILL_RES_THUNDER_MINUS3) == 1) {
         pl->resist[2] -= 3.0f;
     }
-    if (Player_HasSkill(pl, SKILL_RES_ICE_PLUS10) == 1) {
+    if (Player_HasSkill(pl, SKILL_RES_DRAGON_PLUS10) == 1) {
         pl->resist[3] += 10.0f;
-    } else if (Player_HasSkill(pl, SKILL_RES_ICE_PLUS5) == 1) {
+    } else if (Player_HasSkill(pl, SKILL_RES_DRAGON_PLUS5) == 1) {
         pl->resist[3] += 5.0f;
-    } else if (Player_HasSkill(pl, SKILL_RES_ICE_PLUS3) == 1) {
+    } else if (Player_HasSkill(pl, SKILL_RES_DRAGON_PLUS3) == 1) {
         pl->resist[3] += 3.0f;
     }
-    if (Player_HasSkill(pl, SKILL_RES_ICE_MINUS10) == 1) {
+    if (Player_HasSkill(pl, SKILL_RES_DRAGON_MINUS10) == 1) {
         pl->resist[3] -= 10.0f;
-    } else if (Player_HasSkill(pl, SKILL_RES_ICE_MINUS5) == 1) {
+    } else if (Player_HasSkill(pl, SKILL_RES_DRAGON_MINUS5) == 1) {
         pl->resist[3] -= 5.0f;
-    } else if (Player_HasSkill(pl, SKILL_RES_ICE_MINUS3) == 1) {
+    } else if (Player_HasSkill(pl, SKILL_RES_DRAGON_MINUS3) == 1) {
         pl->resist[3] -= 3.0f;
     }
-    if (Player_HasSkill(pl, SKILL_RES_DRAGON_PLUS10) == 1) {
+    if (Player_HasSkill(pl, SKILL_RES_ICE_PLUS10) == 1) {
         pl->resist[4] += 10.0f;
-    } else if (Player_HasSkill(pl, SKILL_RES_DRAGON_PLUS5) == 1) {
+    } else if (Player_HasSkill(pl, SKILL_RES_ICE_PLUS5) == 1) {
         pl->resist[4] += 5.0f;
-    } else if (Player_HasSkill(pl, SKILL_RES_DRAGON_PLUS3) == 1) {
+    } else if (Player_HasSkill(pl, SKILL_RES_ICE_PLUS3) == 1) {
         pl->resist[4] += 3.0f;
     }
-    if (Player_HasSkill(pl, SKILL_RES_DRAGON_MINUS10) == 1) {
+    if (Player_HasSkill(pl, SKILL_RES_ICE_MINUS10) == 1) {
         pl->resist[4] -= 10.0f;
-    } else if (Player_HasSkill(pl, SKILL_RES_DRAGON_MINUS5) == 1) {
+    } else if (Player_HasSkill(pl, SKILL_RES_ICE_MINUS5) == 1) {
         pl->resist[4] -= 5.0f;
-    } else if (Player_HasSkill(pl, SKILL_RES_DRAGON_MINUS3) == 1) {
+    } else if (Player_HasSkill(pl, SKILL_RES_ICE_MINUS3) == 1) {
         pl->resist[4] -= 3.0f;
     }
     if (Player_HasSkill(pl, SKILL_RES_ALL_PLUS3) == 1) {
@@ -656,8 +682,8 @@ void Player_CalcResists(Player *pl)
     pl->resist[0] = Player_GetEquipStat(pl, EQUIP_STAT_RES_FIRE);
     pl->resist[1] = Player_GetEquipStat(pl, EQUIP_STAT_RES_WATER);
     pl->resist[2] = Player_GetEquipStat(pl, EQUIP_STAT_RES_THUNDER);
-    pl->resist[3] = Player_GetEquipStat(pl, EQUIP_STAT_RES_ICE);
-    pl->resist[4] = Player_GetEquipStat(pl, EQUIP_STAT_RES_DRAGON);
+    pl->resist[3] = Player_GetEquipStat(pl, EQUIP_STAT_RES_DRAGON);
+    pl->resist[4] = Player_GetEquipStat(pl, EQUIP_STAT_RES_ICE);
     Player_ApplyResistSkills(pl);
     for (i = 0, kindPtr = gResistSongEffects; i < 5; i++, kindPtr++) {
         kind = *kindPtr;
@@ -687,8 +713,8 @@ void Player_CalcResistsRemote(Player *pl)
     pl->resist[0] = EquipView_GetStat(EQUIP_STAT_RES_FIRE);
     pl->resist[1] = EquipView_GetStat(EQUIP_STAT_RES_WATER);
     pl->resist[2] = EquipView_GetStat(EQUIP_STAT_RES_THUNDER);
-    pl->resist[3] = EquipView_GetStat(EQUIP_STAT_RES_ICE);
-    pl->resist[4] = EquipView_GetStat(EQUIP_STAT_RES_DRAGON);
+    pl->resist[3] = EquipView_GetStat(EQUIP_STAT_RES_DRAGON);
+    pl->resist[4] = EquipView_GetStat(EQUIP_STAT_RES_ICE);
     Player_ApplyResistSkills(pl);
     Player_ClampResists(pl);
 }
@@ -819,7 +845,11 @@ s8 Player_GetTorsoSkillPoints(Player *pl, u8 group)
         if (Equip_GetSkillPoints(&pl->equip[EQUIP_SLOT_WEAPON], SKILL_GROUP_TORSO_UP)) {
             factor++;
         }
+
+
+
         points *= factor;
+
         points += Equip_TorsoUpBonus(&pl->equip[EQUIP_HEAD]);
         points += Equip_TorsoUpBonus(&pl->equip[EQUIP_BODY]);
         points += Equip_TorsoUpBonus(&pl->equip[EQUIP_ARMS]);
@@ -834,6 +864,18 @@ s8 Player_GetTorsoSkillPoints(Player *pl, u8 group)
 s8 Player_GetSkillPoints(Player *pl, u8 group)
 {
     s8 points = 0;
+
+
+
+
+
+
+
+
+
+
+
+
 
     points += Equip_GetSkillPoints(&pl->equip[EQUIP_HEAD], group);
     points += Equip_GetSkillPoints(&pl->equip[EQUIP_ARMS], group);
@@ -878,6 +920,11 @@ void Player_CalcSkills(Player *pl)
     s32 j;
     s16 keyTmp;
     u8 swap;
+
+
+
+
+
 
     def = gSkillTable;
     count = 0;
@@ -959,6 +1006,11 @@ s32 Player_HasSkill(Player *pl, u8 skill)
             return 1;
         }
     }
+
+
+
+
+
     if (gScene.inLobby == 0 && local->teamSkill == skill) {
         return 1;
     }
@@ -981,6 +1033,11 @@ u8 Player_GetSkill(Player *pl, u8 group)
             return pl->skills[i];
         }
     }
+
+
+
+
+
     if (gScene.inLobby == 0 && local->teamSkillGroup == group) {
         return local->teamSkill;
     }

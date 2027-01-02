@@ -45,7 +45,7 @@ size 0xD4
 0x0C8 f32 hitScale // the hit capsule scale: Capsule_FromPoints(pos, pos2, hitList, .., it) (1.0 for the object hit)
 0x0B4 u8 wasHit // 1 once another object hit it (ObjAttach_HitObjects sets it and skips it after); PlacedItem_Run tests it
 0x048 f32 velX // velocity x: ItemAttack/BowgunShot/BowArrow add it to pos; Vec_RotateY(&velX) and Vec_DirToAngles use velX..velZ as a vector
-0x06C u16 elementFlags // the element bits (ELEMF_*): ELEMF_FIRE, ELEMF_WATER, ELEMF_THUNDER, ELEMF_ICE and ELEMF_DRAGON take elementPower (ObjAttach_DamageEm); the status bits ELEMF_EM_STATUS2, ELEMF_POISON, ELEMF_EM_STATUS4, ELEMF_EM_STATUS1 and ELEMF_MASH add elementPower to the target's hit amounts, ELEMF_STATUS6, ELEMF_STATUS7 and ELEMF_STATUS8 set status 6, 7 and 8 (Em_ApplyHitStatus); ObjAttach_HitEffects picks the hit effect from them; BowArrow_ApplyCoating sets them
+0x06C u16 elementFlags // the element bits (ELEMF_*): ELEMF_FIRE, ELEMF_WATER, ELEMF_THUNDER, ELEMF_DRAGON and ELEMF_ICE take elementPower (ObjAttach_DamageEm); the status bits ELEMF_EM_STATUS2, ELEMF_POISON, ELEMF_EM_STATUS4, ELEMF_EM_STATUS1 and ELEMF_MASH add elementPower to the target's hit amounts, ELEMF_STATUS6, ELEMF_STATUS7 and ELEMF_STATUS8 set status 6, 7 and 8 (Em_ApplyHitStatus); ObjAttach_HitEffects picks the hit effect from them; BowArrow_ApplyCoating sets them
 0x06E u8 elementPower // the element value for elementFlags (ObjAttach_DamageEm: fire = it, ...)
 0x06F u8 hitFx // low 6 bits: the hit effect kind (HitSplash_CreateByHitFx, HitSpark_Spawn in ObjAttach_HitEffects); HITFX_CRITICAL a critical hit, HITFX_WEAK a weak hit (the debug prints of ObjAttach_DamageEm)
 0x03C f32 pos2[3] // the second point of the hit capsule: Capsule_FromPoints(pos, pos2, hitList, .., hitScale) (ObjAttach_HitObjects, ObjAttach_HitTarget); PlayerAttack_PlaceOnWeapon sets it from a bone matrix, ItemAttack_Setup from pos
@@ -75,7 +75,7 @@ size 0xD4
 # the hit fields (sub_main hit_detection.c)
 0x066 s8 hitYawOfs // degrees added to the object's yaw for the target's hitAngle, unless attrs 0x10 (ObjAttach_SetHitHeading)
 0x068 u8 hitForce // copied to the target's hitForce (ObjAttach_DamagePlayer, ObjAttach_DamageEm)
-0x069 u8 hitMarks // mark bits ORed into the target's partFlags: 1 a critical hit (with flag 0x40), 2, 8; on a player 4 fire, 0x10 water, 0x40 thunder, 0x20 ice, 0x80 dragon pick the resistance (ObjAttach_DamagePlayer)
+0x069 u8 hitMarks // mark bits ORed into the target's partFlags: 1 a critical hit (with flag 0x40), 2, 8; on a player 4 fire, 0x10 water, 0x40 thunder, 0x20 dragon, 0x80 ice pick the resistance (ObjAttach_DamagePlayer)
 0x072 u8 multiHit // low 4 bits: the hits left; high 4 bits: the delay before the next (ObjAttach_NextMultiHit reopens the hit window with a new hitId)
 0x0D0 u8 hitKind // the hitter's hitKind at the hit (ObjAttach_DamageEm), 0 on a player (ObjAttach_DamagePlayer); ObjAttach_HitEffects picks the effect by it
 0x0C4 void * hitBy // set when another object hit it: gPlayers or gEms by the hitter's isEm, at its own idx (the game's indexing), NULL when the hitter's ownerIndex is ATTACH_OWNER_NONE (ObjAttach_HitObjects)

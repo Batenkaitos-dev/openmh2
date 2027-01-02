@@ -3706,6 +3706,18 @@ void EmKhezu_DownedGetUp(Em *em)
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * KHEZU_REACT_HOLD2: held by the second hold: flinches for 52 frames (root
  * motion off), then lies for Em.timer frames and
@@ -4668,6 +4680,10 @@ void EmKhezu_RunReactState(Em *em, EmWork *work)
 
 
 
+
+
+
+
     case KHEZU_REACT_HOLD2:
         EmKhezu_Hold2(em);
         break;
@@ -4972,6 +4988,14 @@ void EmKhezu_Update(Em *em)
         Em_ResetKindTimer(em);
         EmKhezu_ChangeState(em, EM_GROUP_REACT, KHEZU_REACT_HOLD2, EM_SYNC_OWNER);
         break;
+
+
+
+
+
+
+
+
 
 
 

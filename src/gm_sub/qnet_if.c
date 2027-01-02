@@ -13,6 +13,9 @@
 #include "area_draw.h"
 #include "quest.h"
 #include "game_util.h"
+#if PLATFORM_PC
+#include "pal_net.h"
+#endif
 
 /* The session's settings (QNetIf_Start; sub_main's gSrvQNetMaxStall,
  * gSrvQNetPeerTimeout and gQuestQNetReadyArg override some when nonzero). */
@@ -60,6 +63,11 @@ s32 QNetIf_OnMessage(u8 from, QSyncHead *msg, s32 arg)
     if (msg->cmd != QSYNC_CMD_SUPPLY && from == gScene.localPlayer) {
         return 0;
     }
+#if PLATFORM_PC
+    if (Pal_NetDropQuestMsg(from, msg)) {
+        return 0;
+    }
+#endif
     switch (msg->cmd) {
     case QSYNC_CMD_NONE:
         break;

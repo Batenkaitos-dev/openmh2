@@ -25,6 +25,7 @@
  * code does.
  */
 #include "common.h"
+#include "pal_net.h"
 #include "net_save.h"
 #include "syssettings.h"
 #include "net_mode.h"
@@ -979,6 +980,11 @@ s32 NetSetup_Connect(void)
     s32 slot1Err;
     s32 slot2Err;
 
+#if PLATFORM_PC
+    if (Pal_NetPlay()) {   /* there are no settings of a PS2 to choose */
+        return Pal_NetPlaySettings();
+    }
+#endif
     switch (gNetMode.step) {
     case NET_CONNECT_LOAD:
         net->savedSlot = net->slotUsed;

@@ -119,10 +119,10 @@ void IoMc_Register(void);         /* mcserv 0x80000400: io_mc.c */
  * formatted card), or none (NULL). 0, or -1 (logged; the slot stays empty). */
 int IoMc_Load(int port, const char *path);
 /* The card in port as it is now, to another file. */
-
-
-
-
+/* The file of the card in port (0 or 1), as it was loaded or, before that, as the command line names it, or NULL: what a hunter owns of Frontier's lies beside it. */
+const char *IoMc_Path(int port);
+const char *Io_CardOption(int port);   /* the card file the command line names for PORT, or 0 */
+void Io_CardOptions(s32 argc, char **argv);   /* reads them, before io itself starts */
 int IoMc_SaveCopy(int port, const char *path);      /* the CD/DVD services 0x80000592-0x8000059C: io_cdvd.c */
 
 #endif

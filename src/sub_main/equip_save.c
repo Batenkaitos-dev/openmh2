@@ -25,9 +25,15 @@
  * cut before its last four functions keeps each side's data together.
  */
 #include "common.h"
+
+
+
 #include "player.h"
 #include "item.h"
 #include "save.h"
+
+
+
 #include "em.h"
 #include "scene.h"
 #include "syssave.h"
@@ -45,6 +51,9 @@
 #include "hud.h"
 #include "menu_steps.h"
 #include "window.h"
+
+
+
 
 #pragma optimization_level 4
 
@@ -122,7 +131,11 @@ EquipData *Equip_GetData(EquipItem *item)
     case EQUIP_WAIST:
         return (EquipData *)&gArmorWaistData[item->id];
     case EQUIP_BLADE:
+
+
+
         return (EquipData *)&gBladeData[item->id];
+
     case EQUIP_GUN:
         return (EquipData *)&gGunData[item->id];
     }
@@ -602,9 +615,13 @@ s32 LongSword_GaugeAtLeast(Player *pl, s16 amount)
 
 
 
+
 /* Sets the player's attack percent and its base from the weapon class (gWeaponClassAttack). */
 void Player_ResetAttackPercent(Player *pl)
 {
+
+
+
 
 
 
@@ -626,6 +643,13 @@ void Player_ResetAttackPercent(Player *pl)
 
 /* How far to raise the player's name tag: 40 when the head armour's model (male or female, by the
  * player's gender) is one of the tall ones the switch lists, else 0. */
+
+
+
+
+#define HEAD_MODEL(pl, model) (model)
+
+
 f32 Player_NameTagRaise(Player *pl)
 {
     ArmorData *head = gArmorTables[EQUIP_HEAD];
@@ -634,7 +658,7 @@ f32 Player_NameTagRaise(Player *pl)
     head += pl->equip[EQUIP_HEAD].id;
 
     if (pl->gender == 0) {
-        switch (head->modelMale) {
+        switch (HEAD_MODEL(pl, head->modelMale)) {
         case 2:
         case 20:
         case 32:
@@ -659,7 +683,7 @@ f32 Player_NameTagRaise(Player *pl)
             break;
         }
     } else {
-        switch (head->modelFemale) {
+        switch (HEAD_MODEL(pl, head->modelFemale)) {
         case 32:
         case 42:
         case 107:
@@ -734,6 +758,44 @@ s32 Player_InPoisonArea(Player *pl)
     return pl->inPoisonArea != 0;
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* Loads save slot `slot` into the copy gSysSave.save and the save data. */
 void Save_LoadSlot(u8 slot)
 {
@@ -745,6 +807,59 @@ void Save_LoadSlot(u8 slot)
     gSave = gSysSave.save;
     gRandSeeds[2] = gSave.randSaved[0];
     PspLink_ClearFlags();
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -1803,6 +1918,11 @@ void Player_SetMyUserId(u8 slot)
  */
 s32 Weapon_ElementValue(u16 type, u16 id, u16 element)
 {
+
+
+
+
+
     switch (type) {
     case EQUIP_BLADE:
         if (element == gBladeData[id].elementType) {
@@ -1827,10 +1947,10 @@ s32 Weapon_StatusValue(u16 type, u16 id, u16 status)
 }
 
 /* A stat of the player's weapon by kind (WSTAT_*): an element's value when the weapon has that
- * element (BladeData/GunData.elementType 1-4 for WSTAT_FIRE to WSTAT_ICE, 5 for WSTAT_DRAGON), a
+ * element (BladeData/GunData.elementType 1-4 for WSTAT_FIRE to WSTAT_DRAGON, 5 for WSTAT_ICE), a
  * status's when a blade has that status (statusType 1-3), else 0; or the affinity, plus 5, 10 or 15
  * for SKILL_AFFINITY_PLUS5, _PLUS10_NO_BOUNCE and _PLUS15_NO_BOUNCE, and for a blade 5 at sharpness level 4 or 10 above it when positive.
- * SKILL_STATUS_PLUS raises the statuses and the dragon element (WSTAT_POISON to WSTAT_DRAGON) by an
+ * SKILL_STATUS_PLUS raises the statuses and the ice element (WSTAT_POISON to WSTAT_ICE) by an
  * eighth. */
 s16 Player_GetWeaponStat(Player *pl, u8 kind)
 {
@@ -1850,6 +1970,10 @@ s16 Player_GetWeaponStat(Player *pl, u8 kind)
         eval = gBladeData[pl->equip[EQUIP_SLOT_WEAPON].id].elementValue;
         sval = gBladeData[pl->equip[EQUIP_SLOT_WEAPON].id].statusValue;
         aff = gBladeData[pl->equip[EQUIP_SLOT_WEAPON].id].affinity;
+
+
+
+
     } else {
         stype = 0;
         sval = 0;
@@ -1857,6 +1981,13 @@ s16 Player_GetWeaponStat(Player *pl, u8 kind)
         eval = gGunData[pl->equip[EQUIP_SLOT_WEAPON].id].elementValue;
         aff = gGunData[pl->equip[EQUIP_SLOT_WEAPON].id].affinity;
     }
+
+
+
+
+
+
+
     switch (kind) {
     case WSTAT_FIRE:
         if (etype == 1) {
@@ -1873,7 +2004,7 @@ s16 Player_GetWeaponStat(Player *pl, u8 kind)
             result = eval;
         }
         break;
-    case WSTAT_ICE:
+    case WSTAT_DRAGON:
         if (etype == 4) {
             result = eval;
         }
@@ -1893,7 +2024,7 @@ s16 Player_GetWeaponStat(Player *pl, u8 kind)
             result = sval;
         }
         break;
-    case WSTAT_DRAGON:
+    case WSTAT_ICE:
         if (etype == 5) {
             result = eval;
         }
@@ -1964,14 +2095,17 @@ s16 EquipView_GetStat(s32 kind)
             }
         } else {
             value = gBladeData[item->id].attack;
+
+
+
         }
         break;
     case EQUIP_STAT_DEFENSE:
-        value += (u8)Armor_GetDefense(&item[1 + EQUIP_HEAD]);
-        value += (u8)Armor_GetDefense(&item[1 + EQUIP_BODY]);
-        value += (u8)Armor_GetDefense(&item[1 + EQUIP_ARMS]);
-        value += (u8)Armor_GetDefense(&item[1 + EQUIP_WAIST]);
-        value += (u8)Armor_GetDefense(&item[1 + EQUIP_LEGS]);
+        value += (ArmorDefense)Armor_GetDefense(&item[1 + EQUIP_HEAD]);
+        value += (ArmorDefense)Armor_GetDefense(&item[1 + EQUIP_BODY]);
+        value += (ArmorDefense)Armor_GetDefense(&item[1 + EQUIP_ARMS]);
+        value += (ArmorDefense)Armor_GetDefense(&item[1 + EQUIP_WAIST]);
+        value += (ArmorDefense)Armor_GetDefense(&item[1 + EQUIP_LEGS]);
         if (item->type == EQUIP_GUN) {
             value += gGunData[item->id].defense;
         } else {
@@ -1999,7 +2133,7 @@ s16 EquipView_GetStat(s32 kind)
         value += gArmorWaistData[item[1 + EQUIP_WAIST].id].resist[2];
         value += gArmorLegsData[item[1 + EQUIP_LEGS].id].resist[2];
         break;
-    case EQUIP_STAT_RES_ICE:
+    case EQUIP_STAT_RES_DRAGON:
         value += gArmorHeadData[item[1 + EQUIP_HEAD].id].resist[3];
         value += gArmorBodyData[item[1 + EQUIP_BODY].id].resist[3];
         value += gArmorArmsData[item[1 + EQUIP_ARMS].id].resist[3];
@@ -2015,7 +2149,7 @@ s16 EquipView_GetStat(s32 kind)
     case EQUIP_STAT_THUNDER:
         value = Weapon_ElementValue(item->type, item->id, 3);
         break;
-    case EQUIP_STAT_ICE:
+    case EQUIP_STAT_DRAGON:
         value = Weapon_ElementValue(item->type, item->id, 4);
         break;
     case EQUIP_STAT_POISON:
@@ -2027,7 +2161,7 @@ s16 EquipView_GetStat(s32 kind)
     case EQUIP_STAT_STATUS_TYPE3:
         value = Weapon_StatusValue(item->type, item->id, 3);
         break;
-    case EQUIP_STAT_RES_DRAGON:
+    case EQUIP_STAT_RES_ICE:
         value += gArmorHeadData[item[1 + EQUIP_HEAD].id].resist[4];
         value += gArmorBodyData[item[1 + EQUIP_BODY].id].resist[4];
         value += gArmorArmsData[item[1 + EQUIP_ARMS].id].resist[4];
@@ -2035,6 +2169,21 @@ s16 EquipView_GetStat(s32 kind)
         value += gArmorLegsData[item[1 + EQUIP_LEGS].id].resist[4];
         break;
     }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     return value;
 }
 
@@ -2318,8 +2467,14 @@ extern u8 *gPlayerPartFlagTbls[];
 extern f32 gArmorLevelDefense[];
 extern f32 gArmorLevelCost[];
 extern u8 gArmorLevelSlots[];
+
+
+
+
 extern ForgeRecipe gArmorRecipes[];
 extern ForgeRecipe gWeaponRecipes[];
+
+
 
 
 
@@ -2930,6 +3085,12 @@ s32 Forge_CheckRecipe(u16 list, s16 idx, s32 where)
 
 
 
+
+
+
+
+
+
     if (numCond == 0 || unlocked != 0) {
         if (okMask == 15) {
             return 2;
@@ -3382,6 +3543,11 @@ u16 Record_GroupCaptured(SaveData *save, u8 group)
 /* The first monster kind of a monster group. */
 u8 MonsterGroup_First(u8 group)
 {
+
+
+
+
+
     return *gMonsterGroups[group];
 }
 
@@ -3743,6 +3909,11 @@ s32 Armor_HasPartFlag(EquipItem *item, u8 gender)
     if (id == 0) {
         return 0;
     }
+
+
+
+
+
     rec = gArmorTables[type];
     rec += id;
     if (gender == 0) {
@@ -3840,6 +4011,14 @@ u32 Armor_GetDefense(EquipItem *item)
     if (item->id == 0) {
         return 0;
     }
+
+
+
+
+
+
+
+
     rec = gArmorTables[item->type];
     rec += item->id;
     def = rec->defense;
@@ -3883,6 +4062,14 @@ s32 Armor_GetUpgradeCost(EquipItem *item)
     u8 level;
     f32 price;
 
+
+
+
+
+
+
+
+
     rec += item->id;
     level = item->level;
     if (level >= rec->maxLevel || level >= 7) {
@@ -3900,6 +4087,14 @@ s32 Armor_GetSellPrice(EquipItem *item)
     ArmorData *rec = gArmorTables[type];
     u8 level;
     f32 price;
+
+
+
+
+
+
+
+
 
     rec += item->id;
     level = item->level;
@@ -6867,6 +7062,17 @@ u16 gEquipCollectKinds[6] = {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
 BladeData gBladeData[486] = {
 #include "sub_main/0044CCA0.inc"
 };
@@ -7423,6 +7629,7 @@ s16 gBarrelBonusLight[16] = {
 s16 gBarrelBonusHeavy[16] = {
 #include "sub_main/0045EB20.inc"
 };
+#undef gArmorLevelSlots
 f32 gArmorLevelDefense[80] = {
 #include "sub_main/0045EB40.inc"
 };

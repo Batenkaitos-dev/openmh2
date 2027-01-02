@@ -47,6 +47,9 @@
 #include "cam_areas.h"
 #include "stageobj.h"
 
+
+
+
 /* An action spot (Player.spot): the start of gather.c's ActionSpot, which
  * no header shares yet. */
 typedef struct Spot {
@@ -784,6 +787,11 @@ void Draw_Icons(Icon *icons, u8 count)
  * first set of gRarityColorSlots, or with alt the second. */
 u32 Equip_Color(u8 rarity, u8 alpha, s32 alt)
 {
+
+
+
+
+
     if ((u8)alt) {
         rarity += 7;
     }
@@ -793,6 +801,11 @@ u32 Equip_Color(u8 rarity, u8 alpha, s32 alt)
 /* The text colour of rarity rarity (gRarityColors). */
 s16 Rarity_Color(u8 rarity)
 {
+
+
+
+
+
     return gRarityColors[rarity];
 }
 

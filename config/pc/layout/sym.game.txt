@@ -3827,7 +3827,7 @@ Y EmKind38_ApplyHover 83B5C0 98 F
 Y EmKind38_MoveByVelocity 83B660 B0 F
 Y EmKind38_ClampVelocity 83B710 108 F
 Y EmKind38_KeepHeight 83B820 D0 F
-Y EmKind38_HitByIce 83B8F0 38 F
+Y EmKind38_HitByDragon 83B8F0 38 F
 Y EmKind38_SpawnAtEmBone 83B930 140 F
 Y EmKind38_IsCharging 83BA70 8 F
 Y EmKind38_PlaySe 83BA80 C F
@@ -8365,8 +8365,8 @@ Y PlayerFx_Curves_39 8D9B90 30 O
 Y PlayerFx_ColorKeys_50 8D9BC0 20 O
 Y PlayerFx_ColorKeys_51 8D9BE0 20 O
 Y PlayerFx_ColorKeys_52 8D9C00 20 O
-Y PlayerFx_DragonPartTypes 8D9C20 8 O
-Y PlayerFx_DragonDelays 8D9C28 8 O
+Y PlayerFx_IcePartTypes 8D9C20 8 O
+Y PlayerFx_IceDelays 8D9C28 8 O
 Y PlayerFx_Durations_12 8D9C30 8 O
 Y PlayerFx_MeshTbl_13 8D9C38 8 O
 Y PlayerFx_Curves_41 8D9C40 40 O

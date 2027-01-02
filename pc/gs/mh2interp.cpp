@@ -678,6 +678,108 @@ bool project(const double *A, const double p[3], double *sx, double *sy, double 
 }
 }
 
+void plan_anchors(const Step &base, const Step &a, const Index &ia, const Step &b, const Index &ib, const Params &p, std::vector<Plan::AnchorPlan> &anc)
+{
+    const bool live = (&b == &base);
+    anc.clear();
+    if (p.anchors && !base.anchors.empty())
+    {
+        anc.assign(base.anchors.size(), Plan::AnchorPlan());
+        for (uint32_t ai = 0; ai < base.anchors.size(); ai++)
+        {
+            const Anchor &an = base.anchors[ai];
+            const uint64_t key = (uint64_t(an.id) << 32) | an.occ;
+            auto fa = ia.by_anchor.find(key);
+            if (fa == ia.by_anchor.end())
+                continue;
+            int32_t ib_ = int32_t(ai);
+            if (!live)
+            {
+                auto fb_ = ib.by_anchor.find(key);
+                if (fb_ == ib.by_anchor.end())
+                    continue;
+                ib_ = fb_->second;
+            }
+            const Anchor &A = a.anchors[fa->second], &B = b.anchors[ib_];
+            if (A.cam >= a.cams.size() || B.cam >= b.cams.size() || an.cam >= base.cams.size())
+                continue;
+            Plan::AnchorPlan &ap = anc[ai];
+            double cn[32];
+            for (int i = 0; i < 32; i++)
+            {
+                ap.cam_a[i] = a.cams[A.cam][size_t(i)];
+                ap.cam_b[i] = b.cams[B.cam][size_t(i)];
+                cn[i] = base.cams[an.cam][size_t(i)];
+            }
+            double ea[3], eb[3], ra[9], rb[9], qa[4], qb[4];
+            if (!view_split(ap.cam_a, ea, ra) || !view_split(ap.cam_b, eb, rb))
+                continue;
+            rot_quat(ra, qa);
+            rot_quat(rb, qb);
+            const double eye = std::sqrt((ea[0] - eb[0]) * (ea[0] - eb[0]) + (ea[1] - eb[1]) * (ea[1] - eb[1]) + (ea[2] - eb[2]) * (ea[2] - eb[2]));
+            if (eye > p.cam_cut_eye || quat_deg(qa, qb) > p.cam_cut_deg)
+                continue;
+            for (int i = 0; i < 3; i++)
+            {
+                ap.wa[i] = A.point[i];
+                ap.wb[i] = B.point[i];
+            }
+            double Sa[16], Sb[16], Sn[16], z, w;
+            cam_screen(ap.cam_a, Sa);
+            cam_screen(ap.cam_b, Sb);
+            cam_screen(cn, Sn);
+            const double wn[3] = {an.point[0], an.point[1], an.point[2]};
+            if (!project(Sa, ap.wa, &ap.pa_x, &ap.pa_y, &z, &w) || !project(Sb, ap.wb, &ap.pb_x, &ap.pb_y, &z, &w) || !project(Sn, wn, &ap.sx0, &ap.sy0, &z, &w))
+                continue;
+            /* a point that jumped (the game's own jump of a name tag: a respawn, a new target) is not followed */
+            if (std::hypot(ap.pb_x - ap.pa_x, ap.pb_y - ap.pa_y) > double(p.gate_px))
+                continue;
+            /* ...nor an element whose sprite did not follow its point from a to b: its first vertex moved as the point's place did, or it is the step's own */
+            if (p.anchor_tol > 0)
+            {
+                if (A.first_kick < 0 || B.first_kick < 0)
+                    continue;
+                const Kick &ka = a.kicks[size_t(A.first_kick)], &kb = b.kicks[size_t(B.first_kick)];
+                if (ka.key != kb.key || ka.count != kb.count || !ka.count)
+                    continue;
+                const Vertex &va = a.verts[ka.first], &vb = b.verts[kb.first];
+                const double mx = double(rel(vb.x, kb.ofx) - rel(va.x, ka.ofx)) / 16.0, my = double(rel(vb.y, kb.ofy) - rel(va.y, ka.ofy)) / 16.0;
+                if (std::hypot(mx - (ap.pb_x - ap.pa_x), my - (ap.pb_y - ap.pa_y)) > p.anchor_tol)
+                    continue;
+            }
+            ap.ok = true;
+        }
+    }
+}
+
+void move_anchors(const std::vector<Plan::AnchorPlan> &anc, double alpha, const Params &p, std::vector<int32_t> &adx, std::vector<int32_t> &ady, uint32_t *moved)
+{
+    adx.assign(anc.size(), 0);
+    ady.assign(anc.size(), 0);
+    for (size_t ai = 0; ai < anc.size(); ai++)
+    {
+        const Plan::AnchorPlan &ap = anc[ai];
+        if (!ap.ok)
+            continue;
+        double c[32], S[16], pt[3], sx, sy, sz, w;
+        cam_blend(ap.cam_a, ap.cam_b, alpha, c);
+        cam_screen(c, S);
+        for (int i = 0; i < 3; i++)
+            pt[i] = ap.wa[i] * (1.0 - alpha) + ap.wb[i] * alpha;
+        if (!project(S, pt, &sx, &sy, &sz, &w))
+            continue;
+        /* the game places its 2D elements on whole pixels (the text, the icons: an integer position from the point's screen place), and the picture of a sprite off the
+         * pixel grid is blurred by the filter: the move is whole pixels too (Params::anchor_round) */
+        double mx = sx - ap.sx0, my = sy - ap.sy0;
+        if (std::hypot(mx, my) < p.anchor_min)
+            mx = my = 0;
+        adx[ai] = p.anchor_round ? int32_t(std::floor(mx + 0.5)) * 16 : int32_t(std::floor(mx * 16.0 + 0.5));
+        ady[ai] = p.anchor_round ? int32_t(std::floor(my + 0.5)) * 16 : int32_t(std::floor(my * 16.0 + 0.5));
+        if (moved)
+            ++*moved;
+    }
+}
+
 bool plan_interp(const Step &base, const Step &a, const Index &ia, const Step &b, const Index &ib, const Params &p, Plan &plan)
 {
     Result &res = plan.res;
@@ -1213,75 +1315,7 @@ bool plan_interp(const Step &base, const Step &a, const Index &ia, const Step &b
     }
     /* The anchors (2D elements the game places from a 3D point): the ones that a and b both have (by id and occurrence), with the camera of each and the
      * point of each, when the camera did not jump and the point is on the screen in both and did not jump either; what alpha does with them is apply_interp's. */
-    plan.anc.clear();
-    if (p.anchors && !base.anchors.empty())
-    {
-        plan.anc.assign(base.anchors.size(), Plan::AnchorPlan());
-        for (uint32_t ai = 0; ai < base.anchors.size(); ai++)
-        {
-            const Anchor &an = base.anchors[ai];
-            const uint64_t key = (uint64_t(an.id) << 32) | an.occ;
-            auto fa = ia.by_anchor.find(key);
-            if (fa == ia.by_anchor.end())
-                continue;
-            int32_t ib_ = int32_t(ai);
-            if (!live)
-            {
-                auto fb_ = ib.by_anchor.find(key);
-                if (fb_ == ib.by_anchor.end())
-                    continue;
-                ib_ = fb_->second;
-            }
-            const Anchor &A = a.anchors[fa->second], &B = b.anchors[ib_];
-            if (A.cam >= a.cams.size() || B.cam >= b.cams.size() || an.cam >= base.cams.size())
-                continue;
-            Plan::AnchorPlan &ap = plan.anc[ai];
-            double cn[32];
-            for (int i = 0; i < 32; i++)
-            {
-                ap.cam_a[i] = a.cams[A.cam][size_t(i)];
-                ap.cam_b[i] = b.cams[B.cam][size_t(i)];
-                cn[i] = base.cams[an.cam][size_t(i)];
-            }
-            double ea[3], eb[3], ra[9], rb[9], qa[4], qb[4];
-            if (!view_split(ap.cam_a, ea, ra) || !view_split(ap.cam_b, eb, rb))
-                continue;
-            rot_quat(ra, qa);
-            rot_quat(rb, qb);
-            const double eye = std::sqrt((ea[0] - eb[0]) * (ea[0] - eb[0]) + (ea[1] - eb[1]) * (ea[1] - eb[1]) + (ea[2] - eb[2]) * (ea[2] - eb[2]));
-            if (eye > p.cam_cut_eye || quat_deg(qa, qb) > p.cam_cut_deg)
-                continue;
-            for (int i = 0; i < 3; i++)
-            {
-                ap.wa[i] = A.point[i];
-                ap.wb[i] = B.point[i];
-            }
-            double Sa[16], Sb[16], Sn[16], z, w;
-            cam_screen(ap.cam_a, Sa);
-            cam_screen(ap.cam_b, Sb);
-            cam_screen(cn, Sn);
-            const double wn[3] = {an.point[0], an.point[1], an.point[2]};
-            if (!project(Sa, ap.wa, &ap.pa_x, &ap.pa_y, &z, &w) || !project(Sb, ap.wb, &ap.pb_x, &ap.pb_y, &z, &w) || !project(Sn, wn, &ap.sx0, &ap.sy0, &z, &w))
-                continue;
-            /* a point that jumped (the game's own jump of a name tag: a respawn, a new target) is not followed */
-            if (std::hypot(ap.pb_x - ap.pa_x, ap.pb_y - ap.pa_y) > double(p.gate_px))
-                continue;
-            /* ...nor an element whose sprite did not follow its point from a to b: its first vertex moved as the point's place did, or it is the step's own */
-            if (p.anchor_tol > 0)
-            {
-                if (A.first_kick < 0 || B.first_kick < 0)
-                    continue;
-                const Kick &ka = a.kicks[size_t(A.first_kick)], &kb = b.kicks[size_t(B.first_kick)];
-                if (ka.key != kb.key || ka.count != kb.count || !ka.count)
-                    continue;
-                const Vertex &va = a.verts[ka.first], &vb = b.verts[kb.first];
-                const double mx = double(rel(vb.x, kb.ofx) - rel(va.x, ka.ofx)) / 16.0, my = double(rel(vb.y, kb.ofy) - rel(va.y, ka.ofy)) / 16.0;
-                if (std::hypot(mx - (ap.pb_x - ap.pa_x), my - (ap.pb_y - ap.pa_y)) > p.anchor_tol)
-                    continue;
-            }
-            ap.ok = true;
-        }
-    }
+    plan_anchors(base, a, ia, b, ib, p, plan.anc);
     if (res.verts == 0 || double(res.v_on_bad) > p.cut_ratio * double(res.v_on))
     {
         res.cut = true;
@@ -1842,28 +1876,8 @@ Result apply_interp(const Step &base, uint8_t *data, const Step &a, const Step &
         /* The 2D kicks of an anchor move by the point's place on the screen: its world point (a's to b's, by alpha) seen by the camera at alpha (the cameras of a and b
          * blended as the models' are), minus where the step has the point (the step's own point and camera). x and y in 1/16 px, written into the 2D vertices'
          * place in the data. Nothing else of the 2D is touched. */
-        std::vector<int32_t> adx(plan.anc.size(), 0), ady(plan.anc.size(), 0);
-        for (size_t ai = 0; ai < plan.anc.size(); ai++)
-        {
-            const Plan::AnchorPlan &ap = plan.anc[ai];
-            if (!ap.ok)
-                continue;
-            double c[32], S[16], pt[3], sx, sy, sz, w;
-            cam_blend(ap.cam_a, ap.cam_b, fb, c);
-            cam_screen(c, S);
-            for (int i = 0; i < 3; i++)
-                pt[i] = ap.wa[i] * (1.0 - fb) + ap.wb[i] * fb;
-            if (!project(S, pt, &sx, &sy, &sz, &w))
-                continue;
-            /* the game places its 2D elements on whole pixels (the text, the icons: an integer position from the point's screen place), and the picture of a sprite off the
-             * pixel grid is blurred by the filter: the move is whole pixels too (Params::anchor_round) */
-            double mx = sx - ap.sx0, my = sy - ap.sy0;
-            if (std::hypot(mx, my) < p.anchor_min)
-                mx = my = 0;
-            adx[ai] = p.anchor_round ? int32_t(std::floor(mx + 0.5)) * 16 : int32_t(std::floor(mx * 16.0 + 0.5));
-            ady[ai] = p.anchor_round ? int32_t(std::floor(my + 0.5)) * 16 : int32_t(std::floor(my * 16.0 + 0.5));
-            res.anch++;
-        }
+        std::vector<int32_t> adx, ady;
+        move_anchors(plan.anc, fb, p, adx, ady, &res.anch);
         for (uint32_t i = 0; i < base.kicks.size(); i++)
         {
             const Kick &k = base.kicks[i];

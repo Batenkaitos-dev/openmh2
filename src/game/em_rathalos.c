@@ -5909,6 +5909,18 @@ void EmRathalos_StunDownedEnd(Em *em, EmWork *work)
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * RATH_REACT_HOLD2: held by the second hold (Em_SetHold2), the players
  * flagged while it lasts, then the shake-off.
@@ -7242,6 +7254,10 @@ void EmRathalos_RunReactState(Em *em, EmWork *work)
 
 
 
+
+
+
+
     case RATH_REACT_HOLD2:
         EmRathalos_Hold2(em, work);
         
@@ -7523,6 +7539,14 @@ void EmRathalos_Update(Em *em)
 
 
 
+
+
+
+
+
+
+
+
     }
     switch (gQuest.stage) {
     case QUEST_ID_RATHALOS_SCENE_1:
@@ -7566,6 +7590,11 @@ void EmRathalos_RunState(Em *em, s32 work)
 {
     em->prevStateGroup = em->stateGroup;
     em->prevState = em->state;
+
+
+
+
+
     switch (em->stateGroup) {
     case EM_GROUP_IDLE:
         EmRathalos_RunIdleState(em, (EmWork *) work);
@@ -8140,6 +8169,9 @@ void EmRathalos_UpdateMotionEffects(Em *em)
         break;
     case 1:
         EmRathalos_MotionEffects(em, w);
+
+
+
         break;
     }
 }
@@ -8488,6 +8520,9 @@ void EmRathalos_SetAttackState(Em *em, u16 state, u8 mode)
         }
         break;
     case RATH_ATK_LEAP:
+
+
+
         Em_SetTargetAngle(em);
         if (em->targetNo == -1) {
             em->goalDist = 2500.0f;
@@ -8545,6 +8580,9 @@ void EmRathalos_SetAttackState(Em *em, u16 state, u8 mode)
     case RATH_ATK_FIREBALL_B:
     case RATH_ATK_FIREBALL_LOW:
     case RATH_ATK_FIREBALL_HIGH:
+
+
+
         w->countdown = 1;
         Em_SetTargetAngle(em);
         break;

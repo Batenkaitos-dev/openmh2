@@ -14,7 +14,54 @@
 #include <cstring>
 #include <vector>
 
+#include "gs_interface.hpp"
+
 #include "../mh2gs.h"
+#include "../mh2gs_block.hpp"
+
+/* The block in numbers (mh2gs_block.hpp), which our own renderer goes by, against the structures the library lays it down with. */
+namespace B = mh2gs_block;
+using ParallelGS::ContextState;
+using ParallelGS::GIFPath;
+using ParallelGS::PrivRegisterState;
+using ParallelGS::RegisterState;
+#define CTX_AT(name, number) static_assert(B::at_of(number) == offsetof(ContextState, name) && B::at_of(number + 1) == sizeof(ContextState) + offsetof(ContextState, name), "a context's " #name)
+#define REG_AT(name, number) static_assert(B::at_of(number) == offsetof(RegisterState, name), #name)
+static_assert(offsetof(RegisterState, ctx) == 0, "the contexts come first");
+CTX_AT(tex0, 0x06);
+CTX_AT(tex1, 0x14);
+CTX_AT(clamp, 0x08);
+CTX_AT(xyoffset, 0x18);
+CTX_AT(miptbl_1_3, 0x34);
+CTX_AT(miptbl_4_6, 0x36);
+CTX_AT(scissor, 0x40);
+CTX_AT(alpha, 0x42);
+CTX_AT(test, 0x47);
+CTX_AT(fba, 0x4A);
+CTX_AT(frame, 0x4C);
+CTX_AT(zbuf, 0x4E);
+REG_AT(prim, 0x00);
+REG_AT(rgbaq, 0x01);
+REG_AT(st, 0x02);
+REG_AT(uv, 0x03);
+REG_AT(fog, 0x0A);
+REG_AT(prmodecont, 0x1A);
+REG_AT(texclut, 0x1C);
+REG_AT(texa, 0x3B);
+REG_AT(fogcol, 0x3D);
+REG_AT(dimx, 0x44);
+REG_AT(dthe, 0x45);
+REG_AT(colclamp, 0x46);
+REG_AT(pabe, 0x49);
+REG_AT(bitbltbuf, 0x50);
+REG_AT(trxpos, 0x51);
+REG_AT(trxreg, 0x52);
+REG_AT(trxdir, 0x53);
+REG_AT(scanmsk, 0x22);
+static_assert(B::AT_Q == offsetof(RegisterState, internal_q) && B::AT_CBP == offsetof(RegisterState, cached_cbp) && B::REGS_BYTES == sizeof(RegisterState), "the registers' end");
+static_assert(B::PRIV_BYTES == sizeof(PrivRegisterState) && offsetof(PrivRegisterState, pmode) == 0 && offsetof(PrivRegisterState, dispfb1) == 0x70 && offsetof(PrivRegisterState, bgcolor) == 0xE0, "the display's");
+static_assert(B::PATH_BYTES == sizeof(GIFPath) && offsetof(GIFPath, tag) == 0 && offsetof(GIFPath, reg) == offsetof(B::Path, reg) && offsetof(GIFPath, loop) == offsetof(B::Path, loop), "a path");
+static_assert(B::CLUT_BYTES == ParallelGS::GSInterface::CLUT_SNAPSHOT_BYTES, "the palette memory");
 
 static int failures = 0;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); failures++; } } while (0)

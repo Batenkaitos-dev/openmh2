@@ -30,6 +30,10 @@
 #include "mine_point.h"
 #include "em.h"
 #include "em_kutku.h"
+
+
+
+
 #include "objattach.h"
 #include "player.h"
 #include "item.h"
@@ -55,6 +59,7 @@
 #include "vec_math.h"
 #include "em_script.h"
 #include "hud.h"
+
 
 
 
@@ -1086,9 +1091,12 @@ void EmKutku_AddMinePoint(Em *em)
 
     point.radius = 333.0f;
     point.table = 373;
+
+
+
     point.count = 3;
     point.action = MINE_ACTION_CARVE;
-    point.area = (u8) em->area;
+    point.area = AREA_CUT(em->area);
     point.flags = 1;
     point.timer = 0;
     Em_BonePos(em, KUTKU_BONE_BODY, pos);
@@ -5547,6 +5555,18 @@ void EmKutku_StunTrappedStruggle(Em *em, EmWork *work)
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * The EM_DMG_ATTACK13 reaction (Rathalos model: REACT_HOLD2): Em_SetHold2
  * every frame, flinch motion KUTKU_MOT_FLINCH without root motion to frame
@@ -6138,6 +6158,12 @@ void EmKutku_VsEnd(Em *em, EmWork *work)
     }
 }
 
+
+
+
+
+#define EM_CARCASS_FRAMES(em) 1800
+
 /*
  * Killed on the ground (Update: EM_DMG_KILLED/DEAD, not held, not in the
  * air): death motion KUTKU_MOT_DIE, EM_STANCE_DEAD, QuestEm_Hunted, camera
@@ -6162,7 +6188,7 @@ void EmKutku_Die(Em *em, EmWork *work)
             CamShake_ReqAIf(em, 2);
         }
         if (em->motion[0].playing == 0) {
-            em->timer = 1800;
+            em->timer = EM_CARCASS_FRAMES(em);
             em->step++;
             EmMine_Create(em, 0);
             em->fieldCollide = 0;
@@ -6224,7 +6250,7 @@ void EmKutku_DieHeld(Em *em, EmWork *work)
             em->step++;
             EmMine_Create(em, 0);
             em->fieldCollide = 0;
-            em->timer = 1800;
+            em->timer = EM_CARCASS_FRAMES(em);
         }
         break;
     case 2:
@@ -6306,7 +6332,7 @@ void EmKutku_DieFalling(Em *em, EmWork *work)
         break;
     case 3:
         if (em->motion[0].playing == 0) {
-            em->timer = 1800;
+            em->timer = EM_CARCASS_FRAMES(em);
             em->step++;
             EmMine_Create(em, 0);
             em->fieldCollide = 0;
@@ -6799,6 +6825,10 @@ void EmKutku_RunReactState(Em *em, EmWork *work)
 
 
 
+
+
+
+
     case KUTKU_REACT_HOLD2:
         EmKutku_Hold2Flinch(em, work);
         break;
@@ -6972,6 +7002,14 @@ void EmKutku_Update(Em *em)
         Em_ResetKindTimer(em);
         EmKutku_ChangeState(em, EM_GROUP_REACT, KUTKU_REACT_HOLD2, EM_SYNC_OWNER);
         break;
+
+
+
+
+
+
+
+
 
 
 
@@ -7188,6 +7226,11 @@ void EmKutku_RunState(Em *em, s32 work)
 {
     em->prevStateGroup = em->stateGroup;
     em->prevState = em->state;
+
+
+
+
+
     switch (em->stateGroup) {
     case EM_GROUP_IDLE:
         EmKutku_RunIdleState(em, (EmWork *) work);
@@ -8469,6 +8512,12 @@ void EmKutku_SetReactState(Em *em, u16 state, u8 mode)
 void EmKutku_ChangeState(Em *em, u16 group, u16 state, u8 mode)
 {
     EmFlyerWork *flyWork = (EmFlyerWork *)&em->work;
+
+
+
+
+
+
 
     if (em->remote == 0) {
         Em_TargetPlayerInRange(em);

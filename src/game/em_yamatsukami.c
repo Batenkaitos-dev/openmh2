@@ -46,6 +46,9 @@
 
 
 
+
+
+
 /* prototypes */
 u16 Area_IdForCurrentTime(u16);
 void * EmEffectAttack_Create(Em *, s32, s32, s32, s32);
@@ -1116,6 +1119,9 @@ void EmYamaTsukami_AddMinePoint(Em *em)
         point.table = 348;
         break;
     }
+
+
+
     point.action = MINE_ACTION_CARVE;
     point.count = w->mineCount;
     point.area = (u8) em->area;

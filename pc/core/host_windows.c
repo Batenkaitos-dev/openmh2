@@ -315,6 +315,11 @@ HOST int HostFile_Replace(const char *from, const char *to)
 
 
 
+
+
+
+
+
 HOST unsigned int Host_PageSize(void)
 {
     SYSTEM_INFO si;
@@ -326,6 +331,18 @@ HOST void *Host_LowMap(unsigned int addr, unsigned int size)
 {
     return VirtualAlloc((void *)(size_t)addr, size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
 }
+
+
+
+
+
+
+
+
+
+
+
+
 
 typedef struct ThreadStart {
     HostThreadFn fn;

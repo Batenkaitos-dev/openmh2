@@ -18,6 +18,9 @@
 #include "engine_math.h"
 #include "vec_math.h"
 
+
+
+
 extern PlRec gPlayerRecs[][32];
 
 /* Gives the player its 32 part records (gPlayerRecs; both matrices
@@ -110,6 +113,9 @@ void FxBlock_Clear(EquipFxSwing *swing)
 void Player_ClearFxBlock(Player *pl)
 {
     FxBlock_Clear(pl->equipFx);
+
+
+
 }
 
 /* Player_RunEquipEffects for each active, visible player (online, only
@@ -382,6 +388,12 @@ void Effect_RunList(swing, baseBone, pushBone, bones, key, alt, kind)
  * from bone 20 and are pushed off bone 10. */
 void Player_RunEquipEffects(Player *pl)
 {
+
+
+
+
+
+
     if (pl->partModels[EQUIP_HEAD] != NULL) {
         s32 headKind = pl->armourKind[EQUIP_HEAD];
         s32 ownModel = Armor_LacksSexModel(pl->equip[EQUIP_HEAD].id, pl->gender) != 1;

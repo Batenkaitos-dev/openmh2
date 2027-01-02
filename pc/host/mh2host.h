@@ -88,6 +88,8 @@ typedef struct HostConfig {
      * --smooth-camera), in place of the D-pad bits */
     /* The picture's scaling to the window (scale.h; present.c): scaling smooth|sharp|whole, sharpness low|medium|high (smooth if NULL) */
     const char *scaling, *sharpness;
+    const char *renderer;      /* the setting renderer: NULL or "standard", or "new" (gs.c) */
+    const char *graphics_card; /* the setting graphics_card: NULL or "auto", or a card's name (mh2gs_card.h) */
     const char *camera_stick, *camera_stick_button, *camera_stick_which, *camera_stick_invert, *camera_stick_speed;
     int ssaa_asked, hires_asked; /* the renderer could not make the samples (gs.c): what was asked; ssaa and hires then read off */
     /* Widescreen: unlike the two above it changes the game's state (the camera's aspect and the 2D picture's
@@ -96,6 +98,9 @@ typedef struct HostConfig {
     int widescreen;            /* 0 off, 2 on (--widescreen, widescreen = on) */
     /* The offline hub (the core's --offline-hub; off by default): the village's gate leads to the online town, played with
      * no network. It changes the game's state, so a save state made with it loads only with it. */
+
+
+
     int offline_hub;
     int camera_smooth;
 } HostConfig;
@@ -133,7 +138,7 @@ void launcher_widescreen(void);   /* the core's --widescreen when it is on (sett
 void launcher_frontier_controls(void);   /* the core's --frontier-controls when the setting is on, the camera the right stick's (settings.c) */
 void launcher_menu_stick(void);   /* the core's --menu-stick when the setting is on and the pad is a live one (settings.c) */
 void launcher_smooth_camera(void);  /* the core's --smooth-camera when the setting is on and the camera stick is (settings.c) */
-void launcher_offline_hub(void);  /* the core's --offline-hub when the setting is on (settings.c) */
+void launcher_offline_hub(void);
 /* The windows' title: the project's own name, with the game named as what it runs (Capcom's name is its trademark). */
 #define MH2_WINDOW_TITLE "OpenMH2 for Monster Hunter 2 (Dos)"
 int launcher_disc(void);
@@ -174,6 +179,13 @@ uint64_t gs_vsyncs(void);
 uint64_t gs_last_vblank(void);
 /* The renderer's identity for a save state (build and the settings that change its state): "" without a renderer. */
 void gs_state_identity(char *out, size_t cap);
+/* The main thread: the next line for the player about the renderer and the graphics card, or NULL. */
+const char *gs_own_note(void);
+/* The main thread: 1 when the graphics card's driver was started again under the standard renderer, which cannot go on after it, or when the new one gave the card up for
+ * good: the game is closed with a message (main.c). */
+int gs_card_gone(void);
+/* The window's own graphics device was started again (SDL's events; lost: SDL could not): its textures are made again from the picture in hand. */
+void present_device_reset(int lost);
 int gs_request_photo(const char *path, uint64_t after);   /* photo mode: the first picture at or after VBLANK, written to PATH (UTF-8) */
 int gs_photo_result(unsigned *w, unsigned *h);              /* 1 written, -1 failed, 0 nothing to report; taken once */
 
@@ -188,6 +200,8 @@ void present_draw(void);
 void host_realtime_thread(void);                                  /* the calling thread keeps its time on a busy machine (priority; Windows: MMCSS, no power throttling) */
 void present_hfr(int rate);                                      /* on at RATE (120 or 144), or off (0) */
 void present_queue(const void *pixels, uint32_t width, uint32_t height, uint32_t stride, uint64_t tau_ns, int real);   /* a picture for a time (SDL_GetTicksNS) */
+int present_fit(uint32_t *w, uint32_t *h, float *edge);        /* the scaling made by our own renderer: the picture's size in the window (0, 0: not that), and the sharp filter's edge (0: the smooth one) */
+void present_ahead(int on);                                    /* the queued frames go to the window's device before their time (our own renderer's) */
 int present_grid(double *ref_ns, double *refresh_ns, int *divider);   /* a refresh time, the display period, the divider; 0: none yet */
 double present_refresh_hz(void);
 void present_display(int *index, double *hz, double *hz_read, int *given, int *divider);   /* the frame rate's lines (gs.c) */
@@ -298,5 +312,7 @@ void crash_setup(const char *dir, const char *session);
 /* present.c: the window title and a line over the picture say the keyboard is typing (kbd_event) */
 void present_set_typing(int on, const char *toggle_key);
 
+
+static inline unsigned int net_bytes(void) { return 0; }
 
 #endif

@@ -46,6 +46,7 @@
 #include "lobby_world.h"
 #include "mem_util.h"
 #include "my_house.h"
+#include "pal_net.h"
 #include "quest_desk.h"
 #include "records_lists.h"
 #include "town_player_states.h"
@@ -249,7 +250,11 @@ s32 TownMsg_PositionUnchanged(s16 *pos)
     if (!(5.0f <= Vec_Distance(probe, gTownSentPos))) {
         return 1;
     }
-    if (gScene.playerCount == 1) {
+    if (gScene.playerCount == 1
+#if PLATFORM_PC
+        && Pal_FriendsHere() == 0   /* (the village's own hunter has no id, and is not counted there) */
+#endif
+    ) {
         return 1;
     }
     switch (gTownMode) {
@@ -313,6 +318,9 @@ void TownMsg_SendPoogiePos(Em *poogie, void *member)
 {
     s16 pos[4];
 
+#if PLATFORM_PC
+    pos[0] = pos[1] = pos[2] = 0; /* five bytes are sent: the fifth is nobody's */
+#endif
     if (poogie == NULL) {
         if (*(s8 *)&gSave.poogieName[0] == 0 || gPoogieErrand == 1 || gPoogieLeft == 1) {
             pos[0] = 0;
@@ -417,6 +425,12 @@ void TownMsg_SendArenaTeams(void)
         if (slot->players[0].id[0] != 0) {
             TownMsg_SendTo(64, TOWN_MSG_ARENA_TEAMS, buf, slot->players[0].id);
             k = Lobby_FindMember((u8 *)LOBBY_PLAYER_AT(off).id);
+#if PLATFORM_PC
+            /* a player who isn't in the town's list, or whose card has no role: the original writes before the sides' ids */
+            if ((k < 0 || ((HunterCard *)gNetUsers[k].text)->arenaRole < 1 || ((HunterCard *)gNetUsers[k].text)->arenaRole > 4) && !Pal_NetMendOff(NET_MEND_SIDE)) {
+                continue;
+            }
+#endif
             memcpy(gNextQuest.sideIds[((HunterCard *)gNetUsers[k].text)->arenaRole - 1], LOBBY_PLAYER_AT(off).id, 6);
         }
     }
@@ -574,6 +588,11 @@ void TownMsg_SendStatus(void)
 /* True when the player is alone in the town. */
 s32 Town_IsAlone(s16 *unused0)
 {
+#if PLATFORM_PC
+    if (Pal_FriendsHere() != 0) {   /* one friend is a count of 1 in the village, where the own hunter has no id */
+        return 0;
+    }
+#endif
     return gScene.playerCount == 1;
 }
 
@@ -728,6 +747,9 @@ void TownMsg_SendActor(Player *pl, void *member)
     TownActMsg msg;
 
     if (pl->pos[0] != 0.0f || pl->pos[1] != 0.0f || pl->pos[2] != 0.0f) {
+#if PLATFORM_PC
+        memset(&msg, 0, sizeof(msg)); /* the spot of one who is not seated, and the tenth byte */
+#endif
         msg.x = pl->pos[0];
         msg.z = pl->pos[2];
         msg.stateGroup = pl->stateGroup;
@@ -907,7 +929,17 @@ void TownMsg_SendHouseSeatAsk(Player *pl)
     u8 *lobby = (u8 *)gLobby;
     u8 seat = *(u16 *)pl->spot;
 
+#if PLATFORM_PC
+    {
+        u8 msg[2]; /* two bytes are sent and the game fills one: the other was the stack's */
+
+        msg[0] = seat;
+        msg[1] = 0;
+        TownMsg_SendTo(2, TOWN_MSG_HOUSE_SEAT_ASK, msg, gNetUsers[(s8)(lobby[gScene.localPlayer + 5432] - '0')].id);
+    }
+#else
     TownMsg_SendTo(2, TOWN_MSG_HOUSE_SEAT_ASK, &seat, gNetUsers[(s8)(lobby[gScene.localPlayer + 5432] - '0')].id);
+#endif
 }
 
 /* The player left house seat gTakeSpotId (TOWN_MSG_HOUSE_SEAT_FREE), to
@@ -971,7 +1003,17 @@ void TownMsg_SendContestSeatAsk(Player *pl)
     s8 seat;
 
     seat = (s8)pl->spot->type;
+#if PLATFORM_PC
+    {
+        u8 msg[2]; /* two bytes are sent and the game fills one: the other was the stack's */
+
+        msg[0] = seat;
+        msg[1] = 0;
+        TownMsg_Send(2, TOWN_MSG_CONTEST_SEAT_ASK, msg);
+    }
+#else
     TownMsg_Send(2, TOWN_MSG_CONTEST_SEAT_ASK, &seat);
+#endif
 }
 
 /* The player left contest seat gContestSeatId (TOWN_MSG_CONTEST_SEAT_FREE),
@@ -1019,6 +1061,9 @@ void TownMsg_SendContestStart(s32 *toId)
 {
     s8 data;
 
+#if PLATFORM_PC
+    data = 0; /* the game sends it unset; nobody reads it */
+#endif
     TownMsg_SendTo(1, TOWN_MSG_CONTEST_START, &data, toId);
 }
 
@@ -1050,7 +1095,17 @@ void TownMsg_SendSeatAsk(Player *pl)
     s8 seat;
 
     seat = (s8)pl->spot->type;
+#if PLATFORM_PC
+    {
+        u8 msg[2]; /* two bytes are sent and the game fills one: the other was the stack's */
+
+        msg[0] = seat;
+        msg[1] = 0;
+        TownMsg_Send(2, TOWN_MSG_SEAT_ASK, msg);
+    }
+#else
     TownMsg_Send(2, TOWN_MSG_SEAT_ASK, &seat);
+#endif
 }
 
 /* The player left table seat gTakeSpotId (TOWN_MSG_SEAT_FREE), to every
@@ -1091,6 +1146,9 @@ void TownMsg_SendOfferAll(Player *pl)
 {
     OfferMsg msg;
 
+#if PLATFORM_PC
+    memset(&msg, 0, sizeof(msg)); /* the bytes after the id are sent too */
+#endif
     memcpy(msg.id, gLobby->members[pl->offerTo].id, LOBBY_USER_ID_LEN);
     msg.item = pl->offerItem;
     msg.count = pl->offerCount;
@@ -1102,6 +1160,9 @@ void TownMsg_SendOffer(Player *pl, void *toId)
 {
     OfferMsg msg;
 
+#if PLATFORM_PC
+    memset(&msg, 0, sizeof(msg)); /* the bytes after the id are sent too */
+#endif
     memcpy(msg.id, gLobby->members[pl->offerTo].id, LOBBY_USER_ID_LEN);
     msg.item = pl->offerItem;
     msg.count = pl->offerCount;
@@ -1114,6 +1175,9 @@ void TownMsg_SendOfferTake(void *toId, Player *pl)
 {
     OfferMsg msg;
 
+#if PLATFORM_PC
+    memset(&msg, 0, sizeof(msg)); /* the bytes after the id are sent too */
+#endif
     memcpy(msg.id, gLobby->members[pl->offerTo].id, LOBBY_USER_ID_LEN);
     msg.item = pl->offerItem;
     msg.count = pl->offerCount;
@@ -1127,6 +1191,9 @@ void TownMsg_SendOfferResult(void *toId, u8 refused)
     OfferResultMsg msg;
     Player *pl = &gPlayers[gScene.localPlayer];
 
+#if PLATFORM_PC
+    memset(&msg, 0, sizeof(msg)); /* the bytes after the id are sent too */
+#endif
     memcpy(msg.id, gLobby->members[pl->offerTo].id, LOBBY_USER_ID_LEN);
     msg.item = pl->offerItem;
     msg.count = pl->offerCount;
@@ -1147,7 +1214,17 @@ void TownMsg_SendSyncAsk(void)
     s8 area;
 
     area = Area_GetSetIndex(gScene.area);
+#if PLATFORM_PC
+    {
+        u8 msg[2]; /* two bytes are sent and the game fills one: the other was the stack's */
+
+        msg[0] = area;
+        msg[1] = 0;
+        TownMsg_Send(2, TOWN_MSG_SYNC_ASK, msg);
+    }
+#else
     TownMsg_Send(2, TOWN_MSG_SYNC_ASK, &area);
+#endif
 }
 
 /* The same question to member `slot` alone, if that slot holds a user
@@ -1158,7 +1235,15 @@ void TownMsg_SendSyncAskTo(u8 slot)
 
     area = Area_GetSetIndex(gScene.area);
     if (gNetUsers[slot].name[0] != 0) {
+#if PLATFORM_PC
+        u8 msg[2]; /* two bytes are sent and the game fills one: the other was the stack's */
+
+        msg[0] = area;
+        msg[1] = 0;
+        TownMsg_SendTo(2, TOWN_MSG_SYNC_ASK, msg, gNetUsers[slot].id);
+#else
         TownMsg_SendTo(2, TOWN_MSG_SYNC_ASK, &area, gNetUsers[slot].id);
+#endif
     }
 }
 
@@ -1180,6 +1265,12 @@ void TownMsg_Send(u8 len, u8 cmd, void *data)
 {
     u8 phase;
 
+#if PLATFORM_PC
+    if (Pal_FriendsHere() != 0) {
+        Pal_FriendsTownSay(0, cmd, data, len);
+        return;
+    }
+#endif
     if (Game_IsOnline() != 0 && Lobby_GetPlace() != LOBBY_PLACE_LEVEL0) {
         if (cmd == TOWN_MSG_AREA || Lobby_SendHeld() != 1) {
             phase = gLobby->phase;
@@ -1203,13 +1294,23 @@ s32 memcmp(void *, void *, s32);
  * itself (gMyUserId) it goes straight to TownMsg_SendSelf. */
 void TownMsg_SendTo(u8 len, u8 cmd, void *data, void *toId)
 {
+#if PLATFORM_PC
+    if (Pal_FriendsHere() != 0) {
+        Pal_FriendsTownSay(toId, cmd, data, len);
+        return;
+    }
+#endif
     if (Game_IsOnline() != 0 && Lobby_SendHeld() != 1) {
         gTownMsgCmd = cmd;
         if ((s32)len != 0) {
             Mem_Copy(gTownMsgData, data, len);
         }
         if (memcmp(gMyUserId, toId, LOBBY_USER_ID_LEN) == 0) {
+#if PLATFORM_PC
+            TownMsg_SendSelf(len, cmd, data); /* the game copies one byte more than data has: the stack's */
+#else
             TownMsg_SendSelf((u8)(len + 1), cmd, data);
+#endif
             return;
         }
         LobbyReq_TownMsgTo(toId, &gTownMsgCmd, (u8)(len + 1), (void (*)(NetMsg, NetMsg *))TownMsg_OnSent); /* defined (void): it ignores the reply */
@@ -1225,7 +1326,7 @@ void TownMsg_OnSent(void)
  * if received from the player's own user id (gMyUserId). */
 void TownMsg_SendSelf(u8 len, u8 cmd, void *data)
 {
-    if (Game_IsOnline() != 0) {
+    if (Game_OthersHere() != 0) {
         gTownMsgCmd = cmd;
         Mem_Copy(gTownMsgData, data, len);
         TownMsg_Recv(gMyUserId, (u8 *)&gTownMsgCmd);

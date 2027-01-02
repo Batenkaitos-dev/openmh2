@@ -17,6 +17,9 @@
 #include "qnet.h"
 #include "libc.h"
 #include "libkernl.h"
+#if PLATFORM_PC
+#include "pal_net.h"
+#endif
 
 /* .bss, declared from the highest address down (MWCC emits the last
  * declared first). */
@@ -517,6 +520,11 @@ s32 QuestNet_Dispatch(QNet *net, u8 from, u8 flags, u8 *data, u8 len)
     case QNET_PEER_LOST:
         return 0;
     }
+#if PLATFORM_PC
+    if (Pal_NetDropPacket(from, flags, data, len)) {
+        return 0;
+    }
+#endif
     if (flags & QNET_FLAG_MASK) {
         if (len == QNET_PEERS) {
             return 0;

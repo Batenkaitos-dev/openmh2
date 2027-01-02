@@ -24,6 +24,10 @@
 #include "packet_tim2.h"
 #include "pal.h"
 
+
+
+
+
 /* prototypes */
 /* end of prototypes */
 
@@ -276,6 +280,46 @@ s32 Prim_FillGradRect(PrimGradRect *rect)
     return 1;
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * Draws a textured rectangle with the texture bound before (Tex_Bind): the
  * screen corner (x, y) of sprite and its size w by h, in the 640-wide
@@ -306,6 +350,11 @@ s32 Sprite_Draw(Sprite *sprite)
     if (gSysNoDraw != 0) {
         return 1;
     }
+
+
+
+
+
     originX = ((GS_COORD_RANGE - gDispWidth) / 2) << 4;
     originY = ((GS_COORD_RANGE - gDispHeight) / 2) << 4;
     scale = (f32)gDispWidth / 640.0f;

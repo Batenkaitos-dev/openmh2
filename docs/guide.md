@@ -147,7 +147,7 @@ belong to your system, so you need the mouse or the keyboard there, once, when y
 | **Home** | **Play**, the pages below, **Skip launcher** (turn it on to go straight into the game) and **Quit**. In a release it also has **Build the game**, which shows whether the game is built. If something is wrong with the game archive, a line at the top says so |
 | **Game archive** | where your archive is, its size and your free space; **Create from disc image...** or **Create from folder...**; choose another archive; **Create movie table** (shown only when the table is missing) |
 | **Memory cards** | the card in each slot, the cards in the folder, **New card...**, **Import cards from an earlier version...**, open the memory cards folder |
-| **Graphics** | anti-aliasing, high resolution, frames per second, image scaling and its sharpness, fullscreen, V-Sync, mute, saving and using textures |
+| **Graphics** | anti-aliasing, high resolution, frames per second, image scaling and its sharpness, fullscreen, V-Sync, mute, saving and using textures, the renderer (Windows), the graphics card |
 | **Game** | widescreen, **Widescreen HUD** (grey while widescreen is off), Offline Dundorma, **Frontier controls**, fast loading, keyboard text input, the save states folder, and four pages: the Japanese keyboard's keys, **Cameras** (the free camera, and **Camera settings** for the camera on the right stick), the save state, pause and speed keys, and **Controller** (the gamepad you play with, **Left stick in menus**, and what the buttons do) |
 | **Content** | your texture packs: which ones are on and in what order, and how much memory they may use. Below the list, **Translation pack** chooses a translation (**Off**, or a folder of `text_packs`; Left and Right), **Pack check** says whether the game accepts it, and **Open translation packs folder** opens where they go. [Translation packs](#translation-packs), below, has the rest |
 | **Folders and logs** | open the user data folder and the logs folder, show the last log, and see where your photos and settings are saved |
@@ -217,8 +217,9 @@ choose one of the ten slots. A line on the screen says what happened.
 
 - Loading a save state doesn't change your memory cards.
 - You can't save one while a movie plays or while you are typing.
-- A save state only loads in the version that made it, with the same settings: widescreen, Offline Dundorma, keyboard
-  typing, anti-aliasing, high resolution and texture packs. If one won't load, the line on the screen says why.
+- A save state only loads in the version that made it, with the same settings: widescreen, Offline Dundorma and keyboard
+  typing. The renderer, anti-aliasing, high resolution and texture packs can change. If one won't load, the line on the
+  screen says why.
 - They are kept in the `states` folder of the user data folder (`states = FOLDER` changes it).
 
 **A save state holds data from your disc, so please don't share it.**
@@ -240,6 +241,7 @@ to the program, OpenMH2 uses that one, and otherwise the one in the user data fo
 | `launcher = off` | start the game without the launcher |
 | `fullscreen`, `vsync = auto/on/off`, `mute` | the window and the sound (vsync auto: on in fullscreen only) |
 | `ssaa`, `hires`, `fps`, `scaling`, `sharpness`, `widescreen`, `widescreen_hud`, `offline_hub` | graphics and game options (below) |
+| `renderer`, `graphics_card` | what draws the game (below) |
 | `texture_dump`, `texture_packs`, `textures`, `texture_cache_mb`, `texture_preload`, `pack.NAME` | textures (below) |
 | `text_pack = off` | a translation: the name of a folder in `text_packs` in the user data folder, with the translation's files and text (a save state made with a pack loads only with that pack). [The translation pack guide](translation-packs.md) is for making one: the tools' commands, the pack's files, every message the checker prints, and the limits |
 | `usb_keyboard`, `usb_keyboard_toggle`, `usb_key_*` | keyboard text input (below) |
@@ -262,8 +264,8 @@ and does nothing until you press it.
 looks sharper in a large window:
 
 - 2x (`hires = on`) is twice the original width and height (1280x896), and turns anti-aliasing up to at least 4x.
-- 4x (`hires = 4`) is four times the original width and height (2560x1792), and turns anti-aliasing up to 16x. It needs a
-  strong graphics card, and a few hundred MB more memory on the card and on your PC.
+- 4x (`hires = 4`) is four times the original width and height (2560x1792), with 16x anti-aliasing. With the standard
+  renderer it needs a strong GPU and a few hundred MB more memory. On integrated graphics, use 2x or the new renderer.
 
 Both settings ask more of your graphics card: 4x anti-aliasing suits most cards, while 16x and high resolution want a recent
 one. At 120 and 144 frames per second, a high setting can bring the frame rate down. If your card can't make the 4x picture,
@@ -274,6 +276,16 @@ resolution off again, anti-aliasing stays where it was turned up to, so check th
 second, as on the PS2. At 60, 120 or 144, OpenMH2 draws extra frames between those steps, so movement looks smoother
 and the game plays just the same. 60 is the default, and 30 is the game's own picture. On a PC with fewer than 8
 processor threads, 120 and 144 run at 60. If your PC falls behind, OpenMH2 goes down to a lower rate by itself.
+
+**The renderer** (`renderer = standard` or `new`; the Graphics page, on Windows). The renderer is the part of OpenMH2 that
+draws the game. `standard` is the one you know. `new` is much lighter on your graphics card and is still in testing, so
+something may look wrong: please tell us if it does. It needs Vulkan 1.3. If it can't start, the game starts with
+`standard` and says so.
+
+**Graphics card** (`graphics_card = auto`, or a card's name; the Graphics page). On a PC with two graphics cards, this
+picks the one that draws the game. `auto` takes the dedicated card if there is one. The page lists your cards by name.
+If the card you picked is gone, OpenMH2 goes back to `auto` and says so. The first start on another card takes a little
+longer.
 
 **Image scaling** (`scaling = smooth`, `sharp` or `whole`, and `sharpness = low`, `medium` or `high`; the Graphics page).
 The game's picture is small by today's standards, so it is stretched to fit your screen. This setting is about how.
@@ -338,8 +350,8 @@ To make a pack:
   its picture and a code for the palette it was drawn with. Leave the palette's code out, and your file covers every
   palette of that texture; a file with the full name wins over it.
 - Your picture can be the original size or 2, 3, 4 or more times as large, in the same shape: 512x512, 768x768 or
-  1024x1024 for a 256x256 texture. In a PNG, alpha 255 is fully solid.
-- A `.dds` file (BC7, 2D, sizes a multiple of 4) loads faster than a PNG. In it, alpha 128 is fully solid.
+  1024x1024 for a 256x256 texture. Alpha 255 is fully solid.
+- A `.dds` file (BC7, 2D, sizes a multiple of 4) loads faster than a PNG. Its alpha works the same way.
 - Folders inside a pack can be as deep as you like. A file that can't be used is named once in the log, and the game's
   own texture is drawn.
 - A `pack.txt` in the pack with a line `author = NAME` shows your name in the list.
@@ -411,30 +423,42 @@ steps. It works with `hold` or `on`, and a save state made with it needs it on. 
 L3, and `camera_stick_which` is the stick, `right` or `left`. The camera moves in hunts and in the dojo. In the village it
 stays as it is, because the D-pad doesn't turn it there either.
 
-**Frontier controls.** A second way to play, with the attacks on the face buttons and the camera on the right stick, the way
-Monster Hunter Frontier lays out the pad. The Game page's **Frontier controls** row turns it on or off; it starts off. With it
-off, the controls are the game's own. With it on, the right stick turns the camera (the Modern camera is on too, and you can
-still set its speed and direction on the Camera settings page), and the buttons of the game's 11 weapon types change as shown
-here. If a weapon has no move for a button, the button does nothing.
+**Frontier controls.** Attacks are on the face buttons and the camera is on the right stick, as in Monster Hunter Frontier.
+Turn it on with **Frontier controls** on the Game page. It's off by default. It also turns on the Modern camera; its speed and
+direction are on the Camera settings page.
 
 | Button | In the field |
 |---|---|
-| Triangle | the weapon's main attack (the right stick pushed up in the original); with the weapon away, draws it with that attack |
-| Circle | the weapon's second attack; with the weapon away, as in the original (gather, talk, carve) |
-| Triangle and Circle together | the weapon's third attack |
-| Select | the move the original has on R3, for the types that have one |
-| Square | puts the weapon away, for every weapon type; with the weapon away, uses the selected item, as in the original |
-| R1 | runs when the weapon is away (the original's R2); with the weapon drawn, the weapon's own R1 move, as in the original (the sword and shield guards) |
-| Square while guarding | the sword and shield: uses the selected item; the guard comes back if you are still holding R1 |
-| R2 | as in the original: runs when the weapon is away, and puts the weapon away while you move with it drawn |
-| L2 | the chat (the original's Triangle) |
-| L1 held for a moment | the item bar (the original's L2) |
-| R3 | the map's zoom (the original's Select) |
-| Cross, the D-pad, the left stick | as in the original |
+| Triangle, Circle | attacks. With the weapon away, Triangle draws it, and Circle gathers, carves and talks |
+| Triangle + Circle | a third attack |
+| R1 | with the weapon drawn: guard, aim or the weapon's own R1 move. With it away: run |
+| R1 + Triangle + Circle | with the weapon away: draws it straight into its R1 move. The bowguns draw and reload, the bow draws with a stab |
+| Square | sheathes the weapon. With it away: uses the selected item |
+| R1 + Square | sword and shield: uses the selected item while guarding |
+| Select | kick. Great sword drawn: the strike |
+| L1 | tap: turns the camera behind your hunter. Hold: the item bar |
+| L2 + R2 | chat |
+| L2 + D-pad up | zooms the map |
+| Right stick | camera |
+| Cross, Start, the D-pad, the left stick | as in the original |
 
-The great sword's overhead slash comes when you let go of Triangle, and holding Triangle for a moment charges it. While the
-hunting horn plays, its notes are Triangle, Circle, both together and Square. In the village, in menus and while you talk, the
-buttons are the original's, except that R1 runs in the village; there Triangle is still the chat.
+| Weapon | Triangle | Circle | Triangle + Circle | R1 |
+|---|---|---|---|---|
+| Great sword | charge. Tap: uncharged slash | left sweep | right sweep | guard |
+| Long sword | slash | thrust | fade slash | spirit slash, when you let go or after a short hold |
+| Sword and shield | combo | side slash. Guarding: guard slash | jump slash | guard |
+| Dual swords | combo | right slash. Left stick to the left: left slash | jump slash. In demon mode: demon dance | demon mode |
+| Hammer | combo | down attack | same as Triangle | charge |
+| Hunting horn | left swing, then right swing | down swing | slam | play |
+| Lance | thrust | upper thrust | charge | guard |
+| Gunlance | thrust | shell. Guarding: reload | upper thrust. Guarding: wyvern's fire | guard |
+| Bowguns | reload | fire | melee | tap: scope. Hold: aim |
+| Bow | charge while held | stab | coating | aim |
+
+The notes of the hunting horn are Triangle, Circle, both together and Square. The sword and shield's shield bash has no button
+with these controls.
+
+In the village and in menus, the buttons are the original's, and R1 also runs in the village.
 
 **The free camera and photo mode.** Press `F9` in the village or in a hunt, and the camera is yours. It starts where the
 game's camera is, and the game goes on around it.
@@ -495,9 +519,10 @@ session).
 5. **The movies don't play, or the movie table is missing.** `mh2movie` and FFmpeg's libraries must be next to `mh2`, as
    they were in the download. Then use **Create movie table** on the Game archive page.
 6. **A black window, or the game runs slowly.** Turn anti-aliasing down and high resolution off, and update your graphics
-   driver (it needs Vulkan 1.2). If the graphics can't start at all, the log says "running without graphics". On a PC with
-   no working graphics driver but a software Vulkan device (Mesa's lavapipe, for instance), the environment variable
-   `MH2GS_ALLOW_CPU_DEVICE` (set to any value) lets OpenMH2 use it. It is slow, but you get a picture.
+   driver (it needs Vulkan 1.2). If the graphics can't start at all, the log says "running without graphics". It
+   needs a real graphics driver: one that draws with the processor (Mesa's lavapipe, for instance) is not enough.
+   If the game closes and says that the graphics driver was started again, start it once more: what you saved in the game
+   is safe. If it happens often, try a newer graphics driver.
 7. **No sound, or the sound stutters.** Check that **Mute** is off and that no other program is holding on to your sound
    device. If OpenMH2 couldn't open it, the log says "no sound device". At the end of a session the log also counts how
    often the sound ran dry.

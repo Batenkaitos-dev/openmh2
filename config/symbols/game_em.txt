@@ -2640,7 +2640,7 @@ EmKushala_AllowHit8 = 0x00838FA0; // type:func
 // quest places it, or Yama Tsukami summons it.
 EmKind38_UpdateLoopSe = 0x008390A0; // type:func
 EmKind38_Init = 0x00839170; // type:func
-EmKind38_HitByIce = 0x0083B8F0; // type:func 1 when an ice hit marked part 0 (partFlags 0x20) outside the defeat group
+EmKind38_HitByDragon = 0x0083B8F0; // type:func 1 when a dragon hit marked part 0 (partFlags 0x20) outside the defeat group
 EmKind38_IsCharging = 0x0083BA70; // type:func returns EmKind38Work.charging (the dash glow reads it)
 EmKind38_Start = 0x00839350; // type:func
 EmKind38_Reinit = 0x008393E0; // type:func

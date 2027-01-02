@@ -22,8 +22,6 @@
 #define PYTHON "python" SEP "bin" SEP "python3"
 #endif
 
-#define NEED_FREE (2500ull * 1000 * 1000)   /* the build's files while it runs */
-
 static struct {
     int state;
     SDL_Process *proc;
@@ -34,6 +32,10 @@ static struct {
     int cancelled;
     Uint64 start_ms, cancel_ms;
     int end_state;
+
+
+
+
     char core[1300];
     char log[1300];
 } bd;
@@ -117,6 +119,34 @@ int build_core_current(void)
     fclose(f);
     return read_line(data_sub("core" SEP "built.txt"), "kit", have, sizeof(have)) && !strcmp(id, have);
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 static void apply_line(const char *line)
 {
@@ -204,16 +234,16 @@ int build_start(const char *disc, char *err, size_t cap)
         return -1;
     char id[80];
     if (!build_kit_present(id, sizeof(id))) {
-        snprintf(err, cap, "The kit folder is missing or damaged, so the game can't be built. It should be next to mh2. Unpack the release again.");
+        snprintf(err, cap, "The kit folder is missing or damaged. Unpack the release again.");
         return -1;
     }
     const char *data = play_data_dir();
     if (!data) {
-        snprintf(err, cap, "The user data folder can't be created, so the game can't be built.");
+        snprintf(err, cap, "Couldn't create the user data folder.");
         return -1;
     }
-    if (arc_free_space(data) < NEED_FREE) {
-        snprintf(err, cap, "There is not enough free disk space to build the game. It needs about 2.5 GB while it runs. The finished game takes 24 MB.");
+    if (arc_free_space(data) < BUILD_NEED_FREE) {
+        snprintf(err, cap, "Not enough space. The build needs about 2.5 GB.");
         return -1;
     }
     char script[1400], py[1400], work[1400], out[1400], log[1400];
@@ -222,7 +252,13 @@ int build_start(const char *disc, char *err, size_t cap)
     snprintf(work, sizeof(work), "%sbuild", data);
     snprintf(out, sizeof(out), "%score", data);
     snprintf(log, sizeof(log), "%sbuild.log", data);
+
+
+
+
+
     const char *args[] = {py, script, "--disc", disc, "--work", work, "--out", out, "--log", log, NULL};
+
     SDL_PropertiesID pr = SDL_CreateProperties();
     SDL_SetPointerProperty(pr, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, (void *)args);
     SDL_SetNumberProperty(pr, SDL_PROP_PROCESS_CREATE_STDIN_NUMBER, SDL_PROCESS_STDIO_APP);
@@ -232,7 +268,7 @@ int build_start(const char *disc, char *err, size_t cap)
     SDL_Process *p = SDL_CreateProcessWithProperties(pr);
     SDL_DestroyProperties(pr);
     if (!p) {
-        snprintf(err, cap, "The game could not be built: the build did not start (%s).", SDL_GetError());
+        snprintf(err, cap, "The build didn't start (%s).", SDL_GetError());
         return -1;
     }
     if (!bd.mu)

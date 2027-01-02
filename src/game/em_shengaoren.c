@@ -45,6 +45,9 @@
 #include "hit_spark.h"
 #include "vec_math.h"
 #include "em_script.h"
+
+
+
 /* prototypes of callees */
 
 
@@ -1077,6 +1080,9 @@ void EmShenGaoren_AddMinePoint(Em *em, s32 unused)
         point.table = 345;
         break;
     }
+
+
+
     point.action = MINE_ACTION_CARVE;
     point.count = w->mineCount;
     point.area = (u8) em->area;

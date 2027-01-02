@@ -1533,9 +1533,20 @@ void Deco_DrawRemovePanel(DecoWork *counter, s16 x, s16 y)
     top = y;
     y += 14;
     Lobby_DrawEquipIcon(left, y, 60, 60, &counter->equip);
-    Item_DrawRarity(left + 12, y + 60, Equip_GetRarity(counter->equip.type, counter->equip.id));
+    Item_DrawRarity(left + 12, y + 60, Equip_ItemRarity(&counter->equip));
     Font_SetPos(left + 78, y + 20);
+
+
+
+
+
+
+
+
+
+
     Text_PrintfColored(gDecoTextFmt, Equip_GetName(counter->equip.type, counter->equip.id));
+
     Gfx_DrawLine(left, top + 94, 308, 2, 0xBDB59F6C);
     rowY += 106;
     Font_SetSpacing(20, 20);

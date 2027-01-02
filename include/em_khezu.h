@@ -304,4 +304,6 @@ s32 EmKhezu_InSpecialArea(u16 area);
 
 
 
+
+
 #endif /* EM_KHEZU_H */

@@ -221,6 +221,7 @@ void states_action(int what, int arg)
     }
 }
 
+
 /* The main loop's key event: 1 when it was one of ours. */
 int states_key(const SDL_Event *e)
 {

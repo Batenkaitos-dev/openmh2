@@ -8,6 +8,9 @@
  */
 #include "cse.h"
 
+
+
+
 typedef struct CseFrame {
     s32 count;          /* frames since Cse_Init */
     s32 unk4[16];       /* set to -1 by Cse_Init */
@@ -50,6 +53,9 @@ s32 Cse_Init(s32 arg)
 s32 Cse_Update(void)
 {
     CseSe_Update();
+
+
+
     if (func_001145F0() == 0) {
         mlRpcQueueSend();
     } else {
@@ -313,6 +319,11 @@ CseSeRec *Snd_GetSeRecord(u32 bank, u32 id)
 
 s32 Snd_UploadBank(u32 bank, u32 src, u32 size, u32 offset)
 {
+
+
+
+
+
     return Cse_UploadBank(src, size, bank, offset);
 }
 

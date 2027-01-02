@@ -342,10 +342,16 @@ void EquipPreview_Draw(void)
             preview->settled = 1;
             for (i = 0; i < 10; i++) {
                 Effect_RunList(preview->equipFx, &bones[3], &bones[1], bones, preview->equipId, 1, preview->female);
+
+
+
                 Bone_UpdateWorldScaledRoot(pieceModel->partBones[0], mtx);
             }
         } else {
             Effect_RunList(preview->equipFx, &bones[3], &bones[1], bones, preview->equipId, 1, preview->female);
+
+
+
             Bone_UpdateWorldScaledRoot(pieceModel->partBones[0], mtx);
         }
         break;
@@ -649,6 +655,14 @@ void Em_DrawParts(DrawSlot *drawSlot)
             MtxSlot_LoadList((s16 *) (gModelPartLists[em->modelSlot] + i * 66), (struct MtxSlot *) gBoneMatrixBuf);
 
         }
+
+
+
+
+
+
+
+
         Model_Draw(set->id, 0);
     }
     Draw_SetDefaultState();

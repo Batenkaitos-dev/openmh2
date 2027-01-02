@@ -15,6 +15,7 @@
  * (scene.h).
  */
 #include "common.h"
+#include "pal_net.h"
 #include "syssettings.h"
 #include "quest.h"
 #include "scene.h"
@@ -364,7 +365,7 @@ void Scene_LoadQuestSounds(void)
         return;
     case 3:
         Sound_StopBank(7);
-        bank = (gAreaSeBanks[AREA_SEBANK_ROW(gScene.area)] + 11) | 0x10000;
+        bank = (AREA_SEBANK(gAreaSeBanks, gScene.area) + 11) | 0x10000;
         FlushCache(0);
         Sound_QueueBank(bank, buf);
         gScene.subStep++;
@@ -648,7 +649,7 @@ void Scene_UpdateQuest(void)
         if (!Sound_CheckTransfer()) {
             gScene.step++;
             Sound_StopBank(7);
-            bank = (gAreaSeBanks[AREA_SEBANK_ROW(gScene.area)] + 11) | 0x10000;
+            bank = (AREA_SEBANK(gAreaSeBanks, gScene.area) + 11) | 0x10000;
             FlushCache(0);
             Sound_QueueBank(bank, (*(u8 * *)&gSysSettings.dataBuf));
         }
@@ -865,6 +866,9 @@ s32 Quest_Teardown(s32 unused)
     Stream_Reset();
     Sound_Silence();
     Sound_ReloadCommonBank();
+#if PLATFORM_PC
+    Pal_FriendsHuntOver();   /* a hunt with friends from the village: its line is closed here, and the way home is the village's */
+#endif
     if (Game_IsOnline() != 0) {
         gScene.step = 0;
         Quest_TeardownNet();
@@ -1419,6 +1423,9 @@ void Anim_LoadCommon(s32 set)
 {
     Load_CommonAnim(set);
     Anim_SetupCommon();
+#if PLATFORM_PC
+    Pal_FriendsMotions(set);   /* friends in the village: the town's gestures beside the village's set */
+#endif
 }
 
 /* Loads and sets up player idx's animations for a weapon type. */

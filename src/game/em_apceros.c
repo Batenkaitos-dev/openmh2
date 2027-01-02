@@ -18,6 +18,7 @@
  * EmApcerosWork; Em.step is the step within the current state.
  */
 #include "common.h"
+#include "content_area.h"
 #include "scene.h"
 #include "quest.h"
 #include "em.h"
@@ -2444,7 +2445,7 @@ void EmApceros_Update(Em *em)
             if (w->objListed == 0) {
                 Vec_Set(w->sense.pos, em->posX, em->posY, em->posZ);
                 w->sense.radius = 2000.0f;
-                w->sense.area = (u8) em->area;
+                w->sense.area = AREA_CUT(em->area);
                 w->sense.kind = 2;
                 EmSenseObjs_Add(&w->sense);
                 w->objListed = 1;

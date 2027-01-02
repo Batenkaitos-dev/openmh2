@@ -56,6 +56,10 @@
 #include "talk.h"
 #include "town_frame.h"
 
+
+
+
+
 void *memset(void *dst, s32 c, u32 n);
 extern u8 gMenuWork[];
 extern u8 gMenuInputLock;
@@ -112,6 +116,165 @@ void TownMenu_Close(void)
 
 struct Em;
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
  * The shop counter's frame (TOWN_MODE_ITEM_SHOP), by ShopMenu.state: the
  * menu's lines are set once, then the menu runs. Circle takes a line: buy and
@@ -160,6 +323,13 @@ void ItemShop_Update(void)
                 OfferMenu_Open((struct Em *) (Npc_Find(shop->npc)));
                 LobbySe_Play(LOBBY_SE_CONFIRM);
                 break;
+
+
+
+
+
+
+
             }
         } else if (pad & PAD_CROSS) {
             shop->state = SHOP_MENU_TALK_END;
@@ -187,6 +357,17 @@ void ItemShop_Update(void)
             break;
         }
         break;
+
+
+
+
+
+
+
+
+
+
+
     case SHOP_MENU_TALK_END:
         switch (Talk_Update()) {
         case MENU_DONE:
@@ -462,6 +643,12 @@ void ItemShop_SetRows(u16 pad)
     case NPC_GALLERY_KEEPER:
         shop->n = 3;
         shop->items[2] = SHOP_LINE_GALLERY;
+
+
+
+
+
+
         break;
     default:
         if (OfferMenu_BuildList((struct Em *) (Npc_Find(shop->npc)), 0) != 0) {
@@ -1510,6 +1697,114 @@ void Shop_DrawSell(void *work)
 
 void Text_SetSize(s32);
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* The shop's draw (LobbyMenu_SetDraw): the menu's lines while it is shown,
  * else the buy or the sell window. */
 void ItemShop_Draw(MenuTask *task)
@@ -1520,6 +1815,18 @@ void ItemShop_Draw(MenuTask *task)
     Text_SetSize(task->textSize);
     switch (shop->state) {
     case SHOP_MENU_CHOOSE:
+
+
+
+
+
+
+
+
+
+
+
+
         Menu_DrawLabelList(460, shop->lines, shop->n, shop->cur, 0xFFB0B000);
         break;
     case SHOP_MENU_BUY:
@@ -1528,6 +1835,14 @@ void ItemShop_Draw(MenuTask *task)
     case SHOP_MENU_SELL:
         Shop_DrawSell(list);
         break;
+
+
+
+
+
+
+
+
     }
 }
 

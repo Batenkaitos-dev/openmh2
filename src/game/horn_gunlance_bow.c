@@ -28,6 +28,7 @@
 #include "area.h"
 #include "attack_objects.h"
 #include "cam_shake.h"
+#include "content_chill.h"
 
 /* prototypes */
 s32 Player_HasSongEffect(Player *pl, s16 kind);
@@ -663,7 +664,7 @@ s32 HuntingHorn_AttackInput(Player *pl)
         }
         return 1;
     }
-    if ((pl->input.pressed & PAD_CROSS) && (pl->stamina >= 75)) {
+    if ((pl->input.pressed & PAD_CROSS) && (pl->stamina >= PL_ROLL_COST(pl))) {
         Player_RequestState(pl, PL_GROUP_ACTION, PL_ACT_ROLL, PL_SET_SNAP_POS);
         return 1;
     }
@@ -681,7 +682,7 @@ void HuntingHorn_CheckInput(Player *pl, u32 caller)
     s32 dir;
 
     if ((Player_IsLocal(pl) != 0 || Game_IsOnline() != 1) && Quest_PhaseIsOver(1) != 1 && pl->itemSelect == 0) {
-        if ((pl->input.pressed & PAD_CROSS) && pl->stamina >= 75 && caller != 5) {
+        if ((pl->input.pressed & PAD_CROSS) && pl->stamina >= PL_ROLL_COST(pl) && caller != 5) {
             if (pl->input.stickDir & PAD_DPAD) {
                 dir = (u16) (pl->input.stickAngle + ANGLE_TURN / 4);
                 if (dir < 23666) {
@@ -733,7 +734,7 @@ void HuntingHorn_PlayInput(Player *pl, s32 stance)
     s32 dir2;
 
     if (((Player_IsLocal(pl) != 0) || (Game_IsOnline() != 1)) && (Quest_PhaseIsOver(1) != 1) && (pl->itemSelect == 0)) {
-        if ((pl->input.pressed & PAD_CROSS) && (pl->stamina >= 75)) {
+        if ((pl->input.pressed & PAD_CROSS) && (pl->stamina >= PL_ROLL_COST(pl))) {
             if (pl->input.stickDir & PAD_DPAD) {
                 dir = (pl->input.stickAngle + ANGLE_TURN / 4) & 0xFFFF;
                 if (dir < 23666) {
@@ -950,6 +951,11 @@ void HuntingHorn_PlaySong(Player *p, u8 song, u8 quiet)
         break;
     case 4:
     case 5:
+
+
+
+
+
         if (Player_HasSongEffect(p, PL_SONG_DEFENSE) == 1) {
             if (song == 4) {
                 if (p->songEffect[PL_SONG_DEFENSE] <= 2) {
@@ -1079,6 +1085,12 @@ void HuntingHorn_PlaySong(Player *p, u8 song, u8 quiet)
         break;
     case 13:
     case 14:
+
+
+
+
+
+
         p->songEffect[PL_SONG_STAMINA] = 1;
         if (Player_HasSongEffect(p, PL_SONG_STAMINA) == 1) {
             p->songEffectTimer[PL_SONG_STAMINA] += 900;
@@ -1224,75 +1236,75 @@ void HuntingHorn_PlaySong(Player *p, u8 song, u8 quiet)
         break;
     case 24:
     case 25:
-        if (Player_HasSongEffect(p, PL_SONG_RES_DRAGON) == 1) {
-            switch (p->songEffect[PL_SONG_RES_DRAGON]) {
+        if (Player_HasSongEffect(p, PL_SONG_RES_ICE) == 1) {
+            switch (p->songEffect[PL_SONG_RES_ICE]) {
             case 1:
             default:
             case 2:
                 if (song == 24) {
-                    p->songEffect[PL_SONG_RES_DRAGON] = 2;
+                    p->songEffect[PL_SONG_RES_ICE] = 2;
                     HuntingHorn_ShowSongMessage(p, 44);
                 } else {
-                    p->songEffect[PL_SONG_RES_DRAGON] = 3;
+                    p->songEffect[PL_SONG_RES_ICE] = 3;
                     HuntingHorn_ShowSongMessage(p, 45);
                 }
                 break;
             case 3:
             case 4:
                 if (song == 25) {
-                    p->songEffect[PL_SONG_RES_DRAGON] = 4;
+                    p->songEffect[PL_SONG_RES_ICE] = 4;
                     HuntingHorn_ShowSongMessage(p, 46);
                 } else {
-                    p->songEffect[PL_SONG_RES_DRAGON] = 1;
+                    p->songEffect[PL_SONG_RES_ICE] = 1;
                     HuntingHorn_ShowSongMessage(p, 43);
                 }
                 break;
             }
         } else if (song == 24) {
-            p->songEffect[PL_SONG_RES_DRAGON] = 1;
+            p->songEffect[PL_SONG_RES_ICE] = 1;
             HuntingHorn_ShowSongMessage(p, 43);
         } else {
-            p->songEffect[PL_SONG_RES_DRAGON] = 3;
+            p->songEffect[PL_SONG_RES_ICE] = 3;
             HuntingHorn_ShowSongMessage(p, 45);
         }
-        p->songEffectTimer[PL_SONG_RES_DRAGON] = 1800;
+        p->songEffectTimer[PL_SONG_RES_ICE] = 1800;
         break;
     case 26:
     case 27:
     case 28:
     case 29:
-        if (Player_HasSongEffect(p, PL_SONG_RES_ICE) == 1) {
-            switch (p->songEffect[PL_SONG_RES_ICE]) {
+        if (Player_HasSongEffect(p, PL_SONG_RES_DRAGON) == 1) {
+            switch (p->songEffect[PL_SONG_RES_DRAGON]) {
             case 1:
             default:
             case 2:
                 if (song == 26 || song == 27) {
-                    p->songEffect[PL_SONG_RES_ICE] = 2;
+                    p->songEffect[PL_SONG_RES_DRAGON] = 2;
                     HuntingHorn_ShowSongMessage(p, 48);
                 } else {
-                    p->songEffect[PL_SONG_RES_ICE] = 3;
+                    p->songEffect[PL_SONG_RES_DRAGON] = 3;
                     HuntingHorn_ShowSongMessage(p, 49);
                 }
                 break;
             case 3:
             case 4:
                 if (song == 28 || song == 29) {
-                    p->songEffect[PL_SONG_RES_ICE] = 4;
+                    p->songEffect[PL_SONG_RES_DRAGON] = 4;
                     HuntingHorn_ShowSongMessage(p, 50);
                 } else {
-                    p->songEffect[PL_SONG_RES_ICE] = 1;
+                    p->songEffect[PL_SONG_RES_DRAGON] = 1;
                     HuntingHorn_ShowSongMessage(p, 47);
                 }
                 break;
             }
         } else if (song == 26 || song == 27) {
-            p->songEffect[PL_SONG_RES_ICE] = 1;
+            p->songEffect[PL_SONG_RES_DRAGON] = 1;
             HuntingHorn_ShowSongMessage(p, 47);
         } else {
-            p->songEffect[PL_SONG_RES_ICE] = 3;
+            p->songEffect[PL_SONG_RES_DRAGON] = 3;
             HuntingHorn_ShowSongMessage(p, 49);
         }
-        p->songEffectTimer[PL_SONG_RES_ICE] = 1800;
+        p->songEffectTimer[PL_SONG_RES_DRAGON] = 1800;
         break;
     }
     if (quiet == 0) {
@@ -2281,7 +2293,7 @@ void Gunlance_RunState(Player *pl)
 s32 Gunlance_AttackInput(Player *pl)
 {
 
-    if ((pl->input.pressed & PAD_CROSS) && pl->stamina >= 75) {
+    if ((pl->input.pressed & PAD_CROSS) && pl->stamina >= PL_ROLL_COST(pl)) {
         Player_SetState(pl, PL_GROUP_ACTION, PL_ACT_LANCE_HOP_BACK, PL_SET_SNAP_POS);
     }
     if (pl->input.pressed & PAD_R3) {
@@ -2325,7 +2337,7 @@ s32 Gunlance_CheckInput(Player *pl, s32 caller)
     if (pl->itemSelect != 0) {
         return 0;
     }
-    if ((pl->input.pressed & PAD_CROSS) && (pl->stamina >= 75)) {
+    if ((pl->input.pressed & PAD_CROSS) && (pl->stamina >= PL_ROLL_COST(pl))) {
         if (pl->input.stickDir & PAD_DPAD) {
             dir = (pl->input.stickAngle + ANGLE_TURN / 8) & 0xFFFF;
             if (dir < 24576) {
@@ -2712,7 +2724,7 @@ void Bow_StateFire(Player *pl, s32 variant)
             f = 22.0f;
         }
         if (Motion_ReachedFrame(pl, 0, f) != 0) {
-            if ((pl->input.pressed & PAD_CROSS) && pl->stamina >= 75) {
+            if ((pl->input.pressed & PAD_CROSS) && pl->stamina >= PL_ROLL_COST(pl)) {
                 Player_RequestState(pl, PL_GROUP_WEAPON, BOW_EVADE, PL_SET_SNAP_POS);
                 break;
             }
@@ -2901,7 +2913,7 @@ void Bow_StateStab(Player *pl, s32 variant)
         } else if (Motion_ReachedFrame(pl, 0, 44.0f) != 0) {
             x = pl->stateVar0;
             if (x == 18) {
-                if (pl->stamina >= 75) {
+                if (pl->stamina >= PL_ROLL_COST(pl)) {
                     Player_RequestState(pl, PL_GROUP_WEAPON, BOW_STAB_EVADE, PL_SET_SNAP_POS);
                 }
             } else if (x == 4) {
@@ -3077,7 +3089,7 @@ void Bow_StateEvade(Player *pl, s32 variant)
             if (Motion_InFrameRange(pl, 0, 32.0f, 42.0f) != 0 && (pl->input.pressed & PAD_CROSS) && pl->stateVar0 == 0) {
                 pl->stateVar0 = 1;
             }
-            if (Motion_PassedFrame(pl, 0, 42.0f) != 0 && pl->stateVar0 != 0 && pl->stamina >= 75) {
+            if (Motion_PassedFrame(pl, 0, 42.0f) != 0 && pl->stateVar0 != 0 && pl->stamina >= PL_ROLL_COST(pl)) {
                 Player_RequestState(pl, PL_GROUP_WEAPON, BOW_EVADE_2, PL_SET_SNAP_POS);
             }
         }
@@ -3252,7 +3264,7 @@ s32 Bow_AttackInput(Player *pl, s32 needPress)
 {
     u8 f;
 
-    if (pl->stamina >= 75 && (pl->input.pressed & PAD_CROSS)) {
+    if (pl->stamina >= PL_ROLL_COST(pl) && (pl->input.pressed & PAD_CROSS)) {
         if (pl->input.stickDir & PAD_DPAD) {
             Player_RequestState(pl, PL_GROUP_ACTION, PL_ACT_ROLL, PL_SET_SNAP_POS);
         } else {
@@ -3311,7 +3323,7 @@ s32 Bow_CheckInput(Player *pl, s32 caller)
             Player_RequestState(pl, PL_GROUP_ACTION, PL_ACT_BOW_WALK, 0);
         }
     }
-    if (pl->stamina >= 75 && (pl->input.pressed & PAD_CROSS)) {
+    if (pl->stamina >= PL_ROLL_COST(pl) && (pl->input.pressed & PAD_CROSS)) {
         if (pl->input.stickDir & PAD_DPAD) {
             Player_RequestState(pl, PL_GROUP_ACTION, PL_ACT_ROLL, PL_SET_SNAP_POS);
         } else {

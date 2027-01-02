@@ -37,6 +37,7 @@
 #include "camera.h"
 #include "engine_math.h"
 #include "game_util.h"
+#include "pal_net.h"
 #include "hud.h"
 #include "pal.h"
 #include "lobby_queries.h"
@@ -348,7 +349,7 @@ s32 Actor_NeedsStateSend(void *obj)
     s8 i;
     ObjHead *head = obj;
 
-    if (Game_IsOnline() == 0) {
+    if (Game_OthersHere() == 0) {
         return 0;
     }
     for (i = 0; i < 10; i++) {
@@ -1002,7 +1003,7 @@ s32 TownPc_IsInMyArea(Player *pl)
     if (pl->area != gScene.area) {
         return 0;
     }
-    if (Game_IsOnline() == 0) {
+    if (Game_OthersHere() == 0) {
         return 1;
     }
     if (memcmp(gLobby->members[pl->index].id, gNetUsers[pl->index].id, 8) != 0) {

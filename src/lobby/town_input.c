@@ -19,6 +19,7 @@
  * does it) and the bed's sleep-event test (Town_SleepEventPending).
  */
 #include "common.h"
+#include "pal_net.h"
 #include "em.h"
 #include "player.h"
 #include "pad.h"
@@ -197,12 +198,16 @@ extern u8 D_6ADB30[];
 /* The offline hub's gate (the town's areas, rules on, no network): the quest taken sets out by the village's own departure branch
  * (the time of day and the season, the fade, TOWN_MODE_DEPARTED); the order's terms failing give the game's refusal texts as the
  * online gate has them (the wrong time: the gate is closed; the terms: the order's terms), and no quest taken the closed gate. */
+
 static void TownPc_HubGate(void)
 {
     s32 result;
     u8 *questLists = (u8 *)&gTownQuestLists;
 
     if (gLobby->questTaken != 0) {
+        if (Pal_FriendsGate() == 1) {
+            return;
+        }
         result = Quest_CheckOrder(gLobbyQuestId);
         if (result == QUEST_ORDER_OK) {
             gTownMode = TOWN_MODE_DEPART;
@@ -619,6 +624,11 @@ void TownPc_HandleInput(Player *pl)
             case AREA_HUB_0x89:
             case AREA_HUB_0x57:
                 if (gLobby->questTaken != 0) {
+#if PLATFORM_PC
+                    if (Pal_FriendsGate() == 1) {
+                        return;
+                    }
+#endif
                     if (Quest_CheckOrder(gLobbyQuestId) == QUEST_ORDER_OK) {
                         /* the lists as bytes, taken before the time of day is
                          * set: the game's code loads the address there */

@@ -324,6 +324,16 @@ void Effect_GetColor(s32 area, u8 *red, u8 *green, u8 *blue, u8 *alpha)
 {
     s32 ofs;
 
+
+
+
+
+
+
+
+
+
+
     ofs = AREA_AT(AT_KIND, gAreaKinds, area & 0xFFFF) * 4;
     *red = *(gAreaKindColors + ofs);
     *green = *(D_0041CF01 + ofs);

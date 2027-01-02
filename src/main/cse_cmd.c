@@ -10,6 +10,7 @@
 
 
 
+
 typedef struct CseReqInit {
     u32 cmd;
     u32 seq;
@@ -276,6 +277,11 @@ s32 Cse_ReqUpload(u32 src, u32 dst, u32 size)
 s32 Cse_ReqKeyOn(CseVoice *voiceAttr, CseParam *voiceParam)
 {
     CseReqKeyOn req;
+
+
+
+
+
 
     req.cmd = CSE_REQ_KEYON;
 #if PLATFORM_PC

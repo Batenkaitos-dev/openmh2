@@ -33,6 +33,9 @@
 #include "npc_motion.h"
 #include "equip_shop.h"
 #include "equip_parts.h"
+
+
+
 #include "font.h"
 #include "game_util.h"
 #include "item_shop.h"
@@ -280,12 +283,27 @@ s32 EquipShop_InputTop(u16 pad)
             shop->step--;
             LobbySe_Play(LOBBY_SE_CANCEL);
         } else {
+
+
+
             shop->cursor = Menu_WrapUpDownSe(shop->cursor, 5, 2);
+
         }
         break;
     }
     return MENU_RUNNING;
 }
+
+
+
+
+
+
+
+
+
+
+
 
 /* 1 when the piece (type, id) is on sale to the local hunter: id isn't 0
  * and the hunter's gender can wear it. A piece not yet made is marked
@@ -361,6 +379,12 @@ void EquipShop_BuildPage(void)
     } else {
         type = gEquipShopTypesTab1[shop->kind];
     }
+
+
+
+
+
+
     memset(shop->line, 0, sizeof(shop->line));
     listed = lineCount = 0;
     for (; *list != 0; list++) {
@@ -436,6 +460,12 @@ void EquipShop_OpenList(void)
     } else {
         type = gEquipShopTypesTab1[shop->kind];
     }
+
+
+
+
+
+
     shop->detailPage = 0;
     shop->view = EQUIP_SHOP_VIEW_PAGE;
     EquipShop_LoadCompare(type);
@@ -909,6 +939,14 @@ void EquipShop_DrawMenu(void)
         break;
     case 2:
         if (shop->tab == 0) {
+
+
+
+
+
+
+
+
             Menu_DrawLabelList(420, &gEquipGroupTexts[shop->tab * EQUIP_SHOP_KINDS], 5, shop->cursor, 0xFFB0B000);
         } else {
             Menu_DrawLabelList(460, &gEquipGroupTexts[shop->tab * EQUIP_SHOP_KINDS], 5, shop->cursor, 0xFFB0B000);
@@ -952,7 +990,7 @@ void EquipShop_DrawLine(s16 x, s16 y, EquipItem *piece)
         Lobby_DrawEquipIcon(x, y, 60, 60, piece);
     } else {
         Lobby_DrawEquipIcon(x, y, 60, 60, piece);
-        Item_DrawRarity(x + 12, y + 60, Equip_GetRarity(piece->type, piece->id));
+        Item_DrawRarity(x + 12, y + 60, Equip_ItemRarity(piece));
     }
     Font_SetSpacing(18, 18);
     Font_SetColor(0x80101010);
@@ -961,7 +999,15 @@ void EquipShop_DrawLine(s16 x, s16 y, EquipItem *piece)
     if (Forge_IsRandomWeapon(piece->id)) {
         Text_PrintfColored(gEquipShopStrFmt, gGameMenuLabels[MENU_LABEL_UNKNOWN_NAME]);
     } else {
+
+
+
         Text_PrintfColored(gEquipShopStrFmt, Equip_GetName(piece->type, piece->id));
+
+
+
+
+
     }
     Font_SetPos(textX, y += 22);
     Text_PrintfColored("%s%s%3d", gCountLabels[COUNT_LABEL_HELD], gLobbyWords[LOBBY_WORD_TIMES], Box_CountEquip(piece->type, piece->id));
@@ -1033,6 +1079,11 @@ void EquipShop_DrawPage(s16 x, s16 y)
         } else {
             Font_SetColor(0x80101010);
         }
+
+
+
+
+
         Text_PrintfColored("%-20s %6d%s", Equip_GetName(entry->item.type, entry->item.id), entry->price, gLobbyWords[LOBBY_WORD_ZENNY]);
         Font_SetPos(x + 40, y += 22);
     }
@@ -1079,6 +1130,9 @@ void EquipShop_DrawPageSmall(void)
         } else {
             Font_SetColor(0x80101010);
         }
+
+
+
         Text_PrintfColored("%-20s", Equip_GetName(entry->item.type, entry->item.id));
         Font_SetPos(218, y);
         Text_PrintfColored("%6d%s", entry->price, gLobbyWords[LOBBY_WORD_ZENNY]);
@@ -1173,6 +1227,12 @@ void EquipShop_DrawTitle(void)
     EquipShop *shop = (EquipShop *)gMenuWork;
 
     Font_SetSpacing(22, 22);
+
+
+
+
+
+
     Menu_DrawLabelBar(10, 18, 160, 0xFFB0B000, gEquipGroupTexts[shop->tab * EQUIP_SHOP_KINDS + shop->kind], 2, 1);
 }
 

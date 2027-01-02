@@ -23,6 +23,8 @@ HOST int HostFile_Rename(const char *from, const char *to);
 HOST int HostFile_Replace(const char *from, const char *to);
 /* A folder (one level); 0 when it was made or was there already (the content core's sidecar folder). */
 HOST int HostFile_Mkdir(const char *path);
+/* The written data of F to the disk itself (after an fflush): 0 when it is there. */
+HOST int HostFile_Sync(FILE *f);
 /* The entries of folder DIR, in no order, without "." and "..": FN(name, is_folder, arg) for each, the names UTF-8. 0 when
  * the folder was read, -1 when it could not be. (A pack's files are listed to make its hash.) */
 HOST int HostFile_List(const char *dir, void (*fn)(const char *name, int is_folder, void *arg), void *arg);

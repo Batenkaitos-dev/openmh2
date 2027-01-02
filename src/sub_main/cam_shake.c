@@ -13,6 +13,9 @@
 #include "cam_shake.h"
 #include "engine_math.h"
 #include "area.h"
+
+
+
 extern s16 gCamShakeLengths[];
 
 /*
@@ -81,6 +84,9 @@ void CamShake_ReqAIf(Em *obj, s32 shakeKind)
         shake->pos[1] = obj->posY;
         shake->pos[2] = obj->posZ;
         shake->range = 0;
+
+
+
     }
 }
 
@@ -100,6 +106,9 @@ void CamShake_ReqARange(Em *obj, s32 shakeKind, s32 shakeRange)
         shake->pos[1] = obj->posY;
         shake->pos[2] = obj->posZ;
         shake->range = shakeRange;
+
+
+
     }
 }
 
@@ -159,6 +168,11 @@ void CamShake_Apply(CamShake *shake)
     f32 dist;
 
     if (shake->active != 0) {
+
+
+
+
+
         kind = shake->kind & CAM_SHAKE_KIND_MASK;
         phaseDeg = 90.0f * ((f32)shake->length / (f32)gCamShakeLengths[kind]);
         if (kind < 2) {

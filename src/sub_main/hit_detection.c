@@ -42,6 +42,7 @@
 #include "libc.h"
 #include "libgcc.h"
 #include "vec_math.h"
+#include "content_chill.h"
 
 
 
@@ -107,6 +108,10 @@ void Hit_ClearStatusAll(void)
         player->status7Hit = 0;
         player->status8Hit = 0;
         player->hitAttrs = 0;
+
+
+
+
     }
     for (k = 0, em = gEms; k < EM_COUNT; k++, em++) {
         em->hitReceived = 0;
@@ -185,6 +190,10 @@ void Em_ApplyHitStatus(Player *target, ObjAttach *attach)
     if (attach->elementFlags & ELEMF_STATUS8) {
         target->status8Hit = 10;
     }
+
+
+
+
 }
 
 void HitSplash_CreateOnEm(Em *em, ObjAttach *o, u8 a, s16 b, f32 *pos, f32 scale);
@@ -192,6 +201,11 @@ void FireBlast_CreateScaled(f32 *pos, s16 k, f32 scale);
 void ElementBurst_Create(f32 *pos, s32 k, u16 v, void *owner, f32 scale);
 /* unit's own declaration: the definition is (Em *em, f32 *pos, u8 k, s16 mode, s16 part, f32 scale); the calls here pass the scale before the hit kind, the order in which the game's code loads them */
 void HitSplash_CreateByHitFx(Em *em, f32 *pos, s32 a, s32 b, f32 scale, s16 kind);
+
+
+
+
+
 /* The effects and sounds of a hit of attach (owned by attacker) on target (a player or a monster,
  * read as a Player) at out, by the hit effect kind (hitFx & HITFX_KIND_MASK): a guard spark when
  * a player guards it or the target is monster kind 29, else the sparks, splashes and element
@@ -231,6 +245,11 @@ void ObjAttach_HitEffects(ObjAttach *attach, Player *attacker, ObjHead *targetHe
         case 28:
             FireBlast_CreateScaled(out, 0, 1.0f);
             return;
+
+
+
+
+
         case 18:
             ShotFlash_CreateAt(out, 8, 0);
             return;
@@ -276,15 +295,26 @@ void ObjAttach_HitEffects(ObjAttach *attach, Player *attacker, ObjHead *targetHe
             case 1:
             case 27:
                 if (attacker != NULL && attacker->isEm == 0) {
+
+
+
+
+
+
+
+
+
+
+
                     if (attach->elementFlags & ELEMF_FIRE) {
                         ElementBurst_Create(out, 0, target->hitAngle, attacker, 1.0f);
                     } else if (attach->elementFlags & ELEMF_WATER) {
                         ElementBurst_Create(out, 2, target->hitAngle, attacker, 1.0f);
                     } else if (attach->elementFlags & ELEMF_THUNDER) {
                         ElementBurst_Create(out, 3, target->hitAngle, attacker, 1.0f);
-                    } else if (attach->elementFlags & ELEMF_ICE) {
-                        ElementBurst_Create(out, 8, target->hitAngle, attacker, 1.0f);
                     } else if (attach->elementFlags & ELEMF_DRAGON) {
+                        ElementBurst_Create(out, 8, target->hitAngle, attacker, 1.0f);
+                    } else if (attach->elementFlags & ELEMF_ICE) {
                         PlayerFx_CreateAtDefault(out, 12, 1.0f);
                     } else if (attach->elementFlags & ELEMF_POISON) {
                         ElementBurst_Create(out, 1, target->hitAngle, attacker, 1.0f);
@@ -411,9 +441,9 @@ void ObjAttach_HitEffects(ObjAttach *attach, Player *attacker, ObjHead *targetHe
                     ElementBurst_Create(out, 2, target->hitAngle, attacker, 1.2f);
                 } else if (attach->elementFlags & ELEMF_THUNDER) {
                     ElementBurst_Create(out, 3, target->hitAngle, attacker, 1.2f);
-                } else if (attach->elementFlags & ELEMF_DRAGON) {
-                    PlayerFx_CreateAtDefault(out, 12, 1.0f);
                 } else if (attach->elementFlags & ELEMF_ICE) {
+                    PlayerFx_CreateAtDefault(out, 12, 1.0f);
+                } else if (attach->elementFlags & ELEMF_DRAGON) {
                     ElementBurst_Create(out, 8, target->hitAngle, attacker, 1.2f);
                 } else if (attach->elementFlags & ELEMF_POISON) {
                     ElementBurst_Create(out, 1, target->hitAngle, attacker, 1.2f);
@@ -453,6 +483,9 @@ void ObjAttach_HitEffects(ObjAttach *attach, Player *attacker, ObjHead *targetHe
         }
     }
 }
+
+
+
 
 /* Counts down the player's own hit window (hitDelay, then hitFrames) by its hitPhase (0 off,
  * 1 waiting, 2 open), as ObjAttach_UpdateTimers does for the attack objects. When the window
@@ -650,6 +683,11 @@ void ObjAttach_HitAll(void)
             continue;
         }
         attach->didHit = 0;
+
+
+
+
+
         if (attach->hitPhase == 2) {
             ObjAttach_HitObjects(attach);
         }
@@ -782,9 +820,9 @@ void ObjAttach_DamageEm(ObjAttach *attach, Player *attacker, Em *em, HitShape *l
     f32 elemFactor;
     f32 fire;
     f32 thunder;
-    f32 ice;
-    f32 water;
     f32 dragon;
+    f32 water;
+    f32 ice;
     f32 cutRate;
     f32 impactRate;
     f32 pct;
@@ -802,6 +840,11 @@ void ObjAttach_DamageEm(ObjAttach *attach, Player *attacker, Em *em, HitShape *l
     u8 oldAttrs;
     u8 noBounce;
 
+
+
+
+
+
     byPlayer = 0;
     deflected = 0;
     shellOpen = 0;
@@ -815,8 +858,8 @@ void ObjAttach_DamageEm(ObjAttach *attach, Player *attacker, Em *em, HitShape *l
     zoneRow += elist->zone;
     thunder = 0.0f;
     water = 0.0f;
-    ice = 0.0f;
     dragon = 0.0f;
+    ice = 0.0f;
     attackId = attach->hitId;
     if (!(attach->multiHit & 0xF)) {
         if (Player_TestFlags(attach, ATKF_WIND_DEFLECTS) != 0 && (ObjAttach_HitFlags(em, elist) & HIT_OPEN_WIND)) {
@@ -846,6 +889,7 @@ void ObjAttach_DamageEm(ObjAttach *attach, Player *attacker, Em *em, HitShape *l
     if (attach->ownerIndex != ATTACH_OWNER_NONE && attacker != NULL) {
         ObjAttach_LinkTarget(attach, attacker);
         attacker->hitPending = elist->zone + 1;
+
 
 
 
@@ -888,12 +932,15 @@ void ObjAttach_DamageEm(ObjAttach *attach, Player *attacker, Em *em, HitShape *l
             if (attach->elementFlags & ELEMF_THUNDER) {
                 thunder = attach->elementPower;
             }
-            if (attach->elementFlags & ELEMF_ICE) {
-                ice = attach->elementPower;
-            }
             if (attach->elementFlags & ELEMF_DRAGON) {
                 dragon = attach->elementPower;
             }
+            if (attach->elementFlags & ELEMF_ICE) {
+                ice = attach->elementPower;
+            }
+
+
+
             if (Player_TestFlags(attach, ATKF_WEAPON) != 0) {
                 if (attach->hitMarks & 1) {
                     crit = 1;
@@ -911,13 +958,23 @@ void ObjAttach_DamageEm(ObjAttach *attach, Player *attacker, Em *em, HitShape *l
                 } else {
                     mvKind = 0;
                 }
+
+
+
+
                 motionValue = gHitKindMvFactors[mvKind + attacker->sharpnessLevel * 4];
+
                 atk = attacker->attackFactor;
                 if (attacker->weaponType == WEAPON_BOW) {
                     elemFactor = 1.0f;
                 } else {
+
+
+
+
                     motionValue *= gSharpnessRawMods[attacker->sharpnessLevel];
                     elemFactor = gSharpnessElemMods[attacker->sharpnessLevel];
+
                 }
                 cutRate = attacker->attackPercent / 100.0f;
                 impactRate = attacker->attackPercentBase / 100.0f;
@@ -928,13 +985,25 @@ void ObjAttach_DamageEm(ObjAttach *attach, Player *attacker, Em *em, HitShape *l
                 } else {
                     motionValue *= impactRate;
                 }
+
+
+
+
+
+
+
+
                 shellHit = shellOpen;
                 if (shellHit != 0 && !(motionValue <= 0.1f)) {
                     motionValue = 0.1f;
                 }
                 if (!(motionValue < 1.0f)) {
                     attacker->hitKind = 3;
+
+
+
                     attacker->hitStopAdd = attach->hitStop * 3;
+
                 } else if (!(motionValue < 0.45f)) {
                     attacker->hitKind = 2;
                     attacker->hitStopAdd = 0;
@@ -949,12 +1018,22 @@ void ObjAttach_DamageEm(ObjAttach *attach, Player *attacker, Em *em, HitShape *l
                 }
                 noBounce = 0;
                 attach->hitKind = attacker->hitKind;
+
+
+
+
+
                 if (Player_HasSongEffect(attacker, 0) == 1 && attacker->songEffect[0] >= 2) {
                     noBounce = 1;
                 }
                 if (Player_HasSkill(attacker, SKILL_AFFINITY_PLUS10_NO_BOUNCE) != 0 || Player_HasSkill(attacker, SKILL_AFFINITY_PLUS15_NO_BOUNCE) != 0) {
                     noBounce = 1;
                 }
+
+
+
+
+
                 if (noBounce != 0 && attacker->hitKind == 1) {
                     attacker->hitKind = 0;
                 }
@@ -963,23 +1042,27 @@ void ObjAttach_DamageEm(ObjAttach *attach, Player *attacker, Em *em, HitShape *l
                         LongSword_AddGauge(attacker, attach->swordGaugeAdd * gSwordGaugeHitFactors[attacker->hitKind]);
                     }
                 }
+
+
+
                 if (attacker->weaponType != WEAPON_BOW) {
+
                     if (shellHit != 0) {
                         Player_AddSharpness(attacker, gSharpnessLossByHit[attacker->hitKind] * 5);
                     } else {
                         Player_AddSharpness(attacker, gSharpnessLossByHit[attacker->hitKind]);
                     }
                 }
+
+
+
+
                 switch (attach->hitSe) {
+
                 case 255:
                     break;
                 case 0:
                 default:
-
-
-
-
-
                     Sound_PlayPlayerSe(em, gHitSeIds[attacker->weaponType * 8 + attacker->hitKind * 2], 0, out, 1, 0);
                     extraSe = gHitSeIds[attacker->weaponType * 8 + attacker->hitKind * 2 + 1];
                     if (extraSe != 0) {
@@ -1011,7 +1094,11 @@ void ObjAttach_DamageEm(ObjAttach *attach, Player *attacker, Em *em, HitShape *l
                 } else if (Debug_IsOn(174) != 0) {
                     printf(TXT(0x004AB150) /* debug message: another player attack hit */);
                 }
+
+
+
                 switch (attach->hitSe) {
+
                 case 255:
                     break;
                 case 2:
@@ -1053,9 +1140,12 @@ void ObjAttach_DamageEm(ObjAttach *attach, Player *attacker, Em *em, HitShape *l
             fire *= zoneRow->fire / 100.0f;
             water *= zoneRow->water / 100.0f;
             thunder *= zoneRow->thunder / 100.0f;
-            ice *= zoneRow->ice / 100.0f;
             dragon *= zoneRow->dragon / 100.0f;
-            fire = elemFactor * (fire + water + thunder + ice + dragon);
+            ice *= zoneRow->ice / 100.0f;
+
+
+
+            fire = elemFactor * (fire + water + thunder + dragon + ice);
             Vib_StartLocal(attacker, 0);
         }
     }
@@ -1072,6 +1162,11 @@ void ObjAttach_DamageEm(ObjAttach *attach, Player *attacker, Em *em, HitShape *l
             pct /= 100.0f;
             powerF *= pct;
         }
+
+
+
+
+
         switch (em->hitReactMode) {
         case EM_HIT_REACT_WAKE:
             if ((s8)em->guardTimer <= 0 && byPlayer == 0) {
@@ -1100,6 +1195,11 @@ void ObjAttach_DamageEm(ObjAttach *attach, Player *attacker, Em *em, HitShape *l
             damage = 1;
         }
         damage += (s16)fire;
+
+
+
+
+
         if (deflected == 0) {
             if (crit != 0) {
                 em->partFlags[elist->part & 7] |= 1;
@@ -1116,19 +1216,23 @@ void ObjAttach_DamageEm(ObjAttach *attach, Player *attacker, Em *em, HitShape *l
             if (attach->elementFlags & ELEMF_WATER) {
                 em->partFlags[elist->part & 7] |= 0x10;
             }
-            if (attach->elementFlags & ELEMF_ICE) {
+            if (attach->elementFlags & ELEMF_DRAGON) {
                 em->partFlags[elist->part & 7] |= 0x20;
             }
             if (attach->elementFlags & ELEMF_THUNDER) {
                 em->partFlags[elist->part & 7] |= 0x40;
             }
-            if (attach->elementFlags & ELEMF_DRAGON) {
+            if (attach->elementFlags & ELEMF_ICE) {
                 em->partFlags[elist->part & 7] |= 0x80;
             }
             em->hitPartDamage[elist->part & 7] += damage;
             Em_ApplyHitStatus((Player *)em, attach);
             if (attach->isEm == 0) {
+
+
+
                 em->status5Hit += (s16)(attach->stun * (zoneRow->stun / 100.0f));
+
             }
             if (attach->ownerIndex != ATTACH_OWNER_NONE && attacker->isEm == 0) {
                 em->reactValue[attacker->index & 3] += damage;
@@ -3779,6 +3883,13 @@ void ObjAttach_DamagePlayer(ObjAttach *attach, Player *attacker, Player *victim,
         attacker->contactAttach = attach;
         atk = attacker->attackFactor;
     }
+
+
+
+
+
+
+
     victim->hitIds[victim->hitIdNext] = attackId;
     victim->hitIdNext = (victim->hitIdNext + 1) & 0xF;
     victim->partFlags[0] |= attach->hitMarks;
@@ -3791,6 +3902,11 @@ void ObjAttach_DamagePlayer(ObjAttach *attach, Player *attacker, Player *victim,
             victim->attackDrug = 3;
             break;
         case ATTACK_GIVE_DEFENSE_UP:
+
+
+
+
+
             victim->defenseDrug = 6;
             break;
         case ATTACK_CURE_POISON:
@@ -3929,6 +4045,10 @@ void ObjAttach_HitTarget(ObjAttach *attach, Player *attacker, ObjHead *target)
     u8 kind;
     Em *em;
 
+
+
+
+
     if (target->noHitTimer != 0) {
         return;
     }
@@ -3936,6 +4056,14 @@ void ObjAttach_HitTarget(ObjAttach *attach, Player *attacker, ObjHead *target)
         return;
     }
     list = attach->hitList;
+
+
+
+
+
+
+
+
     if (target->isEm == 0) {
         if (target->stateGroup == PL_GROUP_FAINT) {
             if (attach->attackKind != ATTACK_REVIVE) {
@@ -4025,6 +4153,11 @@ void ObjAttach_HitTarget(ObjAttach *attach, Player *attacker, ObjHead *target)
                         goto next;
                     }
                 }
+
+
+
+
+
                 if (kind == ATTACK_WIND || kind == ATTACK_WIND_WEAK) {
                     if (!(shapeAtk & HITSHAPE_WIND_HIT)) {
                         goto next;
@@ -4033,6 +4166,18 @@ void ObjAttach_HitTarget(ObjAttach *attach, Player *attacker, ObjHead *target)
                 if (shapeB != 0) {
                     Capsule_Copy(&segB, &capB);
                 }
+
+
+
+
+
+
+
+
+
+
+
+
                 if (shapeA == 1) {
                     if (shapeB == 1) {
                         hit = Capsule_ContactCapsule(&capA, &capB, out);
@@ -4063,6 +4208,12 @@ void ObjAttach_HitTarget(ObjAttach *attach, Player *attacker, ObjHead *target)
             next: /* the shape is skipped; written as a for loop with continue, the loop compiles differently */
                 elist++;
             }
+
+
+
+
+
+
         }
         list++;
     }

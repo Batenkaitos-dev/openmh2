@@ -612,11 +612,138 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 #define AREA_MODEL_BASE() ((*(s32 *)&gSysSettings.modelPack))
 
 #define AREA_AT(tab, arr, id) ((arr)[id])
+#define AREA_LOW(v) (*(u8 *) &(v))
+#define AREA_CUT(v) ((u8) (v))
+#define AREA_BYTE u8
+#define ATMOS_AREA(area) (area)
+#define AREA_CASE(area) (area)
 
 #define AREA_SEBANK_ROW(id) (id)
+#define AREA_SEBANK(arr, id) (arr)[id]
 
 
 #endif

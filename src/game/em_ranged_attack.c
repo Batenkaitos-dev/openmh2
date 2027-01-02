@@ -59,6 +59,10 @@ void Draw_SetBlendFlags(s32);
 void ObjAttach_MoveAccel(ObjAttach *);
 extern f32 gCamPos;
 
+
+
+
+
 /*
  * Fills a new EmRangedAttack object for its owner: the kind
  * ATTACH_EM_RANGED_ATTACK, the type, the variant (stateVar1),
@@ -232,6 +236,20 @@ void EmRangedAttack_StartAttackRow(ObjAttach *atk, s32 owner)
         row = 0;
         break;
     default:
+
+
+
+
+
+
+
+
+
+
+
+
+
+
         row = atk->stateVar1;
         break;
     }
@@ -323,6 +341,14 @@ void EmRangedAttack_Setup(ObjAttach *atk)
     atk->velX = 0.0f;
     atk->velY = 0.0f;
     atk->velZ = EmRangedAttack_Speeds[atk->type];
+
+
+
+
+
+
+
+
     if (atk->step != 1) {
         Mtx_Copy((f32 *) boneMtx, (f32 *) (Em_Bone(em, head->bone)));
         ofs[0] = EmRangedAttack_BoneOfs[atk->type * 3];
@@ -336,6 +362,11 @@ void EmRangedAttack_Setup(ObjAttach *atk)
     Vec_RotateY(&atk->velX, 6.2831855f * atk->rotY / 65536.0f);
     atk->homingTurn = 0;
     atk->gravity = EmRangedAttack_Gravities[atk->type];
+
+
+
+
+
     atk->homingSpeed = 0;
     atk->step = 0;
     atk->drawSlot = DrawSlot_Alloc();
@@ -428,6 +459,9 @@ void EmRangedAttack_Setup(ObjAttach *atk)
     case EMRANGED_GRAVIOS_SHOT:
     case EMRANGED_PREY_SPIT_B:
     grow:
+
+
+
         if ((atk->type == EMRANGED_PREY_SPIT && atk->stateVar1 >= 2) || (atk->type == EMRANGED_PREY_SPIT_B && atk->stateVar1 > 0)) {
             atk->velX *= 2.0f;
             atk->velY *= 2.0f;
@@ -564,6 +598,11 @@ void EmRangedAttack_Setup(ObjAttach *atk)
         EmRangedAttack_StartAttackRow(atk, (s32) em);
     }
     atk->hitList = EmRangedAttack_HitShapes[atk->hitListNo];
+
+
+
+
+
     atk->hurtList = 0;
     EmRangedAttack_Run(atk);
 }
@@ -696,6 +735,11 @@ void EmRangedAttack_Run(ObjAttach *atk)
             frameLimit = life;
             break;
         }
+
+
+
+
+
         if (frameLimit < atk->ownerMotion) {
             factor = 1.0f / (atk->ownerMotion - frameLimit);
             atk->velX *= factor;
@@ -711,6 +755,11 @@ void EmRangedAttack_Run(ObjAttach *atk)
                     AttackBurst_CreateTrail(atk->pos, atk->rotX, atk->rotY, 2, ((Em *) atk->owner)->type);
                 }
             }
+
+
+
+
+
             if (atk->type == EMRANGED_FATALIS_SWEEP) {
                 if (atk->pos2[1] >= 3000.0f && atk->pos[1] < 3000.0f) {
                     Em_PlaySeChecked((Em *) atk->owner, 66, 0, atk->pos, 7, 0);
@@ -1215,6 +1264,11 @@ void EmRangedAttack_Run(ObjAttach *atk)
                 parts->scale[2] *= 1.5f;
                 break;
             }
+
+
+
+
+
             break;
         case EMRANGED_PLESIOTH_STREAM:
             switch (head->phase) {
@@ -1391,8 +1445,22 @@ void EmRangedAttack_Run(ObjAttach *atk)
             frameLimit = 36;
             break;
         }
+
+
+
+
+
         if (atk->ownerMotion <= frameLimit) {
             floorY = AreaGrid2_GetFloorYFiltered(atk->pos);
+
+
+
+
+
+
+
+
+
             if (atk->pos[1] <= floorY) {
                 if (atk->type != EMRANGED_FATALIS_SWEEP && floorY - atk->pos[1] > 100.0f) {
                     EmRangedAttack_Impact(atk, 2, atk->pos);
@@ -1478,6 +1546,11 @@ void EmRangedAttack_Run(ObjAttach *atk)
     case EMRANGED_PREY_SPIT_B:
     case EMRANGED_REMOBRA_SPIT:
         floorY = AreaGrid2_GetFloorYFiltered(atk->pos);
+
+
+
+
+
         if (atk->pos[1] <= floorY) {
             if (floorY - atk->pos[1] > 100.0f) {
                 EmRangedAttack_Impact(atk, 2, atk->pos);
@@ -1869,6 +1942,11 @@ void EmRangedAttack_DrawParts(DrawSlot *slot)
     stageModel = gStageModelSet;
     head = (EmRangedAttackBuf *) atk->buf;
     parts = head->part;
+
+
+
+
+
     if (atk->area != gScene.area) {
         goto end;
     }
@@ -1912,6 +1990,12 @@ void EmRangedAttack_DrawParts(DrawSlot *slot)
             green = 203;
             keysp = EmRangedAttack_FireballPartKeys;
             blue = 121;
+
+
+
+
+
+
         } else if (atk->type == EMRANGED_FATALIS_FIREBALL) {
             div = 6;
             thr = 30;
@@ -1997,6 +2081,11 @@ void EmRangedAttack_DrawParts(DrawSlot *slot)
             Gs_SetState(RS_ZWRITE, 1);
             break;
         }
+
+
+
+
+
         break;
     case EMRANGED_PLESIOTH_STREAM:
         Mtx_Identity(mtx);
@@ -2458,6 +2547,20 @@ void EmRangedAttack_Impact(ObjAttach *atk, s16 how, f32 *pos)
     f32 scale;
     f32 fxScale;
     s32 explosionType;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
     switch (atk->type) {
     case EMRANGED_FIREBALL:

@@ -119,11 +119,10 @@ def classify(tail: str, what: str, rc: int):
     note(f"{what} ended with exit status {rc}")
     low = tail.lower()
     if "no space left" in low or "not enough space" in low or "errno 28" in low:
-        fail("space", "The disk is full. Free some space (the build needs about 2.5 GB while it runs) and try again.")
+        fail("space", "The disk is full. The build needs about 2.5 GB.")
     if "permission denied" in low or "access is denied" in low or "winerror 5" in low:
-        fail("tool", f"{what} was refused by the system (access denied). A virus scanner may be blocking the build's tools: "
-                     "allow this folder, then try again.")
-    fail("build", f"Building the game stopped at step {step_no} of {STEPS} ({step_words[:1].lower()}{step_words[1:]}). The logs folder says why.")
+        fail("tool", f"Access denied: {what}. Your antivirus may be blocking the build.")
+    fail("build", f"Build stopped at step {step_no} of {STEPS} ({step_words[:1].lower()}{step_words[1:]}). See the logs folder.")
 
 
 def main():
@@ -147,12 +146,15 @@ def main():
     if not disc.exists():
         fail("disc", "The game files can't be found. Make the game archive again from your disc.")
     # a clean start: whatever an earlier build left is removed
+    for held in (disc, out, Path(__file__).resolve()):
+        if work == held.resolve() or work in held.resolve().parents:
+            fail("disc", f"The folder for the build's work ({work}) holds {held.name}, and it is emptied first. Nothing was touched.")
     global work_dir, keep_work
     work_dir, keep_work = work, a.keep
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     if shutil.disk_usage(work).free < NEED_FREE:
-        fail("space", "There is not enough free disk space to build the game. It needs about 2.5 GB while it runs.")
+        fail("space", "Not enough space. The build needs about 2.5 GB.")
     tc = KIT / "toolchain"
     py = Path(sys.executable)
     sp = py.parent / "Lib" / "site-packages" if WIN else py.parent.parent / "lib" / "python3.14" / "site-packages"

@@ -68,6 +68,9 @@ typedef char HitSphere_size_check[(sizeof(HitSphere) == 0x10) ? 1 : -1];
 #define HITSHAPE_TRAP_HIT 0x01      /* ATTACK_TRAP_A and ATTACK_TRAP_B hit this shape (on a monster this console runs); without it they pass through */
 #define HITSHAPE_WIND_HIT 0x02      /* ATTACK_WIND and ATTACK_WIND_WEAK hit this shape; without it they pass through */
 #define HITSHAPE_TRAP_ONLY 0x04     /* only ATTACK_TRAP_A and ATTACK_TRAP_B hit it, on a monster this console runs */
+
+
+
 /* atkFlags2 */
 #define HITSHAPE2_HOLD_HIT 0x01     /* ATTACK_HOLD hits this shape (on a monster this console runs); without it, it passes through */
 #define HITSHAPE2_HOLD_ONLY 0x02    /* only ATTACK_HOLD hits it, on a monster this console runs */

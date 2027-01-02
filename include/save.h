@@ -62,9 +62,9 @@ enum SaveEquipSlot {
 
 /* The stat kinds of EquipView_GetStat and Player_GetEquipStat (equip_save.c), over the set
  * in gEquipShown. The resistances are summed over the five armour pieces, in Player.resist's
- * order (the dragon resistance, Player.resist[4], is the last kind); the element and status
+ * order (the ice resistance, Player.resist[4], is the last kind); the element and status
  * values are the weapon's (a blade's only: Weapon_ElementValue, Weapon_StatusValue), by
- * BladeData.elementType 1-4 and statusType 1-3. The weapon's dragon element has no kind
+ * BladeData.elementType 1-4 and statusType 1-3. The weapon's ice element has no kind
  * here: Player_GetWeaponStat's WSTAT_* (player.h) reads it. */
 enum EquipStatKind {
     EQUIP_STAT_ATTACK = 0,          /* a blade's attack, or a gun's with its level and options */
@@ -72,15 +72,15 @@ enum EquipStatKind {
     EQUIP_STAT_RES_FIRE = 2,
     EQUIP_STAT_RES_WATER = 3,
     EQUIP_STAT_RES_THUNDER = 4,
-    EQUIP_STAT_RES_ICE = 5,
+    EQUIP_STAT_RES_DRAGON = 5,
     EQUIP_STAT_FIRE = 6,            /* element type 1 */
     EQUIP_STAT_WATER = 7,           /* element type 2 */
     EQUIP_STAT_THUNDER = 8,         /* element type 3 */
-    EQUIP_STAT_ICE = 9,             /* element type 4 */
+    EQUIP_STAT_DRAGON = 9,             /* element type 4 */
     EQUIP_STAT_POISON = 10,         /* status type 1 (WSTAT_POISON) */
     EQUIP_STAT_STATUS_TYPE2 = 11,   /* status type 2 (WSTAT_STATUS_TYPE2) */
     EQUIP_STAT_STATUS_TYPE3 = 12,   /* status type 3 (WSTAT_STATUS_TYPE3) */
-    EQUIP_STAT_RES_DRAGON = 13
+    EQUIP_STAT_RES_ICE = 13
 };
 
 /* The caps and gates of the save's counters. */
@@ -568,6 +568,11 @@ void Save_SetItemObtained(SaveData *save, u16 item);
 s32 ItemBits_Test(u32 *bits, u16 item);
 s32 Save_IsItemObtained(SaveData *save, u16 item);
 u32 Armor_GetDefense(EquipItem *item);
+
+
+
+typedef u8 ArmorDefense;
+
 u8 Equip_GetSlotCount(EquipItem *item);
 s32 Armor_GetUpgradeCost(EquipItem *item);
 s32 Armor_GetSellPrice(EquipItem *item);
@@ -632,6 +637,20 @@ extern ItemData gItemData[921];
  * gSharpnessTables: a weapon type's rows (the player's weaponType). */
 typedef s16 SharpRow[6];
 extern SharpRow *gSharpnessTables[12];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

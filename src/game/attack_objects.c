@@ -195,6 +195,17 @@ void PlayerAttack_Update(ObjAttach *obj)
         PlayerAttack_End(obj);
         break;
     case ATTACH_HIT:
+
+
+
+
+
+
+
+
+
+
+
         obj->state = ATTACH_RUN;
         (obj)->hitFrames += 2;
         PlayerAttack_Run(obj);
@@ -282,6 +293,7 @@ void PlayerAttack_Setup(ObjAttach *obj)
 
 
 
+
     takesElement = 0;
     obj->state++;
     obj->visible = 1;
@@ -310,10 +322,36 @@ void PlayerAttack_Setup(ObjAttach *obj)
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     obj->hitList = PlayerAttack_HitShapes[obj->hitListNo];
 
     obj->hurtList = 0;
     obj->area = pl->area;
+
+
+
+
+
+
+
     if (obj->hitList->bone == HIT_BONE_SEGMENT) {
         PlayerAttack_PlaceOnWeapon(obj, pl);
     }
@@ -363,6 +401,13 @@ void PlayerAttack_Setup(ObjAttach *obj)
         takesElement = 1;
         break;
     }
+
+
+
+
+
+
+
     if (takesElement) {
         stat = Player_GetWeaponStat(pl, WSTAT_FIRE);
         if (stat > 0) {
@@ -379,14 +424,14 @@ void PlayerAttack_Setup(ObjAttach *obj)
             obj->elementFlags |= ELEMF_THUNDER;
             obj->elementPower = stat;
         }
-        stat = Player_GetWeaponStat(pl, WSTAT_ICE);
-        if (stat > 0) {
-            obj->elementFlags |= ELEMF_ICE;
-            obj->elementPower = stat;
-        }
         stat = Player_GetWeaponStat(pl, WSTAT_DRAGON);
         if (stat > 0) {
             obj->elementFlags |= ELEMF_DRAGON;
+            obj->elementPower = stat;
+        }
+        stat = Player_GetWeaponStat(pl, WSTAT_ICE);
+        if (stat > 0) {
+            obj->elementFlags |= ELEMF_ICE;
             obj->elementPower = stat;
         }
         if (pl->stateRand % 3 == 0) {
@@ -407,7 +452,17 @@ void PlayerAttack_Setup(ObjAttach *obj)
             }
         }
     }
+
+
+
+
+
     obj->hitFx &= HITFX_KIND_MASK;
+
+
+
+
+
     stat = Player_GetWeaponStat(pl, WSTAT_AFFINITY);
     if (stat != 0 && pl->sharpnessLevel >= 3) {
         if (stat < 0) {
@@ -467,6 +522,13 @@ static void PlayerAttack_PauseInHitStop(ObjAttach *obj)
 void PlayerAttack_Run(ObjAttach *obj)
 {
     Player *pl = &gPlayers[obj->idx];
+
+
+
+
+
+
+
 
 
 

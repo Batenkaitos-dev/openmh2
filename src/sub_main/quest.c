@@ -39,6 +39,7 @@
 #include "mine_point.h"
 #include "objhead.h"
 #include "area.h"
+#include "content_area.h"
 #include "qsync.h"
 #include "area_draw.h"
 #include "bgm.h"
@@ -220,6 +221,16 @@ void Quest_Init(void)
         gQuest.sizeMax[i] = 0;
         gQuest.hunted[i] = 0;
     }
+
+
+
+
+
+
+
+
+
+
     gQuest.capturedType = 0;
     gQuest.capturedSize = 0;
     gQuest.capturedLevel = 0;
@@ -679,11 +690,19 @@ s8 QuestEm_Appear(Em *em)
         qem->flags = QUEST_EM_ACTIVE;
         if (Em_HasRandomSize2(em->type) == 1) {
             em->sizePct += 5;
+
+
+
             max = gEmAppearMax[MonsterGroup_First(em->type)];
+
             if (em->sizePct > max) {
                 em->sizePct = max;
             }
+
+
+
             if (!(gQuest.flags & QUEST_FLAG_NO_LEVEL_UP)) {
+
                 if (gQuest.emLevel < 15) {
                     gQuest.emLevel++;
                 }
@@ -769,11 +788,11 @@ void QuestEm_Hunted(Em *em)
         Quest_CountTarget(em->type);
         if (Quest_IsVersus() == 0) {
             QuestEm_CountHunted(em->type);
-            gQuest.hunted[em->type]++;
-            if (gQuest.hunted[em->type] > QUEST_COUNT_MAX) {
-                gQuest.hunted[em->type] = QUEST_COUNT_MAX;
+            QUEST_KIND(hunted, em->type)++;
+            if (QUEST_KIND(hunted, em->type) > QUEST_COUNT_MAX) {
+                QUEST_KIND(hunted, em->type) = QUEST_COUNT_MAX;
             }
-            if (Em_HasRandomSize(em->type) == 1) {
+            if (QUEST_KEEPS_SIZE(em->type)) {
                 if (em->sizePct > gQuest.sizeMax[em->type]) {
                     gQuest.sizeMax[em->type] = em->sizePct;
                 }
@@ -829,11 +848,11 @@ void QuestEm_Captured(Em *em)
         gSysSettings.clearCapture = 129;
         if (Quest_IsVersus() == 0) {
             QuestEm_CountCaptured(em->type);
-            gQuest.captured[em->type]++;
-            if (gQuest.captured[em->type] > QUEST_COUNT_MAX) {
-                gQuest.captured[em->type] = QUEST_COUNT_MAX;
+            QUEST_KIND(captured, em->type)++;
+            if (QUEST_KIND(captured, em->type) > QUEST_COUNT_MAX) {
+                QUEST_KIND(captured, em->type) = QUEST_COUNT_MAX;
             }
-            if (Em_HasRandomSize(em->type) == 1) {
+            if (QUEST_KEEPS_SIZE(em->type)) {
                 if (em->sizePct > gQuest.sizeMax[em->type]) {
                     gQuest.sizeMax[em->type] = em->sizePct;
                 }
@@ -915,7 +934,7 @@ void Em_BreakPart(Em *em, s32 part)
         Em_PartBreakEffect(em, part);
     }
     em->partsBroken |= (u16)bit;
-    gQuest.parts[em->type] |= (u16)bit;
+    QUEST_KIND(parts, em->type) |= (u16)bit;
     QuestGoal_OnPartBroken(em->type, part);
     QuestStats_Add(QSTAT_PART_BROKEN, 1);
 }
@@ -926,7 +945,7 @@ void Em_BreakParts(Em *em, u16 bits)
 {
     s32 i;
 
-    if (bits != 0 && (bits & gQuest.parts[em->type]) != bits) {
+    if (bits != 0 && (bits & QUEST_KIND(parts, em->type)) != bits) {
         QuestStats_Add(QSTAT_PART_BROKEN, 1);
     }
     for (i = 0; i < 16; i++) {
@@ -935,14 +954,14 @@ void Em_BreakParts(Em *em, u16 bits)
         }
     }
     em->partsBroken |= bits;
-    gQuest.parts[em->type] |= em->partsBroken;
+    QUEST_KIND(parts, em->type) |= em->partsBroken;
     QuestGoal_OnPartBroken(em->type, bits);
 }
 
 /* 1 when part `part` of monster kind `type` was broken during the quest. */
 s32 Quest_IsPartBroken(u16 type, u16 part)
 {
-    return (gQuest.parts[type] & (1 << part)) != 0;
+    return (QUEST_KIND(parts, type) & (1 << part)) != 0;
 }
 
 void Em_ClearPart(Em *em, u16 part)
@@ -2321,7 +2340,7 @@ u16 Gather_RollMineItem(Player *pl, u16 tableIdx)
     GatherEntry **table;
 
     sum = 0;
-    table = &gGatherItemTables[tableIdx];
+    table = MINE_TABLE_AT(tableIdx);
     for (entry = *table; entry->weight != GATHER_END; entry++) {
         sum += entry->weight;
     }
@@ -2698,9 +2717,9 @@ s8 EmMine_Create(Em *em, s32 idx)
             if (em->mineBone != 0) {
                 Em_BonePos(em, em->mineBone, pos);
                 pos[1] = em->floorY;
-                em->mineSlot = MinePoint_Add(&point, pos, 0);
+                em->mineSlot = MinePoint_Add(&point, EM_MINE_POS(em, point.table, pos), 0);
             } else {
-                em->mineSlot = MinePoint_Add(&point, &em->posX, 0);
+                em->mineSlot = MinePoint_Add(&point, EM_MINE_POS(em, point.table, &em->posX), 0);
             }
         }
     }
@@ -2859,7 +2878,7 @@ s32 EmHolder_CreateMine(EmHolder *holder, s32 unused, f32 *pos)
     if (Quest_IsMustOrderOrVersus(holder) == 1) {
         return -1;
     }
-    entry = EM_KIND_ROW(gEmMinePoints, em->type);
+    entry = EM_TAIL_ENTRY(em, EM_KIND_ROW(gEmMinePoints, em->type));
     if (entry == NULL) {
         return -1;
     }
@@ -2889,9 +2908,9 @@ s32 EmMine_Update(Em *em)
         if (em->mineBone != 0) {
             Em_BonePos(em, em->mineBone, pos);
             pos[1] = em->floorY;
-            MinePoint_SetPos(em->mineSlot, pos);
+            MinePoint_SetPos(em->mineSlot, EM_MINE_POS(em, gMinePoints[em->mineSlot].table, pos));
         } else {
-            MinePoint_SetPos(em->mineSlot, &em->posX);
+            MinePoint_SetPos(em->mineSlot, EM_MINE_POS(em, gMinePoints[em->mineSlot].table, &em->posX));
         }
         return gMinePoints[em->mineSlot].count;
     }
@@ -2943,7 +2962,7 @@ s32 SpecialMine_Create(Player *pl)
     point.table = MINE_TABLE_SPECIAL;
     point.count = 1;
     point.action = MINE_ACTION_SPECIAL;
-    point.area = (u8)pl->area;
+    point.area = AREA_CUT(pl->area);
     point.timer = 0;
     point.flags = MINE_POINT_KEEP;
     gQuest.specialMinePos[0] = pl->pos[0];
@@ -3179,6 +3198,12 @@ void QuestEm_RollLevel(QuestEm *qem)
         qem->level = gQuest.emLevel;
         return;
     }
+
+
+
+
+
+
     entry = gEmLevelTables[EM_KIND_ROW(gEmLevelTableIdx, qem->kind)[Daytime_Get()]];
     sum = 0;
     {
@@ -3227,6 +3252,13 @@ void QuestEm_Init(QuestEm *qem, s32 *n)
 s32 Em_HasRandomSize(s16 kind)
 {
     switch (kind) {
+
+
+
+
+
+
+
     case EM_KIND_RATHIAN:
     case EM_KIND_GOLD_RATHIAN:
     case EM_KIND_PINK_RATHIAN:
@@ -3274,6 +3306,13 @@ s32 Em_HasRandomSize(s16 kind)
 s32 Em_HasRandomSize2(s16 kind)
 {
     switch (kind) {
+
+
+
+
+
+
+
     case EM_KIND_RATHIAN:
     case EM_KIND_GOLD_RATHIAN:
     case EM_KIND_PINK_RATHIAN:
@@ -4081,7 +4120,7 @@ s32 QuestGoal_CaptureHuntDone(void)
 
 /*
  * Meets the part goals on kind `kind` whose part is now broken (a bit of
- * gQuest.parts[kind]); returns 1 when one is met. Em_BreakPart and
+ * QUEST_KIND(parts, kind)); returns 1 when one is met. Em_BreakPart and
  * Em_BreakParts pass the part (or the bits) too, unused.
  */
 s32 QuestGoal_OnPartBroken(u16 kind, u16 part)
@@ -4093,7 +4132,7 @@ s32 QuestGoal_OnPartBroken(u16 kind, u16 part)
         s32 flags = gQuest.goals[i].flags;
 
         if ((flags & QUEST_GOAL_ENDED) == 0 && (flags & QUEST_GOAL_PART_USED) == QUEST_GOAL_PART_USED && gQuest.goals[i].target == kind &&
-            (gQuest.parts[kind] & (1 << gQuest.goals[i].count))) {
+            (QUEST_KIND(parts, kind) & (1 << gQuest.goals[i].count))) {
             QuestGoal_CompleteIfRunning(i, GOAL_MET_PART);
             ret = 1;
         }
@@ -4296,7 +4335,7 @@ s16 Quest_StepScript(Player *pl, s16 cmdIndex, s32 *out)
             em = gQuest.spawnedEm;
             if (em != NULL && Quest_FindSpecialMonster(em->type) != 255) {
                 gQuest.savedEmHp = em->hp;
-                gQuest.parts[em->type] = em->partsBroken;
+                QUEST_KIND(parts, em->type) = em->partsBroken;
             }
             gQuest.msgArg0 = 0;
             gQuest.msgArg1 = 0;
@@ -4395,7 +4434,7 @@ s16 Quest_StepScript(Player *pl, s16 cmdIndex, s32 *out)
             em = gQuest.spawnedEm;
             if (em != NULL && Quest_FindSpecialMonster(em->type) != 255) {
                 gQuest.savedEmHp = em->hp;
-                gQuest.parts[em->type] = em->partsBroken;
+                QUEST_KIND(parts, em->type) = em->partsBroken;
             }
             gQuest.msgArg0 = 0;
             gQuest.result = QUEST_PHASE_GOAL_MET;
@@ -4777,9 +4816,13 @@ void Quest_RollRewards(void)
     }
     if (Quest_IsMustOrderOrVersus() == 0) {
         slot = REWARD_SLOT_PARTS;
+
+
+
         for (partRec = gPartRewardRecs; partRec->kind != 255; partRec++) {
+
             if (partRec->part == PART_REWARD_CAPTURE) {
-                if (gQuest.captured[partRec->kind] == 0) {
+                if (QUEST_KIND(captured, partRec->kind) == 0) {
                     continue;
                 }
             } else if (Quest_IsPartBroken(partRec->kind, partRec->part) == 0) {
@@ -4818,6 +4861,9 @@ void Quest_RollRewards(void)
                 }
             }
         }
+
+
+
     }
     for (i = REWARD_SLOT_MAIN; i < REWARD_SLOT_SUB_A; i++) {
         for (matched = i + 1; matched < REWARD_SLOT_SUB_A; matched++) {
@@ -5363,9 +5409,9 @@ void Quest_OnRemoteKill(void)
                 Quest_CountTarget(qem->kind);
                 if (Quest_IsVersus() == 0) {
                     QuestEm_CountHunted(qem->kind);
-                    gQuest.hunted[qem->kind]++;
-                    if (gQuest.hunted[qem->kind] > QUEST_COUNT_MAX) {
-                        gQuest.hunted[qem->kind] = QUEST_COUNT_MAX;
+                    QUEST_KIND(hunted, qem->kind)++;
+                    if (QUEST_KIND(hunted, qem->kind) > QUEST_COUNT_MAX) {
+                        QUEST_KIND(hunted, qem->kind) = QUEST_COUNT_MAX;
                     }
                 }
                 if (qem->large != 0) {

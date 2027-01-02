@@ -58,6 +58,9 @@
 #include "em_mosswine.h"
 #include "em_plesioth.h"
 #include "em_rathalos.h"
+
+
+
 #include "em_shakalaka.h"
 #include "em_shengaoren.h"
 #include "em_velociprey.h"
@@ -254,6 +257,16 @@ s8 Em_SeePlayers(Em *em)
         eyeDir = (u16) (Mtx_Heading((f32 *)Em_Bone(em, CHAM_BONE_BREATH)) + 0x4000);
         break;
     default:
+
+
+
+
+
+
+
+
+
+
         eyePos[0] = em->posX;
         eyePos[1] = 100.0f + em->posY;
         eyePos[2] = em->posZ;
@@ -381,6 +394,11 @@ s32 Em_SightBlocked(Em *em, void **ends)
     s32 i;
     u8 *blocker;
     u8 **slot;
+
+
+
+
+
 
     for (i = 0, slot = (u8 **) gSightBlockObjs; i < 32; i++, slot++) {
         blocker = *slot;

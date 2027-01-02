@@ -19,6 +19,9 @@
 #include "anim_curve.h"
 #include "engine_math.h"
 #include "mem_util.h"
+#if PLATFORM_PC
+#include "pal_net.h"
+#endif
 
 /* Optimization level 4, like the unit before it (these functions build the same at either level). */
 #pragma optimization_level 4
@@ -263,6 +266,11 @@ s32 Bone_SetPartAnim(EmBone *tree, s32 motion, s32 id)
     EmBone *partRoot;
 
     set = Mem_GetAddr((void *)motion);
+#if PLATFORM_PC
+    if (set == NULL && Pal_NetPlay()) { /* another player's word: a state whose motion is not loaded here; the part keeps what it has */
+        return 0;
+    }
+#endif
     gAnimData = (u8 *)set;
     boneAnims = (s32 *)(set->anims + (u32)gAnimData);
     gBonePartAnim = motion;
@@ -334,6 +342,11 @@ loop:
 /* The length of motion (a memory handle holding an AnimSet): its latest key's time. */
 f32 Motion_GetLength(s32 motion)
 {
+#if PLATFORM_PC
+    if (Pal_NetPlay() && Mem_GetAddr((void *)motion) == NULL) { /* as in Bone_SetPartAnim */
+        return 1.0f;
+    }
+#endif
     return ((AnimSet *)Mem_GetAddr((void *)motion))->end;
 }
 
@@ -342,6 +355,12 @@ s32 Anim_GetLoopTime(s32 motion, f32 *out)
 {
     AnimSet *set = Mem_GetAddr((void *)motion);
 
+#if PLATFORM_PC
+    if (set == NULL && Pal_NetPlay()) { /* as in Bone_SetPartAnim */
+        *out = 0.0f;
+        return 0;
+    }
+#endif
     if (set->flags & ANIM_SET_LOOPS) {
         *out = set->loop;
         return 1;

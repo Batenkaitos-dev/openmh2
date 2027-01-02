@@ -23,6 +23,7 @@
  * Bgm_StopInTownArena clears gBgmId in the town's arena.
  */
 #include "common.h"
+#include "content_area.h"
 #include "player.h"
 
 #define BGM_CH_MUSIC        0       /* the stream channel of the music */
@@ -194,7 +195,7 @@ void Bgm_FadeInFromZero(s32 fade);
 void Bgm_FadeToVolume(s32 fade);
 void Bgm_PlayWithVolume(s32 id, s32 vol);
 void Bgm_PlayBattle(void);
-s32 Bgm_AreaTune(u8 area);
+s32 Bgm_AreaTune(AREA_BYTE area);
 u16 Bgm_GetAreaMusic(u16 area);
 void Jingle_PlayForArea(u16 area);
 void Bgm_Play(s32 id);

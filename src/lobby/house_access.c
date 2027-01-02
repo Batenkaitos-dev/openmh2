@@ -36,6 +36,7 @@
 #include "menu_widgets.h"
 #include "my_house.h"
 #include "libc.h"
+#include "pal_net.h"
 
 extern s32 gTownMode;
 extern s32 gTownMenuOpen;
@@ -268,8 +269,18 @@ void HouseAccess_DrawList(s16 x, s16 y)
             Font_SetPos(x + 30, rowY);
             if (user->id[0] != 0) {
                 if (gChatHideNames == 0) {
+#if PLATFORM_PC
+                    if (Pal_NetPlay()) {
+                        Text_PrintfColored("%s", user->name); /* another player's name: never the format */
+                    } else
+#endif
                     Text_PrintfColored(user->name);
                 } else {
+#if PLATFORM_PC
+                    if (Pal_NetPlay()) {
+                        Text_PrintfColored("%s", user->id);
+                    } else
+#endif
                     Text_PrintfColored(user->id);
                 }
             } else {

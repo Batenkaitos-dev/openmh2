@@ -36,6 +36,7 @@
 #include "cam_shake.h"
 #include "save.h"
 #include "plsel.h"
+#include "content_chill.h"
 
 /* prototypes */
 extern u16 HuntingHorn_StanceMotions[];
@@ -1820,7 +1821,7 @@ s32 GreatSword_AttackInput(Player *pl)
         Player_SetState(pl, PL_GROUP_WEAPON, GSWORD_STRIKE, PL_SET_SNAP_POS);
         return 1;
     }
-    if ((pl->input.pressed & PAD_CROSS) && pl->stamina >= 75) {
+    if ((pl->input.pressed & PAD_CROSS) && pl->stamina >= PL_ROLL_COST(pl)) {
         Player_SetState(pl, PL_GROUP_ACTION, PL_ACT_ROLL, PL_SET_SNAP_POS);
         return 1;
     }
@@ -1839,7 +1840,7 @@ void GreatSword_CheckInput(Player *pl, s32 caller)
     s32 dir;
 
     if ((Player_IsLocal(pl) != 0 || Game_IsOnline() != 1) && Quest_PhaseIsOver(1) != 1 && pl->itemSelect == 0) {
-        if ((pl->input.pressed & PAD_CROSS) && pl->stamina >= 75) {
+        if ((pl->input.pressed & PAD_CROSS) && pl->stamina >= PL_ROLL_COST(pl)) {
             if (pl->input.stickDir & PAD_DPAD) {
                 dir = (u16) (pl->input.stickAngle + 0x2AAB);
                 if (dir < 23666) {
@@ -2292,7 +2293,7 @@ void Bowgun_RunState(Player *pl)
 s32 Bowgun_AttackInput(Player *pl)
 {
 
-    if ((pl->input.pressed & PAD_CROSS) && pl->stamina >= 75) {
+    if ((pl->input.pressed & PAD_CROSS) && pl->stamina >= PL_ROLL_COST(pl)) {
         Player_SetState(pl, PL_GROUP_ACTION, PL_ACT_ROLL, PL_SET_SNAP_POS);
         return 1;
     }
@@ -3079,7 +3080,7 @@ s32 Hammer_AttackInput(Player *pl)
         Player_SetState(pl, PL_GROUP_WEAPON, HAMMER_DOWN_ATTACK, PL_SET_SNAP_POS);
         return 1;
     }
-    if ((pl->input.pressed & PAD_CROSS) && (pl->stamina >= 75)) {
+    if ((pl->input.pressed & PAD_CROSS) && (pl->stamina >= PL_ROLL_COST(pl))) {
         Player_SetState(pl, PL_GROUP_ACTION, PL_ACT_ROLL, PL_SET_SNAP_POS);
         return 1;
     }
@@ -3096,7 +3097,7 @@ void Hammer_CheckInput(Player *pl, s32 caller)
     s32 dir;
 
     if (((Player_IsLocal(pl) != 0) || (Game_IsOnline() != 1)) && (Quest_PhaseIsOver(1) != 1) && (pl->itemSelect == 0)) {
-        if ((pl->input.pressed & PAD_CROSS) && (pl->stamina >= 75)) {
+        if ((pl->input.pressed & PAD_CROSS) && (pl->stamina >= PL_ROLL_COST(pl))) {
             if (pl->input.stickDir & PAD_DPAD) {
                 dir = (pl->input.stickAngle + ANGLE_TURN / 4) & 0xFFFF;
                 if (dir < 23666) {
@@ -3170,7 +3171,7 @@ void Hammer_CheckChargeInput(Player *pl)
 {
 
     if (Player_IsLocal(pl) != 0) {
-        if ((pl->input.pressed & PAD_CROSS) && pl->stamina >= 75) {
+        if ((pl->input.pressed & PAD_CROSS) && pl->stamina >= PL_ROLL_COST(pl)) {
             Player_RequestState(pl, PL_GROUP_ACTION, PL_ACT_ROLL, PL_SET_SNAP_POS);
             return;
         }
@@ -3672,7 +3673,7 @@ void Lance_RunState(Player *pl)
 s32 Lance_AttackInput(Player *pl)
 {
 
-    if ((pl->input.pressed & PAD_CROSS) && pl->stamina >= 75) {
+    if ((pl->input.pressed & PAD_CROSS) && pl->stamina >= PL_ROLL_COST(pl)) {
         Player_SetState(pl, PL_GROUP_ACTION, PL_ACT_LANCE_HOP_BACK, PL_SET_SNAP_POS);
     }
     if (pl->input.pressed & PAD_R3) {
@@ -3698,7 +3699,7 @@ void Lance_CheckInput(Player *pl, s32 variant)
     s32 dir;
 
     if ((Player_IsLocal(pl) != 0 || Game_IsOnline() != 1) && Quest_PhaseIsOver(1) != 1 && pl->itemSelect == 0) {
-        if ((pl->input.pressed & PAD_CROSS) && pl->stamina >= 75) {
+        if ((pl->input.pressed & PAD_CROSS) && pl->stamina >= PL_ROLL_COST(pl)) {
             if (pl->input.stickDir & PAD_DPAD) {
                 dir = (u16) (pl->input.stickAngle + ANGLE_TURN / 8);
                 if (dir < 24576) {
@@ -4173,7 +4174,7 @@ s32 SwordShield_AttackInput(Player *pl)
         Player_SetState(pl, PL_GROUP_WEAPON, SNS_JUMP_SLASH, PL_SET_SNAP_POS);
         return 1;
     }
-    if ((btn & 0x40) && (pl->stamina >= 75)) {
+    if ((btn & 0x40) && (pl->stamina >= PL_ROLL_COST(pl))) {
         Player_SetState(pl, PL_GROUP_ACTION, PL_ACT_ROLL, PL_SET_SNAP_POS);
         return 1;
     }
@@ -4188,7 +4189,7 @@ void SwordShield_CheckInput(Player *pl, s32 unused)
 {
     s32 dir;
 
-    if (((Player_IsLocal(pl) != 0) || (Game_IsOnline() != 1)) && (Quest_PhaseIsOver(1) != 1) && (pl->itemSelect == 0) && (pl->input.pressed & PAD_CROSS) && (pl->stamina >= 75)) {
+    if (((Player_IsLocal(pl) != 0) || (Game_IsOnline() != 1)) && (Quest_PhaseIsOver(1) != 1) && (pl->itemSelect == 0) && (pl->input.pressed & PAD_CROSS) && (pl->stamina >= PL_ROLL_COST(pl))) {
         if (pl->input.stickDir & PAD_DPAD) {
             dir = (pl->input.stickAngle + ANGLE_TURN / 4) & 0xFFFF;
             if (dir < 23666) {
@@ -4687,7 +4688,7 @@ void DualSwords_StateDemonSideSlash(Player *pl, s32 variant)
                         pl->stateVar0 = 6;
                     }
                 }
-                if ((pl->input.pressed & PAD_CROSS) && pl->stamina >= 75) {
+                if ((pl->input.pressed & PAD_CROSS) && pl->stamina >= PL_ROLL_COST(pl)) {
                     if (pl->input.stickDir & PAD_DPAD) {
                         angle = pl->input.stickAngle + ANGLE_TURN / 4;
                         if (angle < 0x5C72) {
@@ -4985,7 +4986,7 @@ s32 DualSwords_AttackInput(Player *pl)
         DualSwords_ComboInput(pl, 2, 0);
         return 1;
     }
-    if ((pl->input.pressed & PAD_CROSS) && (pl->stamina >= 75)) {
+    if ((pl->input.pressed & PAD_CROSS) && (pl->stamina >= PL_ROLL_COST(pl))) {
         Player_SetState(pl, PL_GROUP_ACTION, PL_ACT_ROLL, PL_SET_SNAP_POS);
         return 1;
     }
@@ -5003,7 +5004,7 @@ void DualSwords_CheckInput(Player *pl, s32 variant)
 
     if ((Player_IsLocal(pl) != 0 || Game_IsOnline() != 1) && Quest_PhaseIsOver(1) != 1 && pl->itemSelect == 0) {
         pressed = pl->input.pressed;
-        if ((pressed & PAD_CROSS) && pl->stamina >= 75) {
+        if ((pressed & PAD_CROSS) && pl->stamina >= PL_ROLL_COST(pl)) {
             if (pl->input.stickDir & PAD_DPAD) {
                 dir = (pl->input.stickAngle + ANGLE_TURN / 4) & 0xFFFF;
                 if (dir < 23666) {
@@ -6085,7 +6086,7 @@ s32 LongSword_AttackInput(Player *pl)
         Player_SetState(pl, PL_GROUP_WEAPON, LSWORD_THRUST, PL_SET_SNAP_POS);
         return 1;
     }
-    if ((pressed & PAD_CROSS) && pl->stamina >= 75) {
+    if ((pressed & PAD_CROSS) && pl->stamina >= PL_ROLL_COST(pl)) {
         Player_SetState(pl, PL_GROUP_ACTION, PL_ACT_ROLL, PL_SET_SNAP_POS);
         return 1;
     }
@@ -6118,7 +6119,7 @@ void LongSword_EvadeInput(Player *pl)
 {
     s32 dir;
 
-    if ((pl->input.pressed & PAD_CROSS) && (pl->stamina >= 75)) {
+    if ((pl->input.pressed & PAD_CROSS) && (pl->stamina >= PL_ROLL_COST(pl))) {
         if (pl->input.stickDir & PAD_DPAD) {
             dir = (pl->input.stickAngle + ANGLE_TURN / 4) & 0xFFFF;
             if (dir < 23666) {

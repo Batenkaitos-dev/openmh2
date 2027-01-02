@@ -8,6 +8,10 @@
 
 #include "host.h"
 #include "pal_arena.h"
+
+
+
+
 #include "kernel/kern.h"
 
 /* The EE's 32 MB and the scratchpad: objects of the image's .bss, 64 KiB aligned (pal_align.h: every host address of
@@ -149,6 +153,7 @@ void Pal_RegisterLowRange(const char *what, const void *lo, unsigned int size)
 
 
 
+
 static void MapLowPool(void)
 {
     unsigned int lo, hi, above;
@@ -171,6 +176,14 @@ static void MapLowPool(void)
 
 }
 
+
+
+
+
+
+
+
+
 void *Pal_LowAlloc(unsigned int size, const char *what)
 {
     unsigned int page = Host_PageSize();
@@ -180,18 +193,19 @@ void *Pal_LowAlloc(unsigned int size, const char *what)
         MapLowPool();
     }
 
+
+
+
+
+
+
+
+
+
+
+
+
     if (n > LOW_POOL_SIZE - ARENA_SIZE - sLowPoolUsed) {
-
-
-
-
-
-
-
-
-
-
-
         Pal_Fatal("Pal_LowAlloc: the low pool is out of memory");
     }
     p = sLowPool + sLowPoolUsed;
@@ -330,6 +344,11 @@ int Pal_LowRegions(unsigned int lo[PAL_LOW_REGIONS], unsigned int hi[PAL_LOW_REG
     hi[0] = lo[0] + sLowPoolUsed;
     lo[1] = lo[0] + (LOW_POOL_SIZE - ARENA_SIZE);
     hi[1] = lo[1] + sArenaTop;
+
+
+
+
+
 
 
 

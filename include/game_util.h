@@ -43,6 +43,9 @@ s32 Game_IsOnline(void);
  * touches gOnlineFlag, so no network code runs. The rules are set by the doors that lead into the hub and cleared by those
  * that lead out and by the lobby screen's start. On the PS2 it is Game_IsOnline(). */
 s32 Game_RulesOnline(void);
+/* The online town's own rules and words: Game_IsOnline(), but 0 in a hunt of friends who set out from their villages: their lines are up, the rules are the village's. */
+#define Game_TownOnline() Game_IsOnline()   /* (net play is not released) */
+#define Game_OthersHere() Game_IsOnline()
 void Game_HubRulesSet(s32 on);
 s32 Game_HubRules(void);
 s32 Game_HubOffered(void);                      /* the setting is on and the game is offline */
@@ -51,6 +54,8 @@ u16 Game_HubReturnArea(void);                   /* after a quest taken in the to
 s32 Game_HubBanksChange(u16 from, u16 to);      /* 1 when a move between the village and the town changes the town's sound bank */
 #else
 #define Game_RulesOnline() Game_IsOnline()
+#define Game_TownOnline() Game_IsOnline()
+#define Game_OthersHere() Game_IsOnline()
 #endif
 s32 Quest_IsDrill(void);
 s32 Scene_InField(void);
